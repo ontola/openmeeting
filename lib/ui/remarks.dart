@@ -1,5 +1,6 @@
 import 'package:atomic_store/atomic_store.dart' show Comment, Props;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../data/models.dart';
 import '../data/ns.dart';
@@ -199,7 +200,39 @@ class RemarksThread extends StatefulWidget {
 
 class _RemarksThreadState extends State<RemarksThread> {
   final _text = TextEditingController();
-  final _field = FocusNode();
+  late final _field = FocusNode(onKeyEvent: _onKey);
+
+  /// On a keyboard, Enter posts (or picks the first @-suggestion) and
+  /// Shift+Enter adds a line. Not while an input method is composing.
+  KeyEventResult _onKey(FocusNode _, KeyEvent e) {
+    if (e is! KeyDownEvent ||
+        (e.logicalKey != LogicalKeyboardKey.enter &&
+            e.logicalKey != LogicalKeyboardKey.numpadEnter) ||
+        HardwareKeyboard.instance.isShiftPressed ||
+        _text.value.composing.isValid) {
+      return KeyEventResult.ignored;
+    }
+    final first = _suggestions.firstOrNull;
+    if (first != null) {
+      _pick(first);
+    } else if (_text.text.trim().isNotEmpty) {
+      _send();
+    }
+    return KeyEventResult.handled;
+  }
+
+  /// Members matching the `@woord` being typed.
+  List<Member> get _suggestions {
+    final query = _mentionQuery;
+    if (query == null) return const [];
+    final c = context.council;
+    return [
+      for (final m in c.members)
+        if (m.subject != c.drives.me &&
+            m.name.toLowerCase().contains(query.toLowerCase()))
+          m
+    ].take(6).toList();
+  }
 
   /// The comments seen so far, to scroll to the one I just placed.
   Set<String>? _seen;
@@ -414,16 +447,7 @@ class _RemarksThreadState extends State<RemarksThread> {
     final c = context.council;
     final om = context.om;
     final channel = _effectiveChannel;
-    final query = _mentionQuery;
-    final members = c.members;
-    final suggestions = query == null
-        ? const <Member>[]
-        : [
-            for (final m in members)
-              if (m.subject != c.drives.me &&
-                  m.name.toLowerCase().contains(query.toLowerCase()))
-                m
-          ].take(6).toList();
+    final suggestions = _suggestions;
     final blind = [
       for (final m in _mentioned)
         if (!c.canRead(m, channel, about: widget.about)) m
