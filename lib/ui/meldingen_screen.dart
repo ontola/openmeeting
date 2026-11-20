@@ -211,13 +211,19 @@ class _MeldingenSettingsScreenState extends State<MeldingenSettingsScreen> {
               ),
             ),
             const SizedBox(height: 16),
-            const _Heading('In de app'),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-              child: Text(
-                  'Nieuwe meldingen staan onder Voor jou, en verschijnen als bericht '
-                  'zolang de app open is.',
-                  style: TextStyle(color: om.muted)),
+            const _Heading('Op dit apparaat'),
+            ValueListenableBuilder(
+              valueListenable: m.pushInfo,
+              builder: (context, info, _) => Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                child: Text(
+                    [
+                      'Nieuwe meldingen staan onder Voor jou, en verschijnen als '
+                          'bericht zolang de app open is.',
+                      if (info != null) info,
+                    ].join(' '),
+                    style: TextStyle(color: om.muted)),
+              ),
             ),
           ],
         ),

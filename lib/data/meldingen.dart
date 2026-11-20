@@ -176,6 +176,21 @@ class Meldingen extends ChangeNotifier {
     _changed();
   }
 
+  bool get isDisposed => _disposed;
+
+  /// How push on this device stands, in words for the settings screen; null
+  /// where there is no push (the web).
+  final pushInfo = ValueNotifier<String?>(null);
+
+  /// This device's push endpoint, in place of its [previous] one.
+  Future<void> setPushEndpoint(String url,
+      {String? previous, String device = 'Apparaat'}) async {
+    final inbox = _inbox;
+    if (inbox == null) return;
+    if (previous != null) await inbox.unregisterPush(previous);
+    await inbox.registerPush(url, device: device);
+  }
+
   Future<void> markRead(InboxItem item) async {
     if (item.read) return;
     await _inbox?.markRead(item.subject);
@@ -198,6 +213,7 @@ class Meldingen extends ChangeNotifier {
     _disposed = true;
     unawaited(_sub?.cancel());
     unawaited(_fresh.close());
+    pushInfo.dispose();
     super.dispose();
   }
 }

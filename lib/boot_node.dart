@@ -15,6 +15,7 @@ import 'data/rights.dart';
 import 'data/ns.dart';
 import 'data/obv.dart';
 import 'data/seed.dart';
+import 'push.dart';
 import 'ui/app.dart';
 import 'ui/role.dart';
 import 'ui/theme.dart';
@@ -23,7 +24,13 @@ import 'ui/theme.dart';
 /// signed in is managed by the shared Atomic account panel
 /// ([AtomicAccountButton]); each agent picks a municipality (the offline demo
 /// Eemdal, or one from openbesluitvorming.nl) and gets its own council.
-Future<void> boot() async {
+Future<void> boot([List<String> args = const []]) async {
+  // Started by Android for a push message: show it, nothing else.
+  if (args.contains('--unifiedpush-bg')) {
+    await Push.init();
+    return;
+  }
+  await Push.init();
   await AtomicFlutter.init();
   final dir = await getApplicationSupportDirectory();
   final node = await AtomicFlutter.open(
@@ -331,6 +338,7 @@ class _NodeAppState extends State<NodeApp> {
       council.meldingen = m;
       unawaited(m
           .load()
+          .then((_) => _linkPush(m))
           .catchError((Object e) => debugPrint('[openmeeting] meldingen: $e')));
     }
     if (agent != _agent) {
@@ -344,6 +352,43 @@ class _NodeAppState extends State<NodeApp> {
     }
     viewAsClerk.value = council.myAccess == MemberAccess.griffie;
     _set(_Phase.ready, council: council);
+  }
+
+  /// Puts this device's push endpoint in my Inbox, now and when the
+  /// distributor gives a new one; the previous one of this device goes.
+  Future<void> _linkPush(Meldingen m) async {
+    if (!Push.supported) return;
+    final file = File('${widget.dir.path}/push-endpoint.txt');
+    Future<void> link() async {
+      final url = Push.endpoint.value;
+      if (url == null || m.isDisposed) return;
+      final before = file.existsSync() ? file.readAsStringSync().trim() : '';
+      await m.setPushEndpoint(url,
+          previous: before.isEmpty || before == url ? null : before,
+          device: Platform.operatingSystem);
+      file.writeAsStringSync(url);
+    }
+
+    void info() {
+      if (m.isDisposed) return;
+      m.pushInfo.value = switch (Push.state.value) {
+        PushState.unsupported => null,
+        PushState.off ||
+        PushState.registering =>
+          'Pushberichten worden aangezet…',
+        PushState.on =>
+          'Pushberichten staan aan${Push.distributor == null ? '' : ', via ${Push.distributor}'}.',
+        PushState.noDistributor =>
+          'Voor pushberichten als de app dicht is: installeer ntfy (Play Store of F-Droid) en open OpenMeeting opnieuw.',
+        PushState.failed => 'Pushberichten aanzetten lukte niet.',
+      };
+    }
+
+    Push.state.addListener(info);
+    info();
+    Push.endpoint.addListener(() => unawaited(link()));
+    await Push.start();
+    await link();
   }
 
   Future<String> _myName() async {

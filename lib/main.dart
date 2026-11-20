@@ -10,8 +10,11 @@ import 'boot_demo.dart' if (dart.library.io) 'boot_node.dart';
 ///     flutter run --dart-define=OM_SERVER=https://example.com
 ///
 /// On the web it runs the demo municipality in memory (`boot_demo.dart`).
-Future<void> main() async {
+///
+/// Android may start it in the background for a push message
+/// (`--unifiedpush-bg`): then it only shows that message (`push.dart`).
+Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
   await initializeDateFormatting('nl');
-  await boot();
+  await boot(args);
 }

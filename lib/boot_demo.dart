@@ -10,7 +10,7 @@ import 'ui/app.dart';
 
 /// The web: the demo municipality held in memory. There is no native Atomic
 /// node in a browser.
-Future<void> boot() async {
+Future<void> boot([List<String> args = const []]) async {
   // The demo starts afresh: the editor's documents of an earlier load go too.
   clearMemoryResources();
   final backend = InMemoryBackend();
