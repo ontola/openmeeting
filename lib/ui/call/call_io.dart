@@ -1,6 +1,7 @@
 import 'package:atomic_embed/atomic_embed.dart';
 import 'package:flutter/material.dart';
 
+import '../../account.dart';
 import '../../data/council.dart';
 
 /// Holds the running call over the app: a small tile that stays while the
@@ -35,7 +36,11 @@ class _CallScopeState extends State<CallScope> {
   void initState() {
     super.initState();
     final w = widget.writing;
-    if (w != null) _call = MeetingCall(call: w.embedCall);
+    // Through atomic.place's LiveKit when someone is signed in, else
+    // peer-to-peer; the call page says which.
+    if (w != null) {
+      _call = MeetingCall(call: w.embedCall, livekitToken: omLivekitToken);
+    }
   }
 
   late final _entry = OverlayEntry(

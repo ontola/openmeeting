@@ -30,6 +30,20 @@ Future<AtomicAccountClient?> omAccountClient() async {
   }
 }
 
+/// A LiveKit grant for a video call, through the signed-in account (the
+/// portal mints it; see `MeetingCall.livekitToken`). Null when nobody is
+/// signed in or the portal runs no LiveKit: the call then goes peer-to-peer.
+Future<({String url, String token})?> omLivekitToken(
+    String room, String name) async {
+  final client = await omAccountClient();
+  if (client == null) return null;
+  try {
+    return await client.livekitToken(room, name: name);
+  } finally {
+    client.close();
+  }
+}
+
 /// [omAccountLabel], else the portal's host.
 String get omAccountLabelOrHost =>
     omAccountLabel ?? Uri.parse(omAccountPortal).host;
