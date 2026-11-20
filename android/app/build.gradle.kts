@@ -47,6 +47,13 @@ flutter {
     source = "../.."
 }
 
+// The UnifiedPush connector brings com.google.crypto.tink:tink, and
+// flutter_secure_storage (androidx.security-crypto) brings tink-android: the
+// same classes twice. Keep the newer full tink, which also runs on Android.
+configurations.all {
+    exclude(group = "com.google.crypto.tink", module = "tink-android")
+}
+
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }
