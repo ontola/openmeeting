@@ -33,7 +33,7 @@ packages:
     source: path
     version: "0.1.0"
   atomic_flutter:
-    dependency: transitive
+    dependency: "direct main"
     description:
       path: "../atomic-server/packages/atomic_flutter"
       relative: true

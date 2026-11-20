@@ -33,6 +33,29 @@ gaan via de gedeelde Atomic-accountknop (`AtomicAccountButton` uit
 de tablet. De eerste keer per agent komt de demogemeente in echte drives op
 het toestel. Op het web draait de demo in het geheugen (`lib/boot_demo.dart`).
 
+## Een gemeente op een server
+
+De server van een gemeente is een atomic.place Cloud Server. Zo komt een
+gemeente erop:
+
+1. De griffie logt in met het atomic.place-account dat eigenaar is van de
+   Cloud Server: accountknop, **Sign in with atomic.place**. Daarmee tekent
+   het toestel als dat account. Eerst inloggen, dan pas de gemeente laden: een
+   Cloud Server neemt alleen nieuwe drives aan van zijn eigenaar.
+2. In hetzelfde paneel, bij **Devices**, **Connect by address** met het adres
+   van de Cloud Server.
+3. De griffie laadt de gemeente (van openbesluitvorming.nl of de demo) en kiest
+   bij **Leden en rollen** voor **Op de server zetten**. Alles wat op het
+   toestel klaarstaat gaat dan naar de server, en de app onthoudt de server bij
+   de gemeente.
+4. Daarna staat bij elk lid een uitnodigingslink (eenmalig, twee weken geldig).
+   Het lid opent die in OpenMeeting en krijgt de drives die het mag lezen.
+
+Een ander accountportaal (een testomgeving) kies je met
+`--dart-define=OM_ACCOUNT=https://…`. De sessie van het account staat in de
+keychain; andere onderdelen van de app halen haar op met `omAccountClient()`
+uit `lib/account.dart`.
+
 ## Gemeente kiezen
 
 Bij de eerste start (en later via het gemeente-icoon bij Vergaderingen) kies je

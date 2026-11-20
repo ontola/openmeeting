@@ -25,7 +25,8 @@ class OpenMeetingApp extends StatelessWidget {
       this.onSwitch,
       this.onReload,
       this.loadText,
-      this.invite});
+      this.invite,
+      this.putOnServer});
 
   final Council council;
 
@@ -50,6 +51,11 @@ class OpenMeetingApp extends StatelessWidget {
   /// the council is not on a server.
   final InviteMaker? invite;
 
+  /// Puts a council that is on this device only on the connected server;
+  /// returns what to tell the clerk when that did not work out. None when
+  /// the council is on a server already, and on the web demo.
+  final Future<String?> Function()? putOnServer;
+
   @override
   Widget build(BuildContext context) {
     return CouncilScope(
@@ -62,6 +68,7 @@ class OpenMeetingApp extends StatelessWidget {
         onReload: onReload,
         loadText: loadText,
         invite: invite,
+        putOnServer: putOnServer,
         child: RoleScope(
           child: MaterialApp(
             title: 'OpenMeeting',
@@ -100,6 +107,7 @@ class AppConfig extends InheritedWidget {
       this.onReload,
       this.loadText,
       this.invite,
+      this.putOnServer,
       required super.child});
   final bool demo;
   final Widget? account;
@@ -108,6 +116,7 @@ class AppConfig extends InheritedWidget {
   final VoidCallback? onReload;
   final Future<String> Function(String oriId)? loadText;
   final InviteMaker? invite;
+  final Future<String?> Function()? putOnServer;
 
   static AppConfig of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<AppConfig>()!;
@@ -117,7 +126,9 @@ class AppConfig extends InheritedWidget {
       demo != old.demo ||
       account != old.account ||
       source != old.source ||
-      onSwitch != old.onSwitch;
+      onSwitch != old.onSwitch ||
+      (invite == null) != (old.invite == null) ||
+      (putOnServer == null) != (old.putOnServer == null);
 }
 
 /// True while a screen fills the whole window (a video in full screen): the

@@ -19,6 +19,9 @@ dependencies:
     path: ../atomic-server/packages/atomic_store
   atomic_store_flutter:
     path: ../atomic-server/packages/atomic_store_flutter
+  # The shared account panel and the atomic.place account client.
+  atomic_flutter:
+    path: ../atomic-server/packages/atomic_flutter
   # The Atomic document editor in a web view (documents written together).
   atomic_embed:
     path: ../atomic-server/packages/atomic_embed

@@ -7,6 +7,7 @@ import 'package:atomic_store_flutter/atomic_store_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'account.dart';
 import 'data/council.dart';
 import 'data/join.dart';
 import 'data/rights.dart';
@@ -73,11 +74,13 @@ class _Saved {
   const _Saved(this.drives, this.source, {this.server});
   final CouncilDrives drives;
 
-  /// `null` for the demo Eemdal and for a council on a server.
+  /// Where the agenda is loaded from: `null` for the demo Eemdal and for a
+  /// council joined with a link.
   final ObvSource? source;
 
-  /// The Atomic server the council lives on, joined with a link from the
-  /// clerk; `null` for a council on this device only.
+  /// The Atomic server the council lives on: joined with a link from the
+  /// clerk, or put there by the clerk ([_NodeAppState._putOnServer]); `null`
+  /// for a council on this device only.
   final String? server;
 }
 
@@ -413,6 +416,45 @@ class _NodeAppState extends State<NodeApp> {
     }
   }
 
+  /// The clerk puts the council that is on this device only on the server
+  /// the node is connected to (the municipality's atomic.place Cloud
+  /// Server), so members can be invited. Everything made here waits in the
+  /// node's outbox; this sends it, then follows the council's drives there.
+  /// Returns what to tell the clerk when it did not work out.
+  Future<String?> _putOnServer() async {
+    final agent = _agent;
+    final saved = _saved;
+    if (agent == null || saved == null) return null;
+    final sync = widget.node.sync;
+    final origin = sync.status.origin;
+    if (!sync.status.connected || origin == null) {
+      return 'Verbind eerst met de server van je gemeente: open de accountknop, '
+          'log in met $omAccountLabelOrHost en kies bij Devices '
+          '"Connect by address" met het adres van de server.';
+    }
+    // A child can reach the server before its parent's genesis is
+    // acknowledged; the outbox retries those with backoff.
+    var sent = false;
+    for (var i = 0; i < 60 && !sent; i++) {
+      sent = await sync.pushPending();
+      if (!sent) await Future<void>.delayed(const Duration(seconds: 2));
+    }
+    if (!sent) {
+      return 'Nog niet alles staat op ${Uri.parse(origin).host}. Probeer het zo '
+          'opnieuw. Lukt het blijvend niet: een Cloud Server neemt alleen nieuwe '
+          'drives aan van het account dat eigenaar is. Log dan eerst in met dat '
+          'account en laad de gemeente daarna opnieuw.';
+    }
+    final moved = _Saved(saved.drives, saved.source, server: origin);
+    await _remember(agent, moved);
+    await _follow(moved);
+    for (final d in _council?.myDrives ?? const <String>[]) {
+      await _followOne(d);
+    }
+    _set(_phase);
+    return null;
+  }
+
   /// [source] chosen: the demo when `null`.
   Future<void> _choose(ObvSource? source) async {
     final agent = _agent;
@@ -460,7 +502,11 @@ class _NodeAppState extends State<NodeApp> {
 
   @override
   Widget build(BuildContext context) {
-    final account = AtomicAccountButton(node: widget.node);
+    final account = AtomicAccountButton(
+        node: widget.node,
+        accountProvider: Uri.parse(omAccountPortal),
+        accountProviderLabel: omAccountLabel,
+        accountSession: omAccountSession);
     if (_agent == null) {
       return _Plain(
           child: _Message(text: 'Je bent uitgelogd', account: account));
@@ -479,6 +525,7 @@ class _NodeAppState extends State<NodeApp> {
                   ? 'Demogemeente, offline'
                   : '${saved.source!.label}, van openbesluitvorming.nl',
           invite: saved.server == null ? null : _invite,
+          putOnServer: saved.server == null ? _putOnServer : null,
           onSwitch: () => _set(_Phase.choose),
           onReload: saved.source == null
               ? null

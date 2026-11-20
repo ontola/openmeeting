@@ -38,6 +38,7 @@ class PeopleScreen extends StatelessWidget {
               'openbaar is en hun eigen fractie.',
               style: TextStyle(color: om.muted)),
         ),
+        if (config.putOnServer != null) _PutOnServer(config.putOnServer!),
         for (final m in c.members)
           ListTile(
             title: Text(m.name),
@@ -111,6 +112,73 @@ class PeopleScreen extends StatelessWidget {
             child: const Text('Kopiëren'),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// A council on this device only: members can be invited once the clerk put
+/// it on the municipality's server.
+class _PutOnServer extends StatefulWidget {
+  const _PutOnServer(this.putOnServer);
+  final Future<String?> Function() putOnServer;
+  @override
+  State<_PutOnServer> createState() => _PutOnServerState();
+}
+
+class _PutOnServerState extends State<_PutOnServer> {
+  bool _busy = false;
+  String? _note;
+
+  Future<void> _go() async {
+    setState(() {
+      _busy = true;
+      _note = null;
+    });
+    String? note;
+    try {
+      note = await widget.putOnServer();
+    } catch (e) {
+      note = 'Dat lukte niet: $e';
+    }
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _note = note;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final om = context.om;
+    return Card(
+      margin: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Deze gemeente staat alleen op dit toestel',
+              style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 4),
+          Text(
+              'Zet haar op de server van je gemeente om leden uit te nodigen. '
+              'Daarna synchroniseert elk toestel de drives die het mag lezen.',
+              style: TextStyle(color: om.muted)),
+          if (_note != null) ...[
+            const SizedBox(height: 8),
+            Text(_note!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error)),
+          ],
+          const SizedBox(height: 12),
+          FilledButton.icon(
+            onPressed: _busy ? null : _go,
+            icon: _busy
+                ? const SizedBox.square(
+                    dimension: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.cloud_upload_outlined),
+            label: Text(_busy ? 'Bezig…' : 'Op de server zetten'),
+          ),
+        ]),
       ),
     );
   }
