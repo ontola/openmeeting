@@ -6,6 +6,7 @@ import 'agenda_item_screen.dart';
 import 'common.dart';
 import 'doc_thumb.dart';
 import 'manage.dart';
+import 'meldingen_screen.dart';
 import 'recording.dart';
 import 'remarks.dart';
 import 'role.dart';
@@ -70,6 +71,14 @@ class _MeetingScreenState extends State<MeetingScreen> {
             label: const Text('Deelnemen'),
           ),
         RemarksButton(about: m.subject, title: m.name),
+        if (context.clerk)
+          IconButton(
+            key: const ValueKey('attenderen'),
+            tooltip: 'Attendering sturen',
+            icon: const Icon(Icons.campaign_outlined),
+            onPressed: () =>
+                showAttenderen(context, about: m.subject, title: m.name),
+          ),
         if (context.clerk) MeetingMenu(meeting: m),
       ]),
       body: wide

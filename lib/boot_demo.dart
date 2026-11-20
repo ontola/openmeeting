@@ -4,6 +4,7 @@ import 'package:atomic_store/testing.dart';
 import 'package:flutter/material.dart';
 
 import 'data/council.dart';
+import 'data/meldingen.dart';
 import 'data/seed.dart';
 import 'ui/app.dart';
 
@@ -19,6 +20,13 @@ Future<void> boot() async {
   backend.agent = drives.me;
   final council = Council(store, drives, writing: _DemoWriting(store));
   await council.load();
+  // My own drive with its Inbox, and a few notifications as the server
+  // writes them, so the demo shows what a member is told.
+  final home = (await store.createDrive('Mijn drive')).subject;
+  final meldingen = Meldingen(store, home, drives: () => council.followDrives);
+  council.meldingen = meldingen;
+  await meldingen.load();
+  await seedNotifications(store, meldingen, council);
   runApp(OpenMeetingApp(council: council));
 }
 

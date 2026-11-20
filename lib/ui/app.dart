@@ -4,7 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
+import 'package:atomic_store/atomic_store.dart' show InboxItem;
+
 import '../data/council.dart';
+import '../data/meldingen.dart';
 import 'call/call.dart';
 import 'common.dart';
 import 'drafts_screen.dart';
@@ -184,8 +187,40 @@ class _HomeShellState extends State<HomeShell> {
 
   bool get _deeper => _navs[_tab].currentState?.canPop() ?? false;
 
-  /// The tabs; Voor jou carries the number of mentions and answers of the
-  /// last week.
+  /// The notifications of the member signed in, followed for the badge and
+  /// for a message when one arrives while the app is open.
+  Meldingen? _meldingen;
+  StreamSubscription<InboxItem>? _arrivals;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final m = context.council.meldingen;
+    if (m == _meldingen) return;
+    _meldingen?.removeListener(_changed);
+    unawaited(_arrivals?.cancel());
+    _meldingen = m;
+    m?.addListener(_changed);
+    _arrivals = m?.arrivals.listen(_arrived);
+  }
+
+  void _arrived(InboxItem item) {
+    if (!mounted) return;
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
+      content: Text(item.title, maxLines: 2, overflow: TextOverflow.ellipsis),
+      action: SnackBarAction(label: 'Bekijken', onPressed: () => _select(3)),
+    ));
+  }
+
+  @override
+  void dispose() {
+    _meldingen?.removeListener(_changed);
+    unawaited(_arrivals?.cancel());
+    super.dispose();
+  }
+
+  /// The tabs; Voor jou carries the number of unread notifications plus the
+  /// mentions and answers of the last week.
   List<NavigationDestination> _tabs(int forMe) => [
         const NavigationDestination(
             icon: Icon(Icons.view_agenda_outlined),
@@ -232,7 +267,8 @@ class _HomeShellState extends State<HomeShell> {
     }
     final wide = MediaQuery.sizeOf(context).width >= 900;
     final week = DateTime.now().subtract(const Duration(days: 7));
-    final tabs = _tabs(council.forMe.where((r) => r.at.isAfter(week)).length);
+    final tabs = _tabs(council.forMe.where((r) => r.at.isAfter(week)).length +
+        (council.meldingen?.unread ?? 0));
     final screens = <Widget>[
       const WeekScreen(),
       SearchScreen(key: ValueKey(_searchRun)),

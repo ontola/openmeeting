@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 import 'account.dart';
 import 'data/council.dart';
 import 'data/join.dart';
+import 'data/meldingen.dart';
 import 'data/rights.dart';
 import 'data/ns.dart';
 import 'data/obv.dart';
@@ -322,6 +323,16 @@ class _NodeAppState extends State<NodeApp> {
     final council =
         Council(_store, saved.drives, writing: NodeWriting(widget.node));
     await council.load();
+    // Notifications live in the Inbox of my own drive, which the server
+    // writes into (and reads my choices from).
+    final home = await homeDriveOf(_store, widget.node.identity.secret, agent);
+    if (home != null) {
+      final m = Meldingen(_store, home, drives: () => council.followDrives);
+      council.meldingen = m;
+      unawaited(m
+          .load()
+          .catchError((Object e) => debugPrint('[openmeeting] meldingen: $e')));
+    }
     if (agent != _agent) {
       council.dispose();
       return;

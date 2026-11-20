@@ -10,6 +10,7 @@ import 'app.dart';
 import 'common.dart';
 import 'drafts_screen.dart';
 import 'manage.dart';
+import 'meldingen_screen.dart';
 import 'meeting_screen.dart';
 import 'pdf_screen.dart';
 import 'remarks.dart';
@@ -40,6 +41,14 @@ class DocumentScreen extends StatelessWidget {
           body: Center(child: Text('Dit stuk bestaat niet meer.')));
     }
     final actions = [
+      if (context.clerk)
+        IconButton(
+          key: const ValueKey('attenderen'),
+          tooltip: 'Attendering sturen',
+          icon: const Icon(Icons.campaign_outlined),
+          onPressed: () => showAttenderen(context,
+              about: d.subject, title: 'Nieuw stuk: ${d.name}'),
+        ),
       if (context.clerk && c.secretGremiumOf(d.subject) == null)
         SecrecyMenu(
             current: d.secrecy, onPick: (s) => c.setDocSecrecy(d.subject, s)),

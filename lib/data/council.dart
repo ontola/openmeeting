@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
 
 import 'annotations.dart';
+import 'meldingen.dart';
 import 'models.dart';
 import 'ns.dart';
 import 'rights.dart';
@@ -67,6 +68,18 @@ class Council extends ChangeNotifier {
   List<Remark> _remarks = const [];
   Timer? _remarksTimer;
   bool get loaded => _loaded;
+
+  /// My notifications (what I follow, mail, the Inbox); null where the app
+  /// has no own drive of mine (the web demo).
+  Meldingen? meldingen;
+
+  /// The council drives I read, which my notification topics follow: the
+  /// council's, the confidential one and those of my geheime gremia.
+  List<String> get followDrives => [
+        drives.council,
+        if (_confidential != null) _confidential!,
+        ..._secret,
+      ];
 
   /// Loads the drives and starts following changes.
   Future<void> load() async {
@@ -175,6 +188,7 @@ class Council extends ChangeNotifier {
     for (final d in added) {
       await _walk(d, 0);
     }
+    if (added.isNotEmpty) unawaited(meldingen?.followNewDrives());
     if (gone.isNotEmpty) {
       _all.removeWhere((s, r) => !_inScope(r) && s != drives.me);
     }
@@ -269,6 +283,7 @@ class Council extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _remarksTimer?.cancel();
+    meldingen?.dispose();
     super.dispose();
   }
 
@@ -1755,6 +1770,7 @@ class Council extends ChangeNotifier {
     _confidential = d.subject;
     _all[d.subject] = d;
     await applyRights();
+    unawaited(meldingen?.followNewDrives());
     return d.subject;
   }
 
@@ -1786,6 +1802,7 @@ class Council extends ChangeNotifier {
         if (want.contains(Member(m).agent)) m.subject,
     ];
     await _listOnCards(d.subject, const [], cards);
+    unawaited(meldingen?.followNewDrives());
     return d.subject;
   }
 
@@ -2011,6 +2028,38 @@ class Council extends ChangeNotifier {
       await _save(card);
       if (m == drives.me) await _followSecret(card);
     }
+  }
+
+  // Attenderen.
+
+  /// Members who can be told something: the ones signed in with an agent.
+  List<Member> get reachable => [
+        for (final m in members)
+          if (m.r.getLink(OmProp.agent) != null) m
+      ];
+
+  /// Tells the members [cards] about [about] (a meeting, agenda item or
+  /// document): an Announcement under it, so only who may read it can get
+  /// it. The server sends it to each one once, in the app and by mail.
+  Future<void> sendAttendering({
+    required String about,
+    required String title,
+    required Iterable<String> cards,
+    String? body,
+    bool actionRequired = false,
+  }) async {
+    final agents = {
+      for (final c in cards)
+        if (member(c)?.r.getLink(OmProp.agent) case final a?) a
+    }..remove(me.r.getLink(OmProp.agent));
+    if (agents.isEmpty) return;
+    await announce(store,
+        parent: about,
+        title: title,
+        recipients: agents.toList(),
+        about: about,
+        body: body,
+        actionRequired: actionRequired);
   }
 }
 

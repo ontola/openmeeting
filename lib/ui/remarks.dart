@@ -7,6 +7,7 @@ import 'agenda_item_screen.dart';
 import 'common.dart';
 import 'document_screen.dart';
 import 'meeting_screen.dart';
+import 'meldingen_screen.dart';
 import 'pdf_screen.dart' show pdfSourceOf;
 import 'theme.dart';
 
@@ -846,6 +847,22 @@ String titleOf(BuildContext context, String subject) {
   return r.getString(Props.name) ?? '';
 }
 
+/// The screen of [subject]: a meeting, agenda item or document (a vote opens
+/// its document). Null for anything else.
+Route<void>? routeFor(BuildContext context, String subject, {String? focus}) {
+  final res = context.council.resource(subject);
+  if (res == null) return null;
+  return res.isA(AtomicNs.meeting)
+      ? MeetingScreen.route(subject)
+      : res.isA(OmClass.agendaItem)
+          ? AgendaItemScreen.route(subject)
+          : res.isA(OmClass.document)
+              ? DocumentScreen.route(subject, focus: focus)
+              : res.isA(OmClass.vote) && res.getLink(Props.parent) != null
+                  ? DocumentScreen.route(res.getLink(Props.parent)!)
+                  : null;
+}
+
 /// Opens the screen of [subject] and then its comments, with [focus] marked.
 Future<void> openRemark(BuildContext context, Remark r) async {
   final c = context.council;
@@ -858,15 +875,7 @@ Future<void> openRemark(BuildContext context, Remark r) async {
   final beside = d != null &&
       MediaQuery.sizeOf(context).width >= 900 &&
       pdfSourceOf(context, d) != null;
-  final screen = res.isA(AtomicNs.meeting)
-      ? MeetingScreen.route(r.about)
-      : res.isA(OmClass.agendaItem)
-          ? AgendaItemScreen.route(r.about)
-          : res.isA(OmClass.document)
-              ? DocumentScreen.route(r.about, focus: beside ? r.id : null)
-              : res.isA(OmClass.vote) && res.getLink(Props.parent) != null
-                  ? DocumentScreen.route(res.getLink(Props.parent)!)
-                  : null;
+  final screen = routeFor(context, r.about, focus: beside ? r.id : null);
   final title = titleOf(context, r.about);
   if (screen != null) nav.push(screen);
   if (beside) return;
@@ -875,7 +884,9 @@ Future<void> openRemark(BuildContext context, Remark r) async {
   await showRemarks(nav.context, about: r.about, title: title, focus: r.id);
 }
 
-/// Comments by others that mention me or answer me, newest first.
+/// What is for me: notifications (new and changed meetings and documents,
+/// attenderingen) and comments by others that mention me or answer me,
+/// newest first.
 class ForMeScreen extends StatelessWidget {
   const ForMeScreen({super.key});
 
@@ -887,22 +898,70 @@ class ForMeScreen extends StatelessWidget {
     final c = context.council;
     final om = context.om;
     final list = c.forMe;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Voor jou')),
-      body: list.isEmpty
-          ? Center(
-              child: Padding(
-              padding: const EdgeInsets.all(32),
-              child: Text(
-                  'Nog niets. Hier komen reacties waarin iemand je noemt of je antwoordt.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: om.muted)),
-            ))
-          : ListView(children: [
-              for (final r in list) RemarkTile(remark: r),
-            ]),
-    );
+    final m = c.meldingen;
+    Widget build(BuildContext context) {
+      final items = m?.items ?? const [];
+      final empty = list.isEmpty && items.isEmpty;
+      return Scaffold(
+        appBar: AppBar(title: const Text('Voor jou'), actions: [
+          if (m != null && m.unread > 0)
+            TextButton(
+                onPressed: m.markAllRead, child: const Text('Alles gelezen')),
+          if (m != null)
+            IconButton(
+              key: const ValueKey('meldingen-instellingen'),
+              tooltip: 'Meldingen instellen',
+              icon: const Icon(Icons.tune),
+              onPressed: () =>
+                  Navigator.of(context).push(MeldingenSettingsScreen.route(m)),
+            ),
+        ]),
+        body: empty
+            ? Center(
+                child: Padding(
+                padding: const EdgeInsets.all(32),
+                child: Text(
+                    m == null
+                        ? 'Nog niets. Hier komen reacties waarin iemand je noemt of je antwoordt.'
+                        : 'Nog niets. Hier komen nieuwe en gewijzigde vergaderingen en stukken, attenderingen, en reacties waarin iemand je noemt of je antwoordt.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: om.muted)),
+              ))
+            : ListView(children: [
+                if (items.isNotEmpty) ...[
+                  const _ListHeading('Meldingen'),
+                  MeldingenList(meldingen: m!, max: 50),
+                ],
+                if (list.isNotEmpty) ...[
+                  if (items.isNotEmpty) const _ListHeading('Reacties'),
+                  for (final r in list) RemarkTile(remark: r),
+                ],
+              ]),
+      );
+    }
+
+    return m == null
+        ? build(context)
+        : ListenableBuilder(
+            listenable: m, builder: (context, _) => build(context));
   }
+}
+
+class _ListHeading extends StatelessWidget {
+  const _ListHeading(this.text);
+  final String text;
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+        child: Semantics(
+          header: true,
+          child: Text(text,
+              style: Theme.of(context)
+                  .textTheme
+                  .titleSmall
+                  ?.copyWith(color: context.om.muted)),
+        ),
+      );
 }
 
 /// One comment in a list: who, on what, and the text.
