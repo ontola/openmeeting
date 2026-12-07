@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("kotlin-android")
@@ -5,10 +7,14 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+val uploadProperties = rootProject.file("key.properties").takeIf { it.isFile }?.inputStream()?.use {
+    Properties().apply { load(it) }
+}
+
 android {
-    namespace = "nl.openmeeting.openmeeting"
+    namespace = "io.ontola.openmeeting"
     compileSdk = flutter.compileSdkVersion
-    ndkVersion = flutter.ndkVersion
+    ndkVersion = "27.0.12077973"
 
     compileOptions {
         // flutter_local_notifications needs java.time on older Android.
@@ -18,8 +24,7 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "nl.openmeeting.openmeeting"
+        applicationId = "io.ontola.openmeeting"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
@@ -28,11 +33,34 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        uploadProperties?.let { values ->
+            create("release") {
+                storeFile = file(values.getProperty("storeFile"))
+                storePassword = values.getProperty("storePassword")
+                keyAlias = values.getProperty("keyAlias")
+                keyPassword = values.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = when {
+                uploadProperties != null -> signingConfigs.getByName("release")
+                providers.gradleProperty("openmeeting.storeRelease").orNull == "true" ->
+                    throw GradleException("A store build needs android/key.properties (see docs/RELEASE.md)")
+                else -> signingConfigs.getByName("debug")
+            }
+        }
+    }
+}
+
+// Some plugins ship prebuilts for every ABI, even in a Flutter arm64 build.
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        if (providers.gradleProperty("target-platform").orNull == "android-arm64") {
+            variant.packaging.jniLibs.excludes.addAll(listOf("**/x86/**", "**/x86_64/**", "**/armeabi-v7a/**"))
         }
     }
 }

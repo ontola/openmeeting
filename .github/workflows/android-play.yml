@@ -1,0 +1,204 @@
+name: OpenMeeting Android internal testing
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: OpenMeeting commit or branch to build
+        type: string
+        default: main
+      atomic_server_ref:
+        description: atomic-server commit or branch containing the Flutter packages
+        type: string
+        default: claude/project-thread-rri4d6
+  pull_request:
+    paths:
+      - '.github/workflows/android-play.yml'
+      - 'android/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: openmeeting-android-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      ATOMIC_CARGO_TARGET_DIR: ${{ github.workspace }}/atomic-server/packages/atomic_store_flutter/rust/target
+      BUNDLE: openmeeting/build/app/outputs/bundle/release/app-release.aab
+    steps:
+      - name: Check out OpenMeeting
+        id: app
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          path: openmeeting
+          persist-credentials: false
+
+      - name: Check out atomic-server beside OpenMeeting
+        id: atomic
+        uses: actions/checkout@v4
+        with:
+          repository: ontola/atomic-server
+          ref: ${{ inputs.atomic_server_ref || 'claude/project-thread-rri4d6' }}
+          path: atomic-server
+          persist-credentials: false
+
+      # Only the reviewed source pair can receive this app's signing credentials.
+      - name: Select signing and delivery
+        id: delivery
+        env:
+          TRUSTED: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && steps.app.outputs.commit == github.sha && steps.atomic.outputs.commit == 'b2d31d30f76d72433d8126f55c3a6f79684f2e55' }}
+          HAS_KEY: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && secrets.ANDROID_KEYSTORE_PASSWORD != '' && secrets.ANDROID_KEY_ALIAS != '' }}
+          HAS_PLAY: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON != '' }}
+        run: |
+          signing=debug
+          upload=false
+          if [[ "$TRUSTED" == true && "$HAS_KEY" == true ]]; then
+            signing=upload-key
+            upload="$HAS_PLAY"
+          fi
+          echo "signing=$signing" >> "$GITHUB_OUTPUT"
+          echo "upload=$upload" >> "$GITHUB_OUTPUT"
+
+      - name: Compute build number
+        id: build
+        run: |
+          number=$(( $(date +%s) / 60 ))
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+          echo "Android version code $number (minutes since the Unix epoch)." >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.7'
+          cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.10.0
+
+      - name: Install Android and Rust targets
+        run: |
+          rustup target add aarch64-linux-android
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'ndk;27.0.12077973' 'platforms;android-36' 'build-tools;36.0.0'
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: atomic-server/packages/atomic_store_flutter/rust
+          key: openmeeting-android
+
+      - name: Build embedded editor
+        working-directory: openmeeting
+        run: bash scripts/build_embed.sh
+
+      - name: Get Flutter packages
+        working-directory: openmeeting
+        run: flutter pub get
+
+      - name: Configure OpenMeeting upload key
+        if: steps.delivery.outputs.signing == 'upload-key'
+        env:
+          KEY_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          umask 077
+          python3 - <<'PY'
+          import base64
+          import os
+          from pathlib import Path
+
+          key = Path(os.environ["RUNNER_TEMP"]) / "openmeeting-upload.p12"
+          key.write_bytes(base64.b64decode("".join(os.environ["KEY_B64"].split()), validate=True))
+          password = os.environ["KEY_PASSWORD"]
+          values = dict(storeFile=str(key), storePassword=password, keyPassword=password,
+                        keyAlias=os.environ["KEY_ALIAS"])
+          # java.util.Properties.load(InputStream) reads Java Unicode escapes.
+          with Path("openmeeting/android/key.properties").open("x", encoding="ascii") as config:
+              for name, value in values.items():
+                  units = value.encode("utf-16-be")
+                  escaped = "".join(f"\\u{hi:02x}{lo:02x}" for hi, lo in zip(units[::2], units[1::2]))
+                  config.write(f"{name}={escaped}\n")
+          PY
+          keytool -exportcert -rfc -storetype PKCS12 -keystore "$RUNNER_TEMP/openmeeting-upload.p12" \
+            -storepass:env KEY_PASSWORD -alias "$KEY_ALIAS" -file "$RUNNER_TEMP/openmeeting-upload.pem"
+          if openssl x509 -in "$RUNNER_TEMP/openmeeting-upload.pem" -noout -subject -nameopt RFC2253 | grep -Eq '(^subject=|,)CN=Android Debug(,|$)'; then
+            echo "::error::The configured upload key is an Android debug certificate."
+            exit 1
+          fi
+
+      - name: Build arm64 release bundle
+        working-directory: openmeeting
+        env:
+          SIGNING: ${{ steps.delivery.outputs.signing }}
+          BUILD_NUMBER: ${{ steps.build.outputs.number }}
+        run: |
+          args=(--release --target-platform android-arm64 "--build-number=$BUILD_NUMBER")
+          if [[ "$SIGNING" == upload-key ]]; then
+            args+=(-Popenmeeting.storeRelease=true)
+          fi
+          flutter build appbundle "${args[@]}"
+
+      - name: Remove private signing material
+        if: always() && steps.delivery.outputs.signing == 'upload-key'
+        run: rm -f "$RUNNER_TEMP/openmeeting-upload.p12" openmeeting/android/key.properties
+
+      - name: Check that a store build requires its key
+        working-directory: openmeeting/android
+        run: |
+          if ./gradlew :app:help -Popenmeeting.storeRelease=true > "$RUNNER_TEMP/openmeeting-store-guard.log" 2>&1; then
+            echo "::error::Store build accepted a missing upload key."
+            exit 1
+          fi
+          grep -F 'A store build needs android/key.properties' "$RUNNER_TEMP/openmeeting-store-guard.log"
+
+      - name: Verify signature and native 16 KB page alignment
+        run: |
+          jarsigner -verify "$BUNDLE"
+          python3 openmeeting/android/verify_bundle.py "$BUNDLE"
+
+      - name: Verify the signer is the configured upload certificate
+        if: steps.delivery.outputs.signing == 'upload-key'
+        run: |
+          expected=$(openssl x509 -in "$RUNNER_TEMP/openmeeting-upload.pem" -noout -fingerprint -sha256)
+          actual=$(keytool -printcert -rfc -jarfile "$BUNDLE" | openssl x509 -noout -fingerprint -sha256)
+          test "$actual" = "$expected"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: openmeeting-android-${{ steps.delivery.outputs.signing }}-${{ steps.build.outputs.number }}
+          path: ${{ env.BUNDLE }}
+          if-no-files-found: error
+
+      - name: Upload to Google Play internal testing
+        if: steps.delivery.outputs.upload == 'true'
+        uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: io.ontola.openmeeting
+          releaseFiles: ${{ env.BUNDLE }}
+          track: internal
+          status: completed
+
+      - name: Record delivery
+        env:
+          SIGNING: ${{ steps.delivery.outputs.signing }}
+          UPLOAD: ${{ steps.delivery.outputs.upload }}
+        run: |
+          if [[ "$UPLOAD" == true ]]; then
+            echo 'Uploaded the OpenMeeting upload-key-signed AAB to Google Play internal testing.' >> "$GITHUB_STEP_SUMMARY"
+          elif [[ "$SIGNING" == upload-key ]]; then
+            echo 'Attached the upload-key-signed AAB. Play upload skipped because PLAY_SERVICE_ACCOUNT_JSON is missing.' >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo 'Attached a debug-signed test AAB. Store signing and Play upload were skipped because the dispatch, source revisions, or signing secrets did not qualify.' >> "$GITHUB_STEP_SUMMARY"
+          fi

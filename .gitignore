@@ -53,3 +53,14 @@ pubspec_overrides.yaml
 !/assets/embed/assets/
 /assets/embed/assets/*
 !/assets/embed/assets/.gitkeep
+
+# Local store signing and private configuration
+/android/key.properties
+*.jks
+*.keystore
+*.p12
+*.p8
+*.mobileprovision
+/ios/Flutter/Signing.xcconfig
+/android/app/google-services.json
+/ios/Runner/GoogleService-Info.plist

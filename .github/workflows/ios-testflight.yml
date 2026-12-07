@@ -1,0 +1,185 @@
+name: OpenMeeting TestFlight
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/ios-testflight.yml'
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: OpenMeeting branch, tag or commit to build
+        required: true
+        default: main
+        type: string
+      atomic_server_ref:
+        description: Atomic Server branch, tag or commit to build alongside OpenMeeting
+        required: true
+        default: claude/project-thread-rri4d6
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: openmeeting-ios-${{ github.event_name == 'pull_request' && github.ref || 'dispatch' }}
+  cancel-in-progress: false
+
+jobs:
+  ios:
+    runs-on: xcode-27
+    timeout-minutes: 90
+    env:
+      ATOMIC_CARGO_TARGET_DIR: ${{ github.workspace }}/atomic-server/packages/atomic_store_flutter/rust/target
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+
+    steps:
+      - uses: actions/checkout@v4
+        id: app
+        with:
+          path: openmeeting
+          ref: ${{ inputs.ref || github.sha }}
+          persist-credentials: false
+
+      - uses: actions/checkout@v4
+        id: atomic
+        with:
+          repository: ontola/atomic-server
+          ref: ${{ inputs.atomic_server_ref || 'claude/project-thread-rri4d6' }}
+          path: atomic-server
+          persist-credentials: false
+
+      # Decide before executing any code from either checkout. Only a dispatch
+      # of main at the triggering commit with the reviewed dependency can sign.
+      - name: Choose distribution and compute build number
+        id: build
+        env:
+          TESTFLIGHT: >-
+            ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
+                inputs.ref == 'main' && steps.app.outputs.commit == github.sha &&
+                steps.atomic.outputs.commit == 'b2d31d30f76d72433d8126f55c3a6f79684f2e55' &&
+                secrets.APP_STORE_CONNECT_KEY_ID != '' && secrets.APP_STORE_CONNECT_ISSUER_ID != '' &&
+                secrets.APP_STORE_CONNECT_PRIVATE_KEY != '' }}
+        run: |
+          echo "testflight=$TESTFLIGHT" >> "$GITHUB_OUTPUT"
+          number=$(( $(date +%s) / 60 ))
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+          echo "OpenMeeting iOS build $number (minutes since the Unix epoch)." >> "$GITHUB_STEP_SUMMARY"
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.7'
+          cache: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.10.0
+          run_install: false
+      - name: Install Rust iOS target
+        run: rustup target add aarch64-apple-ios
+
+      - name: Build embedded editor and get Flutter packages
+        working-directory: openmeeting
+        run: |
+          bash scripts/build_embed.sh
+          flutter pub get
+
+      - name: Build unsigned iOS release
+        if: steps.build.outputs.testflight != 'true'
+        working-directory: openmeeting
+        env:
+          BUILD_NUMBER: ${{ steps.build.outputs.number }}
+        run: |
+          flutter build ios --release --no-codesign --build-number="$BUILD_NUMBER"
+          app=build/ios/iphoneos/Runner.app
+          plutil -lint "$app/PrivacyInfo.xcprivacy"
+          ditto -c -k --keepParent "$app" "$RUNNER_TEMP/OpenMeeting-ios-unsigned.zip"
+      - uses: actions/upload-artifact@v4
+        if: steps.build.outputs.testflight != 'true'
+        with:
+          name: OpenMeeting-ios-unsigned
+          path: ${{ runner.temp }}/OpenMeeting-ios-unsigned.zip
+          if-no-files-found: error
+      - name: Report unsigned build
+        if: steps.build.outputs.testflight != 'true'
+        run: echo "Attached the unsigned device build. Store uploads require a main dispatch, the reviewed dependency commit and all three App Store Connect secrets." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Prepare temporary Apple signing
+        id: signing
+        if: steps.build.outputs.testflight == 'true'
+        working-directory: openmeeting
+        env:
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+        run: |
+          umask 077
+          signing="$RUNNER_TEMP/ios-signing"
+          python3 -m venv "$RUNNER_TEMP/signing-venv"
+          "$RUNNER_TEMP/signing-venv/bin/pip" install --quiet 'cryptography>=43'
+          "$RUNNER_TEMP/signing-venv/bin/python" ios/testflight.py prepare "$signing"
+          cp "$signing/Signing.xcconfig" ios/Flutter/Signing.xcconfig
+          keychain="$signing/signing.keychain-db"
+          openssl rand -hex 32 > "$signing/keychain-password"
+          password=$(cat "$signing/keychain-password")
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 7200 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$signing/distribution.p12" -k "$keychain" -P "$(cat "$signing/p12-password")" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" >/dev/null
+          security list-keychains -d user -s "$keychain" "$HOME/Library/Keychains/login.keychain-db"
+          profiles="$HOME/Library/MobileDevice/Provisioning Profiles"
+          mkdir -p "$profiles"
+          cp "$signing/$(cat "$signing/profile-uuid").mobileprovision" "$profiles/"
+
+      - name: Build internal-only IPA
+        if: steps.build.outputs.testflight == 'true'
+        working-directory: openmeeting
+        env:
+          BUILD_NUMBER: ${{ steps.build.outputs.number }}
+        run: |
+          flutter build ipa --release --build-number="$BUILD_NUMBER" \
+            --export-options-plist="$RUNNER_TEMP/ios-signing/ExportOptions.plist"
+          plutil -lint build/ios/archive/Runner.xcarchive/Products/Applications/Runner.app/PrivacyInfo.xcprivacy
+
+      - name: Upload to internal TestFlight
+        if: steps.build.outputs.testflight == 'true'
+        working-directory: openmeeting
+        env:
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+        run: |
+          umask 077
+          ipa=("$PWD"/build/ios/ipa/*.ipa)
+          [[ ${#ipa[@]} == 1 && -f "${ipa[0]}" ]]
+          cd "$RUNNER_TEMP/ios-signing"
+          mkdir private_keys
+          printf '%s\n' "$APP_STORE_CONNECT_PRIVATE_KEY" > "private_keys/AuthKey_$APP_STORE_CONNECT_KEY_ID.p8"
+          unset APP_STORE_CONNECT_PRIVATE_KEY
+          xcrun altool --upload-app --type ios --file "${ipa[0]}" \
+            --apiKey "$APP_STORE_CONNECT_KEY_ID" --apiIssuer "$APP_STORE_CONNECT_ISSUER_ID"
+          echo "Uploaded to internal TestFlight. Check Apple processing and the internal tester group in App Store Connect." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Revoke temporary Apple signing and remove its files
+        if: always() && steps.build.outputs.testflight == 'true' && steps.signing.outcome != 'skipped'
+        working-directory: openmeeting
+        env:
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+        run: |
+          signing="$RUNNER_TEMP/ios-signing"
+          if [[ -d "$signing" ]]; then
+            trap 'rm -rf "$signing"; rm -f ios/Flutter/Signing.xcconfig' EXIT
+            if [[ -f "$signing/profile-uuid" ]]; then
+              rm -f "$HOME/Library/MobileDevice/Provisioning Profiles/$(cat "$signing/profile-uuid").mobileprovision"
+            fi
+            if [[ -f "$signing/signing.keychain-db" ]]; then
+              security delete-keychain "$signing/signing.keychain-db"
+            fi
+            "$RUNNER_TEMP/signing-venv/bin/python" ios/testflight.py cleanup "$signing"
+          fi

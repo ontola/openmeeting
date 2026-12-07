@@ -1,4 +1,4 @@
-package nl.openmeeting.openmeeting
+package io.ontola.openmeeting
 
 import io.flutter.embedding.android.FlutterActivity
 
