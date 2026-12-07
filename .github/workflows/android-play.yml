@@ -96,7 +96,9 @@ jobs:
       - name: Install Android and Rust targets
         run: |
           rustup target add aarch64-linux-android
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'ndk;27.0.12077973' 'platforms;android-36' 'build-tools;36.0.0'
+          # permission_handler_android compiles against API 37; install it before Gradle resolves its tasks.
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'ndk;27.0.12077973' \
+            'platforms;android-36' 'platforms;android-37.0' 'build-tools;36.0.0'
 
       - uses: Swatinem/rust-cache@v2
         with:
