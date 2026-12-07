@@ -71,9 +71,10 @@ def call(method: str, path: str, body: dict | None = None) -> dict:
 
 
 def bundle_id() -> str:
-    found = call("GET", f"/bundleIds?filter[identifier]={BUNDLE_ID}&filter[platform]=IOS")["data"]
+    found = call("GET", f"/bundleIds?filter[identifier]={BUNDLE_ID}")["data"]
     for entry in found:
-        if entry["attributes"]["identifier"] == BUNDLE_ID:
+        attributes = entry["attributes"]
+        if attributes["identifier"] == BUNDLE_ID and attributes["platform"] in ("IOS", "UNIVERSAL"):
             return entry["id"]
     raise RuntimeError(f"Register {BUNDLE_ID} in the Apple Developer account before signing")
 
