@@ -31,6 +31,8 @@ jobs:
     env:
       ATOMIC_CARGO_TARGET_DIR: ${{ github.workspace }}/atomic-server/packages/atomic_store_flutter/rust/target
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      # file_picker 11.0.3 offers its document-only build through CocoaPods.
+      FLUTTER_SWIFT_PACKAGE_MANAGER: 'false'
 
     steps:
       - uses: actions/checkout@v4
@@ -79,6 +81,7 @@ jobs:
           version: 11.10.0
           run_install: false
       - name: Install Rust iOS target
+        working-directory: atomic-server
         run: rustup target add aarch64-apple-ios
 
       - name: Build embedded editor and get Flutter packages
@@ -107,6 +110,12 @@ jobs:
         if: steps.build.outputs.testflight != 'true'
         run: echo "Attached the unsigned device build. Store uploads require a main dispatch, the reviewed dependency commit and all three App Store Connect secrets." >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Install Apple signing dependency
+        if: steps.build.outputs.testflight == 'true'
+        run: |
+          python3 -m venv "$RUNNER_TEMP/signing-venv"
+          "$RUNNER_TEMP/signing-venv/bin/pip" install --quiet --only-binary=:all: 'cryptography>=43'
+
       - name: Prepare temporary Apple signing
         id: signing
         if: steps.build.outputs.testflight == 'true'
@@ -118,8 +127,6 @@ jobs:
         run: |
           umask 077
           signing="$RUNNER_TEMP/ios-signing"
-          python3 -m venv "$RUNNER_TEMP/signing-venv"
-          "$RUNNER_TEMP/signing-venv/bin/pip" install --quiet 'cryptography>=43'
           "$RUNNER_TEMP/signing-venv/bin/python" ios/testflight.py prepare "$signing"
           cp "$signing/Signing.xcconfig" ios/Flutter/Signing.xcconfig
           keychain="$signing/signing.keychain-db"
@@ -179,7 +186,7 @@ jobs:
               rm -f "$HOME/Library/MobileDevice/Provisioning Profiles/$(cat "$signing/profile-uuid").mobileprovision"
             fi
             if [[ -f "$signing/signing.keychain-db" ]]; then
-              security delete-keychain "$signing/signing.keychain-db"
+              security delete-keychain "$signing/signing.keychain-db" || echo "::warning::Could not remove temporary keychain from the login search list."
             fi
             "$RUNNER_TEMP/signing-venv/bin/python" ios/testflight.py cleanup "$signing"
           fi

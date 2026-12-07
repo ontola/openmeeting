@@ -167,12 +167,19 @@ jobs:
           jarsigner -verify "$BUNDLE"
           python3 openmeeting/android/verify_bundle.py "$BUNDLE"
 
-      - name: Verify the signer is the configured upload certificate
-        if: steps.delivery.outputs.signing == 'upload-key'
+      - name: Verify the bundle carries the selected certificate
+        env:
+          SIGNING: ${{ steps.delivery.outputs.signing }}
         run: |
-          expected=$(openssl x509 -in "$RUNNER_TEMP/openmeeting-upload.pem" -noout -fingerprint -sha256)
-          actual=$(keytool -printcert -rfc -jarfile "$BUNDLE" | openssl x509 -noout -fingerprint -sha256)
-          test "$actual" = "$expected"
+          cert="$RUNNER_TEMP/openmeeting-bundle.pem"
+          keytool -printcert -rfc -jarfile "$BUNDLE" > "$cert"
+          if [[ "$SIGNING" == upload-key ]]; then
+            expected=$(openssl x509 -in "$RUNNER_TEMP/openmeeting-upload.pem" -noout -fingerprint -sha256)
+            actual=$(openssl x509 -in "$cert" -noout -fingerprint -sha256)
+            test "$actual" = "$expected"
+          else
+            openssl x509 -in "$cert" -noout -subject -nameopt RFC2253 | grep -Eq '(^subject=|,)CN=Android Debug(,|$)'
+          fi
 
       - uses: actions/upload-artifact@v4
         with:
