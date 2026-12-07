@@ -31,6 +31,12 @@ jobs:
       ATOMIC_CARGO_TARGET_DIR: ${{ github.workspace }}/atomic-server/packages/atomic_store_flutter/rust/target
       BUNDLE: openmeeting/build/app/outputs/bundle/release/app-release.aab
     steps:
+      - name: Free hosted runner space for the NDK and Rust linker
+        run: |
+          # These preinstalled SDKs are unused by this Android-only job.
+          sudo rm -rf /usr/share/dotnet /usr/local/.ghcup /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h "$GITHUB_WORKSPACE"
+
       - name: Check out OpenMeeting
         id: app
         uses: actions/checkout@v4
@@ -99,7 +105,16 @@ jobs:
 
       - name: Build embedded editor
         working-directory: openmeeting
+        env:
+          pnpm_config_store_dir: ${{ runner.temp }}/openmeeting-pnpm-store
         run: bash scripts/build_embed.sh
+
+      - name: Reclaim editor dependencies before the native build
+        run: |
+          # The self-contained editor is now in openmeeting/assets/embed.
+          find atomic-server/browser -type d -name node_modules -prune -exec rm -rf -- {} +
+          rm -rf "$RUNNER_TEMP/openmeeting-pnpm-store"
+          df -h "$GITHUB_WORKSPACE"
 
       - name: Get Flutter packages
         working-directory: openmeeting
