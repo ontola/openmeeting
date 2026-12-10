@@ -10,11 +10,6 @@ import 'ns.dart';
 /// council drive the member reads (the council's, the confidential one and
 /// the geheime gremia), so a besloten stuk only reaches who may read it; the
 /// server checks that again before it tells anyone.
-///
-/// Tender requirements: Renkum R 2.3.1.6 and Heemstede H 54 (new or moved
-/// meetings), R 2.3.1.7 and H 55 (changed documents), Alkmaar E050
-/// (decisions, documents, agenda items, "actie nodig") and W11 (mail and push
-/// preferences in the app).
 enum Topic {
   vergaderingen(
       'Vergaderingen',

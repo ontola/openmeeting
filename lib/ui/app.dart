@@ -178,6 +178,8 @@ class _HomeShellState extends State<HomeShell> {
   @override
   void dispose() {
     _rail.dispose();
+    _meldingen?.removeListener(_changed);
+    unawaited(_arrivals?.cancel());
     super.dispose();
   }
 
@@ -210,13 +212,6 @@ class _HomeShellState extends State<HomeShell> {
       content: Text(item.title, maxLines: 2, overflow: TextOverflow.ellipsis),
       action: SnackBarAction(label: 'Bekijken', onPressed: () => _select(3)),
     ));
-  }
-
-  @override
-  void dispose() {
-    _meldingen?.removeListener(_changed);
-    unawaited(_arrivals?.cancel());
-    super.dispose();
   }
 
   /// The tabs; Voor jou carries the number of unread notifications plus the

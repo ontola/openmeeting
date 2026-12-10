@@ -15,6 +15,12 @@ van Atomic.
 De app verwacht atomic-server naast deze map (`../atomic-server`), voor de
 packages `atomic_store` en `atomic_store_flutter`.
 
+Let op: de app gebruikt nog de pakketnamen van voor de hernoeming in
+atomic-server (`atomic_store` heet daar op `develop` nu `atomic_sync`) en code
+uit twee open pull requests ([#2438](https://github.com/ontola/atomic-server/pull/2438)
+en [#2626](https://github.com/ontola/atomic-server/pull/2626)). Bouwen tegen
+`develop` lukt dus nog niet; dat wordt de volgende stap.
+
 ```sh
 flutter run -d <telefoon>                                      # lokale Atomic-node
 flutter run -d <telefoon> --dart-define=OM_SERVER=https://…   # met sync
