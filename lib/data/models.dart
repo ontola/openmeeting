@@ -1,0 +1,535 @@
+import 'dart:typed_data';
+
+import 'package:atomic_store/atomic_store.dart';
+
+import 'annotations.dart';
+import 'ns.dart';
+
+/// Typed read-only views on the Atomic resources OpenMeeting shows. Each wraps
+/// one [Resource]; writes go through the `Council`.
+abstract class View {
+  View(this.r);
+  final Resource r;
+  String get subject => r.subject;
+  String get name => r.getString(Props.name) ?? '';
+  String get description => r.getString(Props.description) ?? '';
+  String? get parent => r.getLink(Props.parent);
+  int get sortOrder => _int(r.get(Props.sortOrder)) ?? 0;
+
+  DateTime? time(String prop) => switch (r.get(prop)) {
+        TimestampValue t => t.dateTime.toLocal(),
+        IntegerValue i => DateTime.fromMillisecondsSinceEpoch(i.value),
+        _ => null,
+      };
+
+  String text(String prop) => r.getString(prop) ?? '';
+  String? link(String prop) => r.getLink(prop);
+  List<String> links(String prop) => r.getLinks(prop);
+
+  static int? _int(Value? v) => switch (v) {
+        IntegerValue i => i.value,
+        FloatValue f => f.value.round(),
+        _ => null,
+      };
+
+  @override
+  bool operator ==(Object other) =>
+      other is View &&
+      other.runtimeType == runtimeType &&
+      other.subject == subject;
+  @override
+  int get hashCode => subject.hashCode;
+}
+
+enum GremiumKind { raad, commissie, fractie, college }
+
+class Gremium extends View {
+  Gremium(super.r);
+  GremiumKind get kind =>
+      GremiumKind.values.firstWhere((k) => k.name == text(OmProp.gremiumKind),
+          orElse: () => GremiumKind.commissie);
+  List<String> get members => links(OmProp.members);
+
+  /// Openbaar (default) or geheim. A geheim gremium lives in its own [drive]
+  /// with its meetings: who is not a member cannot read that it exists.
+  Secrecy get secrecy => secrecyOf(this);
+  bool get secret => secrecy == Secrecy.geheim;
+  String? get drive => link(OmProp.gremiumDrive);
+
+  /// The gremium's colour as 0xRRGGBB, for its chip and stripe.
+  int get color => int.tryParse(text(OmProp.color), radix: 16) ?? 0x6B6B6B;
+}
+
+/// A person: a council member, alderman or clerk. [agent] is the Atomic
+/// agent that signs as this person.
+class Member extends View {
+  Member(super.r);
+  String get agent => link(OmProp.agent) ?? subject;
+  String get party => text(OmProp.party);
+  String get role => text(OmProp.role);
+  String get initials {
+    final parts = name.split(' ').where((p) => p.isNotEmpty).toList();
+    if (parts.isEmpty) return '?';
+    return (parts.first[0] + (parts.length > 1 ? parts.last[0] : ''))
+        .toUpperCase();
+  }
+}
+
+enum MeetingState { planned, ended, cancelled }
+
+/// A meeting (vergadering): an Atomic Meeting with the RIS properties.
+class Meeting extends View {
+  Meeting(super.r);
+  String? get gremium => link(OmProp.gremium);
+  DateTime get startsAt => time(OmProp.startsAt) ?? DateTime(2000);
+  DateTime? get endsAt => time(OmProp.endsAt);
+  String get location => text(OmProp.location);
+  MeetingState get state => text(OmProp.meetingStatus) == 'geannuleerd'
+      ? MeetingState.cancelled
+      : time(AtomicNs.meetingEndedAt) != null
+          ? MeetingState.ended
+          : MeetingState.planned;
+}
+
+enum ItemKind { kop, hamerstuk, bespreekpunt }
+
+/// Who may read an agenda item or document. Openbaar is the default;
+/// besloten is for the members of the council, geheim for named people.
+enum Secrecy { openbaar, besloten, geheim }
+
+Secrecy secrecyOf(View v) =>
+    Secrecy.values.firstWhere((s) => s.name == v.text(OmProp.secrecy),
+        orElse: () => Secrecy.openbaar);
+
+/// The stricter of two levels.
+Secrecy stricter(Secrecy a, Secrecy b) => a.index >= b.index ? a : b;
+
+class AgendaItem extends View {
+  AgendaItem(super.r);
+  String get number => text(OmProp.itemNumber);
+  ItemKind get kind =>
+      ItemKind.values.firstWhere((k) => k.name == text(OmProp.itemKind),
+          orElse: () => ItemKind.bespreekpunt);
+  String get decision => text(OmProp.decision);
+  Secrecy get secrecy => secrecyOf(this);
+}
+
+/// ODS `Informatieobjecttype`, plus [bijlage] for an attachment ODS gives no
+/// type of its own.
+enum DocKind {
+  voorstel,
+  besluitvormingsstuk,
+  // ignore: constant_identifier_names
+  ingekomen_stuk,
+  mededeling,
+  motie,
+  amendement,
+  bijlage,
+}
+
+/// A file picked to upload: its file name, type and bytes.
+class PickedFile {
+  PickedFile(this.name, this.bytes, {String? mimetype})
+      : mimetype = mimetype ?? mimetypeOf(name);
+  final String name;
+  final Uint8List bytes;
+  final String mimetype;
+
+  bool get isPdf => mimetype == 'application/pdf';
+  bool get isImage => mimetype.startsWith('image/');
+
+  /// The file name without its extension, as a document title.
+  String get title => name.replaceFirst(RegExp(r'\.[A-Za-z0-9]{1,5}$'), '');
+}
+
+/// The media type of a file, by its extension. `application/octet-stream`
+/// when it is not one a council usually gets.
+String mimetypeOf(String filename) {
+  final ext =
+      filename.contains('.') ? filename.split('.').last.toLowerCase() : '';
+  return switch (ext) {
+    'pdf' => 'application/pdf',
+    'png' => 'image/png',
+    'jpg' || 'jpeg' => 'image/jpeg',
+    'gif' => 'image/gif',
+    'webp' => 'image/webp',
+    'heic' => 'image/heic',
+    'txt' => 'text/plain',
+    'csv' => 'text/csv',
+    'md' => 'text/markdown',
+    'html' || 'htm' => 'text/html',
+    'doc' => 'application/msword',
+    'docx' =>
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    'xls' => 'application/vnd.ms-excel',
+    'xlsx' =>
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    'ppt' => 'application/vnd.ms-powerpoint',
+    'pptx' =>
+      'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    'odt' => 'application/vnd.oasis.opendocument.text',
+    'ods' => 'application/vnd.oasis.opendocument.spreadsheet',
+    'odp' => 'application/vnd.oasis.opendocument.presentation',
+    'zip' => 'application/zip',
+    'mp3' => 'audio/mpeg',
+    'mp4' => 'video/mp4',
+    _ => 'application/octet-stream',
+  };
+}
+
+/// An uploaded Atomic `File`: its name, type and size.
+class FileInfo extends View {
+  FileInfo(super.r);
+  String get filename => text(Props.filename);
+  String get mimetype => text(Props.mimetype);
+  int get size => View._int(r.get(Props.filesize)) ?? 0;
+  bool get isPdf => mimetype == 'application/pdf';
+  bool get isImage => mimetype.startsWith('image/');
+}
+
+class Doc extends View {
+  Doc(super.r);
+  String get url => text(OmProp.documentUrl);
+
+  /// The uploaded file (usually a PDF), an Atomic `File` under this
+  /// document.
+  String? get file => link(OmProp.file);
+  DocKind get kind =>
+      DocKind.values.firstWhere((k) => k.name == text(OmProp.docKind),
+          orElse: () => DocKind.bijlage);
+  int get pages => View._int(r.get(OmProp.pages)) ?? 0;
+  Secrecy get secrecy => secrecyOf(this);
+
+  /// The agenda item: the parent, or for a confidential document the item it
+  /// is linked to.
+  String? get agendaItem => link(OmProp.agendaItem) ?? parent;
+}
+
+/// One agenda item on a recording's timeline.
+class Chapter {
+  const Chapter(
+      {required this.start,
+      this.end,
+      required this.title,
+      this.item,
+      this.ori});
+  final double start;
+  final double? end;
+  final String title;
+
+  /// The agenda item (Atomic subject), when known.
+  final String? item;
+
+  /// The ORI id of the agenda item, as openbesluitvorming.nl gives it.
+  final String? ori;
+
+  static Chapter? fromJson(Object? raw) {
+    if (raw is! Map) return null;
+    final start = raw['start'];
+    if (start is! num) return null;
+    return Chapter(
+      start: start.toDouble(),
+      end: (raw['end'] as num?)?.toDouble(),
+      title: '${raw['title'] ?? ''}',
+      item: raw['item'] as String?,
+      ori: raw['ori'] as String?,
+    );
+  }
+
+  Map<String, Object?> toJson() => {
+        'start': start,
+        if (end != null) 'end': end,
+        'title': title,
+        if (item != null) 'item': item,
+        if (ori != null) 'ori': ori,
+      };
+}
+
+/// A stretch of the transcript: what was said from [start] to [end] seconds.
+class Segment {
+  const Segment({required this.start, required this.end, required this.text});
+  final double start;
+  final double end;
+  final String text;
+
+  static Segment? fromJson(Object? raw) {
+    if (raw is! Map) return null;
+    final start = raw['start'], end = raw['end'], text = raw['text'];
+    if (start is! num || text is! String) return null;
+    return Segment(
+        start: start.toDouble(),
+        end: (end as num?)?.toDouble() ?? start.toDouble(),
+        text: text);
+  }
+
+  Map<String, Object?> toJson() => {'start': start, 'end': end, 'text': text};
+}
+
+/// Who has the floor from [start] seconds on: until the next speaker, or
+/// [end] when set. The clerk marks them, during or after the meeting.
+class Speaker {
+  const Speaker(
+      {required this.start, this.end, required this.name, this.member});
+  final double start;
+  final double? end;
+  final String name;
+
+  /// The person (Atomic subject of a member card), when known.
+  final String? member;
+
+  static Speaker? fromJson(Object? raw) {
+    if (raw is! Map) return null;
+    final start = raw['start'];
+    if (start is! num) return null;
+    return Speaker(
+      start: start.toDouble(),
+      end: (raw['end'] as num?)?.toDouble(),
+      name: '${raw['name'] ?? ''}',
+      member: raw['member'] as String?,
+    );
+  }
+
+  Map<String, Object?> toJson() => {
+        'start': start,
+        if (end != null) 'end': end,
+        'name': name,
+        if (member != null) 'member': member,
+      };
+
+  Speaker at(double seconds) =>
+      Speaker(start: seconds, end: end, name: name, member: member);
+}
+
+/// A video or audio registration of a meeting (ORI `Recording`).
+class Recording extends View {
+  Recording(super.r);
+  bool get isAudio => text(OmProp.mediaType) == 'audio';
+  String get streamUrl => text(OmProp.streamUrl);
+  String get mediaUrl => text(OmProp.mediaUrl);
+  String get playerUrl => text(OmProp.playerUrl);
+  Duration get duration =>
+      Duration(seconds: View._int(r.get(OmProp.durationSeconds)) ?? 0);
+  bool get machineTranscript => text(OmProp.transcriptKind) != 'corrected';
+  String get transcriptUrl => text(OmProp.transcriptUrl);
+
+  late final List<Chapter> chapters = (r.getJson(OmProp.chapters) as List? ??
+          const [])
+      .map(Chapter.fromJson)
+      .whereType<Chapter>()
+      .toList()
+    ..sort((a, b) => a.start.compareTo(b.start));
+
+  late final List<Segment> _stored = (r.getJson(OmProp.segments) as List? ??
+          const [])
+      .map(Segment.fromJson)
+      .whereType<Segment>()
+      .toList()
+    ..sort((a, b) => a.start.compareTo(b.start));
+
+  late final List<Speaker> speakers = (r.getJson(OmProp.speakers) as List? ??
+          const [])
+      .map(Speaker.fromJson)
+      .whereType<Speaker>()
+      .toList()
+    ..sort((a, b) => a.start.compareTo(b.start));
+
+  List<Segment>? _fetched;
+
+  /// The transcript: the stored segments, else the subtitles fetched from
+  /// [transcriptUrl] (see [useSubtitles]).
+  List<Segment> get segments =>
+      _stored.isNotEmpty ? _stored : _fetched ?? const [];
+
+  /// Whether the transcript still has to come from [transcriptUrl].
+  bool get needsSubtitles =>
+      _stored.isEmpty && _fetched == null && transcriptUrl.isNotEmpty;
+
+  /// Takes the cues of the subtitles file as the transcript.
+  void useSubtitles(List<Segment> cues) => _fetched = cues;
+
+  /// The chapter at [seconds], if any.
+  Chapter? chapterAt(double seconds) {
+    Chapter? out;
+    for (final c in chapters) {
+      if (c.start <= seconds) out = c;
+    }
+    if (out?.end != null && seconds > out!.end!) return null;
+    return out;
+  }
+
+  /// Who has the floor at [seconds], if marked.
+  Speaker? speakerAt(double seconds) {
+    Speaker? out;
+    for (final s in speakers) {
+      if (s.start <= seconds) out = s;
+    }
+    if (out?.end != null && seconds > out!.end!) return null;
+    return out;
+  }
+
+  /// What is being said at [seconds], if anything.
+  Segment? segmentAt(double seconds) {
+    for (final s in segments) {
+      if (s.start <= seconds && seconds < s.end) return s;
+    }
+    return null;
+  }
+}
+
+/// ODS `StemKeuze` (without afwezig, which is the absence of a ballot).
+enum Choice { voor, tegen, onthouden }
+
+/// A vote (stemming) on a document; its children are the [Ballot]s, one per
+/// member, each signed by that member.
+class Vote extends View {
+  Vote(super.r);
+  String? get about => link(OmProp.about);
+  DateTime? get openedAt => time(OmProp.openedAt);
+  DateTime? get closedAt => time(OmProp.closedAt);
+  DateTime? get cancelledAt => time(OmProp.cancelledAt);
+  bool get isCancelled => cancelledAt != null;
+  bool get isOpen => openedAt != null && closedAt == null && !isCancelled;
+  bool get isManual =>
+      switch (r.get(OmProp.manual)) { BooleanValue b => b.value, _ => false };
+  String get result => text(OmProp.voteResult);
+  VoteOutcome? get outcome {
+    final o = text(OmProp.voteOutcome);
+    for (final v in VoteOutcome.values) {
+      if (v.name == o) return v;
+    }
+    return null;
+  }
+}
+
+/// The outcome of a closed vote. Staken: as many for as against (Gemeentewet
+/// art. 32 decides what happens next; the app only records it).
+enum VoteOutcome { aangenomen, verworpen, staken }
+
+class Ballot extends View {
+  Ballot(super.r);
+  String? get voter => link(OmProp.voter);
+  Choice? get choice {
+    final c = text(OmProp.choice);
+    for (final v in Choice.values) {
+      if (v.name == c) return v;
+    }
+    return null;
+  }
+}
+
+/// A comment on a document, in the caucus (fractie) drive: only the caucus
+/// reads it.
+/// An `Opmerking` resource, how comments were stored before they became
+/// Atomic comments ([Remark]). Read, and migrated when they are mine.
+class LegacyComment extends View {
+  LegacyComment(super.r);
+  String? get about => link(OmProp.about);
+  String? get author => link(OmProp.author);
+  String get body => text(OmProp.body);
+  DateTime get postedAt => time(OmProp.postedAt) ?? DateTime(2000);
+}
+
+/// Who can read a [Remark]: the drive it lives in.
+enum Channel {
+  /// My caucus' drive: my fractie.
+  fractie,
+
+  /// My own drive: only me.
+  prive,
+
+  /// The council drive: every member.
+  raad,
+
+  /// The drive of a geheim gremium: its members. The only shared channel on
+  /// what that gremium discusses.
+  commissie;
+
+  String get label => switch (this) {
+        fractie => 'Fractie',
+        prive => 'Privé',
+        raad => 'Raad',
+        commissie => 'Commissie',
+      };
+}
+
+/// A comment (reactie) on anything: a meeting, agenda item, document or vote.
+/// An Atomic comment (an entry of a `ChatLog` page about the thing), or an
+/// old `Opmerking` resource ([legacy]).
+class Remark {
+  Remark({
+    required this.id,
+    required this.about,
+    required this.author,
+    required this.member,
+    required this.mine,
+    required this.text,
+    required this.at,
+    required this.channel,
+    this.replyTo,
+    this.editedAt,
+    this.mentions = const [],
+    this.legacy = false,
+    this.spot,
+  });
+
+  /// The Atomic comment id, or the subject of a legacy resource.
+  final String id;
+  final String about;
+
+  /// The agent who wrote it.
+  final String author;
+
+  /// The member card of [author], when known.
+  final Member? member;
+  final bool mine;
+
+  /// Markdown with mention markup ([Comment.mention]).
+  final String text;
+  final DateTime at;
+  final Channel channel;
+  final String? replyTo;
+  final DateTime? editedAt;
+
+  /// Subjects mentioned: member cards or agents.
+  final List<String> mentions;
+  final bool legacy;
+
+  /// Where on the PDF the comment is placed, when it is (a note).
+  final PdfSpot? spot;
+
+  /// [text] with mentions as `@Naam`.
+  String get plain => Comment.plain(text);
+}
+
+/// One author's annotations on one page of a document: an Atomic Canvas.
+class Annotations extends View {
+  Annotations(super.r, {required this.shared});
+
+  /// In the caucus drive (my fractie sees it), not in my own drive.
+  final bool shared;
+  String? get about => link(OmProp.about);
+  String? get author => link(OmProp.author);
+  int get page => View._int(r.get(OmProp.page)) ?? 1;
+  List<CanvasStroke> get strokes =>
+      CanvasStroke.listFromJson(r.getJson(CanvasNs.strokeData));
+}
+
+/// A document the caucus writes together (an Atomic `DocumentV2`): a motion,
+/// an amendment, written questions, or anything else. It starts on its own in
+/// the caucus drive; it can be linked to an agenda item, and filed with the
+/// council, which moves it under the item as a [Doc] (a Stuk).
+class Draft extends View {
+  Draft(super.r);
+
+  /// Motie or amendement, from the template it started from; [DocKind.bijlage]
+  /// for anything else.
+  DocKind get kind =>
+      DocKind.values.firstWhere((k) => k.name == text(OmProp.docKind),
+          orElse: () => DocKind.bijlage);
+
+  /// The agenda item it is about, if linked.
+  String? get agendaItem => link(OmProp.agendaItem);
+
+  /// Filed with the council: a Stuk under its agenda item.
+  bool get filed => r.isA(OmClass.document);
+}

@@ -1,0 +1,47 @@
+name: openmeeting
+description: OpenMeeting, de raadsinformatie-app op Atomic.
+
+publish_to: 'none'
+
+version: 0.1.0+1
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  # Atomic Data: the Store and Resource API, and the local node with sync.
+  # They live in the atomic-server repository next to this one (~/dev).
+  atomic_store:
+    path: ../atomic-server/packages/atomic_store
+  atomic_store_flutter:
+    path: ../atomic-server/packages/atomic_store_flutter
+  # The Atomic document editor in a web view (documents written together).
+  atomic_embed:
+    path: ../atomic-server/packages/atomic_embed
+  path_provider: ^2.1.5
+  url_launcher: ^6.3.0
+  http: ^1.6.0
+  intl: ^0.20.2
+  pdfrx: ^2.4.8
+  perfect_freehand: ^2.5.2
+  video_player: ^2.14.1
+  file_picker: ^11.0.3
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  integration_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/stukken/
+    # The document editor's page, built by scripts/build_embed.sh.
+    - assets/embed/
+    - assets/embed/assets/

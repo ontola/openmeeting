@@ -1,0 +1,438 @@
+[
+  {
+    "@id": "https://openmeeting.nl/ns/properties/oriIdentifier",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/string",
+    "https://atomicdata.dev/properties/description": "Het id van hetzelfde ding in Open Raadsinformatie / OpenBesluitvorming (ori_identifier).",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "ori-identifier"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/gremiumKind",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/string",
+    "https://atomicdata.dev/properties/description": "raad, commissie, fractie of college.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "gremium-kind"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/members",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/resourceArray",
+    "https://atomicdata.dev/properties/description": "De leden (Raadslid) van dit gremium.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "members"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/color",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/string",
+    "https://atomicdata.dev/properties/description": "Kleur als RRGGBB.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "color"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/agent",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/atomicURL",
+    "https://atomicdata.dev/properties/description": "De Atomic Agent die als deze persoon tekent.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "agent"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/party",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/string",
+    "https://atomicdata.dev/properties/description": "Fractie (ODS Fractie.fractienaam).",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "party"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/role",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/string",
+    "https://atomicdata.dev/properties/description": "Rol, zoals Raadslid, Wethouder of Griffier (ODS RolNaam).",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "role"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/gremium",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/atomicURL",
+    "https://atomicdata.dev/properties/description": "Het gremium dat de vergadering organiseert (ODS georganiseerdDoorGremium).",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "gremium"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/startsAt",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/timestamp",
+    "https://atomicdata.dev/properties/description": "Geplande aanvang (ODS geplandeAanvangVergadering, ORI start_date).",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "starts-at"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/endsAt",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/timestamp",
+    "https://atomicdata.dev/properties/description": "Gepland einde (ODS geplandeEindeVergadering, ORI end_date).",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "ends-at"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/location",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/string",
+    "https://atomicdata.dev/properties/description": "Locatie (ODS locatie).",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "location"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/meetingStatus",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/string",
+    "https://atomicdata.dev/properties/description": "Alleen geannuleerd; gepland en gehouden volgen uit meetingStartedAt en meetingEndedAt.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "meeting-status"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/itemNumber",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/string",
+    "https://atomicdata.dev/properties/description": "Agendapuntnummer zoals getoond (ODS agendapuntKenmerk, ORI number).",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "item-number"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/itemKind",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/string",
+    "https://atomicdata.dev/properties/description": "kop (ORI is_heading), hamerstuk (ODS indicatieHamerstuk) of bespreekpunt.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "item-kind"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/decision",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/markdown",
+    "https://atomicdata.dev/properties/description": "Het besluit of de conclusie (ODS Besluit.besluittoelichting).",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "decision"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/documentUrl",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/string",
+    "https://atomicdata.dev/properties/description": "Het origineel (ORI original_url, ODS link).",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "document-url"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/docKind",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/string",
+    "https://atomicdata.dev/properties/description": "ODS Informatieobjecttype, of bijlage.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "doc-kind"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/pages",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/integer",
+    "https://atomicdata.dev/properties/description": "Aantal pagina's.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "pages"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/about",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/atomicURL",
+    "https://atomicdata.dev/properties/description": "Het stuk waar deze stemming of opmerking over gaat.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "about"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/openedAt",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/timestamp",
+    "https://atomicdata.dev/properties/description": "Stemming geopend.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "opened-at"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/closedAt",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/timestamp",
+    "https://atomicdata.dev/properties/description": "Stemming gesloten.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "closed-at"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/voteResult",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/string",
+    "https://atomicdata.dev/properties/description": "Uitslag in woorden (ORI vote_summary).",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "vote-result"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/voter",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/atomicURL",
+    "https://atomicdata.dev/properties/description": "Wie stemt (ODS AanwezigeDeelnemer).",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "voter"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/choice",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/string",
+    "https://atomicdata.dev/properties/description": "ODS StemKeuze: voor, tegen, onthouden.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "choice"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/body",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/markdown",
+    "https://atomicdata.dev/properties/description": "Tekst van een notitie of fractiebericht.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "body"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/author",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/atomicURL",
+    "https://atomicdata.dev/properties/description": "Schrijver.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "author"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/postedAt",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/timestamp",
+    "https://atomicdata.dev/properties/description": "Geplaatst.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "posted-at"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/classes/Gremium",
+    "https://atomicdata.dev/properties/description": "Raad, commissie, fractie of college (ODS Gremium, ORI Committee).",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Class"
+    ],
+    "https://atomicdata.dev/properties/requires": [
+      "https://atomicdata.dev/properties/name",
+      "https://openmeeting.nl/ns/properties/gremiumKind",
+      "https://openmeeting.nl/ns/properties/members"
+    ],
+    "https://atomicdata.dev/properties/recommends": [
+      "https://openmeeting.nl/ns/properties/color"
+    ],
+    "https://atomicdata.dev/properties/shortname": "gremium"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/classes/Raadslid",
+    "https://atomicdata.dev/properties/description": "Een persoon in de raad of het college (ODS NatuurlijkPersoon).",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Class"
+    ],
+    "https://atomicdata.dev/properties/requires": [
+      "https://atomicdata.dev/properties/name"
+    ],
+    "https://atomicdata.dev/properties/recommends": [
+      "https://openmeeting.nl/ns/properties/agent",
+      "https://openmeeting.nl/ns/properties/party",
+      "https://openmeeting.nl/ns/properties/role"
+    ],
+    "https://atomicdata.dev/properties/shortname": "raadslid"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/classes/Agendapunt",
+    "https://atomicdata.dev/properties/description": "Een punt op de agenda van een Meeting; kan zelf subagendapunten hebben (ODS Agendapunt).",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Class"
+    ],
+    "https://atomicdata.dev/properties/requires": [
+      "https://atomicdata.dev/properties/name",
+      "https://openmeeting.nl/ns/properties/itemNumber"
+    ],
+    "https://atomicdata.dev/properties/recommends": [
+      "https://openmeeting.nl/ns/properties/itemKind",
+      "https://openmeeting.nl/ns/properties/decision"
+    ],
+    "https://atomicdata.dev/properties/shortname": "agendapunt"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/classes/Stuk",
+    "https://atomicdata.dev/properties/description": "Een vergaderstuk bij een agendapunt (ODS InformatieObject, ORI Document).",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Class"
+    ],
+    "https://atomicdata.dev/properties/requires": [
+      "https://atomicdata.dev/properties/name"
+    ],
+    "https://atomicdata.dev/properties/recommends": [
+      "https://openmeeting.nl/ns/properties/documentUrl",
+      "https://openmeeting.nl/ns/properties/docKind",
+      "https://openmeeting.nl/ns/properties/pages"
+    ],
+    "https://atomicdata.dev/properties/shortname": "stuk"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/classes/Stemming",
+    "https://atomicdata.dev/properties/description": "Een stemming over een stuk (voorstel, motie, amendement); Stem-resources eronder (ODS Stemming).",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Class"
+    ],
+    "https://atomicdata.dev/properties/requires": [
+      "https://atomicdata.dev/properties/name",
+      "https://openmeeting.nl/ns/properties/about"
+    ],
+    "https://atomicdata.dev/properties/recommends": [
+      "https://openmeeting.nl/ns/properties/openedAt",
+      "https://openmeeting.nl/ns/properties/closedAt",
+      "https://openmeeting.nl/ns/properties/voteResult"
+    ],
+    "https://atomicdata.dev/properties/shortname": "stemming"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/classes/Stem",
+    "https://atomicdata.dev/properties/description": "Een stem van een lid, door dat lid zelf ondertekend (ODS Stem).",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Class"
+    ],
+    "https://atomicdata.dev/properties/requires": [
+      "https://atomicdata.dev/properties/name",
+      "https://openmeeting.nl/ns/properties/voter",
+      "https://openmeeting.nl/ns/properties/choice"
+    ],
+    "https://atomicdata.dev/properties/recommends": [],
+    "https://atomicdata.dev/properties/shortname": "stem"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/classes/Opmerking",
+    "https://atomicdata.dev/properties/description": "Een opmerking bij een stuk, voor de eigen fractie. Staat in de fractie-drive, dus alleen de fractie leest hem.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Class"
+    ],
+    "https://atomicdata.dev/properties/requires": [
+      "https://atomicdata.dev/properties/name",
+      "https://openmeeting.nl/ns/properties/about",
+      "https://openmeeting.nl/ns/properties/author",
+      "https://openmeeting.nl/ns/properties/body"
+    ],
+    "https://atomicdata.dev/properties/recommends": [
+      "https://openmeeting.nl/ns/properties/postedAt"
+    ],
+    "https://atomicdata.dev/properties/shortname": "opmerking"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/secrecy",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/string",
+    "https://atomicdata.dev/properties/description": "Openbaarheid: openbaar, besloten of geheim.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "secrecy"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/agendaItem",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/atomicURL",
+    "https://atomicdata.dev/properties/description": "Het agendapunt van een vertrouwelijk stuk.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "agenda-item"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/confidentialDrive",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/atomicURL",
+    "https://atomicdata.dev/properties/description": "De drive voor besloten en geheime stukken.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "confidential-drive"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/cancelledAt",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/timestamp",
+    "https://atomicdata.dev/properties/description": "Geannuleerd.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "cancelled-at"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/voteOutcome",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/string",
+    "https://atomicdata.dev/properties/description": "Uitslag: aangenomen, verworpen of staken.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "vote-outcome"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/manual",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/boolean",
+    "https://atomicdata.dev/properties/description": "Achteraf ingevoerd.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "manual"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/page",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/integer",
+    "https://atomicdata.dev/properties/description": "Paginanummer in het stuk, vanaf 1.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "page"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/notesDrive",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/atomicURL",
+    "https://atomicdata.dev/properties/description": "Mijn eigen drive voor persoonlijke annotaties.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "notes-drive"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/templatesFolder",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/atomicURL",
+    "https://atomicdata.dev/properties/description": "Op de raadsdrive: de map met sjablonen die de griffie beheert, voor moties, amendementen en andere documenten van fracties.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "templates-folder"
+  }
+]

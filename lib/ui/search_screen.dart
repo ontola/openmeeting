@@ -1,0 +1,316 @@
+import 'package:atomic_store/atomic_store.dart';
+import 'package:flutter/material.dart';
+
+import '../data/council.dart';
+import '../data/models.dart';
+import '../data/ns.dart';
+import 'agenda_item_screen.dart';
+import 'document_screen.dart';
+import 'common.dart';
+import 'doc_thumb.dart';
+import 'recording.dart';
+import 'meeting_screen.dart';
+import 'remarks.dart';
+import 'theme.dart';
+
+/// The search field. The home shell focuses it when the Zoeken tab opens,
+/// so the keyboard is there at once.
+final searchFocus = FocusNode(debugLabel: 'zoeken');
+
+class SearchScreen extends StatefulWidget {
+  const SearchScreen({super.key});
+  @override
+  State<SearchScreen> createState() => _SearchScreenState();
+}
+
+class _SearchScreenState extends State<SearchScreen> {
+  final _q = TextEditingController();
+  SearchType? _type;
+  String? _gremium;
+  DocKind? _kind;
+  DateTimeRange? _period;
+
+  @override
+  void dispose() {
+    _q.dispose();
+    super.dispose();
+  }
+
+  SearchFilter get _filter => SearchFilter(
+        from: _period?.start,
+        to: _period?.end,
+        gremium: _gremium,
+        kinds: {if (_kind != null) _kind!},
+        types: {
+          if (_kind != null) SearchType.stuk else if (_type != null) _type!
+        },
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.council;
+    final om = context.om;
+    final filter = _filter;
+    final hits = c.search(_q.text, filter);
+    final remarks = c.searchRemarks(_q.text, filter);
+    final spoken = c.searchSpoken(_q.text, filter);
+    final searching = _q.text.trim().isNotEmpty || filter.isActive;
+    final narrow = MediaQuery.sizeOf(context).width < 600;
+    final typeMenu = _MenuChip<SearchType?>(
+      icon: Icons.filter_list,
+      label: _types.firstWhere((t) => t.$1 == _type).$2,
+      active: _type != null,
+      options: _types,
+      onPick: (t) => setState(() {
+        _type = t;
+        _kind = null;
+      }),
+    );
+    final filters = <Widget>[
+      _MenuChip<String?>(
+        icon: Icons.groups_outlined,
+        label: c.gremium(_gremium)?.name ?? 'Elk gremium',
+        active: _gremium != null,
+        options: [
+          (null, 'Elk gremium'),
+          for (final g in c.gremia) (g.subject, g.name),
+        ],
+        onPick: (g) => setState(() => _gremium = g),
+      ),
+      _MenuChip<DocKind?>(
+        icon: Icons.description_outlined,
+        label: _kind == null ? 'Elke soort stuk' : docKindLabel(_kind!),
+        active: _kind != null,
+        options: [
+          (null, 'Elke soort stuk'),
+          for (final k in DocKind.values) (k, docKindLabel(k)),
+        ],
+        onPick: (k) => setState(() => _kind = k),
+      ),
+      InputChip(
+        avatar: const Icon(Icons.date_range, size: 18),
+        label: Text(_period == null
+            ? 'Elke periode'
+            : '${fmtShortDay(_period!.start)} tot ${fmtShortDay(_period!.end)}'),
+        selected: _period != null,
+        showCheckmark: false,
+        onPressed: _pickPeriod,
+        onDeleted:
+            _period == null ? null : () => setState(() => _period = null),
+      ),
+    ];
+    return SafeArea(
+      child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+          children: [
+            Readable(
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text('Zoeken',
+                        style: Theme.of(context).textTheme.headlineMedium),
+                    const SizedBox(height: 12),
+                    TextField(
+                      focusNode: searchFocus,
+                      controller: _q,
+                      onChanged: (_) => setState(() {}),
+                      decoration: InputDecoration(
+                        prefixIcon: const Icon(Icons.search),
+                        hintText: 'Zoek in vergaderingen, stukken en reacties',
+                        suffixIcon: _q.text.isEmpty
+                            ? null
+                            : IconButton(
+                                tooltip: 'Wissen',
+                                icon: const Icon(Icons.close),
+                                onPressed: () => setState(_q.clear)),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                        'Alle woorden moeten voorkomen. OR voor een van beide, -woord om uit te sluiten, "aanhalingstekens" voor een zin.',
+                        style: TextStyle(color: om.muted, fontSize: 12)),
+                    const SizedBox(height: 10),
+                    if (narrow)
+                      // On a phone: every filter a dropdown, in one row.
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [
+                            for (final w in [typeMenu, ...filters])
+                              Padding(
+                                  padding: const EdgeInsets.only(right: 8),
+                                  child: w),
+                          ],
+                        ),
+                      )
+                    else ...[
+                      Wrap(spacing: 8, runSpacing: 8, children: [
+                        for (final (t, label) in _types)
+                          ChoiceChip(
+                            label: Text(label),
+                            selected: _type == t && _kind == null,
+                            onSelected: (_) => setState(() {
+                              _type = t;
+                              _kind = null;
+                            }),
+                          ),
+                      ]),
+                      const SizedBox(height: 8),
+                      Wrap(spacing: 8, runSpacing: 8, children: filters),
+                    ],
+                    const SizedBox(height: 12),
+                    if (searching &&
+                        hits.isEmpty &&
+                        remarks.isEmpty &&
+                        spoken.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Center(
+                            child: Text('Niets gevonden.',
+                                style: TextStyle(color: om.muted))),
+                      ),
+                    if (hits.isNotEmpty) ...[
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
+                        child: Text(
+                            '${hits.length}${hits.length == 100 ? '+' : ''} resultaten, nieuwste eerst',
+                            style: TextStyle(color: om.muted, fontSize: 12)),
+                      ),
+                      Card(
+                          child: Column(
+                              children: [for (final r in hits) _Hit(r: r)])),
+                    ],
+                    if (remarks.isNotEmpty) ...[
+                      SectionTitle('Reacties (${remarks.length})',
+                          icon: Icons.chat_bubble_outline),
+                      Card(
+                          child: Column(children: [
+                        for (final r in remarks) RemarkTile(remark: r)
+                      ])),
+                    ],
+                    if (spoken.isNotEmpty) ...[
+                      SectionTitle('Gesproken (${spoken.length})',
+                          icon: Icons.record_voice_over_outlined),
+                      Card(
+                          child: Column(children: [
+                        for (final (rec, seg) in spoken)
+                          SpokenTile(
+                              recording: rec, segment: seg, query: _q.text)
+                      ])),
+                    ],
+                  ]),
+            ),
+          ]),
+    );
+  }
+
+  static const _types = <(SearchType?, String)>[
+    (null, 'Alles'),
+    (SearchType.vergadering, 'Vergaderingen'),
+    (SearchType.agendapunt, 'Agendapunten'),
+    (SearchType.stuk, 'Stukken'),
+    (SearchType.opmerking, 'Reacties'),
+    (SearchType.gesproken, 'Gesproken'),
+  ];
+
+  Future<void> _pickPeriod() async {
+    final now = DateTime.now();
+    final picked = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(2000),
+      lastDate: DateTime(now.year + 2),
+      initialDateRange: _period,
+      helpText: 'Periode',
+    );
+    if (picked != null) setState(() => _period = picked);
+  }
+}
+
+class _MenuChip<T> extends StatelessWidget {
+  const _MenuChip({
+    required this.icon,
+    required this.label,
+    required this.active,
+    required this.options,
+    required this.onPick,
+  });
+  final IconData icon;
+  final String label;
+  final bool active;
+  final List<(T, String)> options;
+  final void Function(T) onPick;
+
+  @override
+  Widget build(BuildContext context) => MenuAnchor(
+        menuChildren: [
+          for (final (v, l) in options)
+            MenuItemButton(onPressed: () => onPick(v), child: Text(l)),
+        ],
+        builder: (context, controller, _) => FilterChip(
+          avatar: Icon(icon, size: 18),
+          label: Text(label),
+          selected: active,
+          showCheckmark: false,
+          onSelected: (_) =>
+              controller.isOpen ? controller.close() : controller.open(),
+        ),
+      );
+}
+
+class _Hit extends StatelessWidget {
+  const _Hit({required this.r});
+  final Resource r;
+  @override
+  Widget build(BuildContext context) {
+    final c = context.council;
+    final name = r.getString(Props.name) ?? '';
+    final (icon, kind, open) = switch (r) {
+      _ when r.isA(AtomicNs.meeting) => (
+          Icons.event_outlined,
+          'Vergadering ${fmtShortDay(Meeting(r).startsAt)}',
+          () => Navigator.of(context).push(MeetingScreen.route(r.subject))
+        ),
+      _ when r.isA(OmClass.agendaItem) => (
+          Icons.list_alt,
+          'Agendapunt · ${c.meetingOf(AgendaItem(r))?.name ?? ''}',
+          () => Navigator.of(context).push(AgendaItemScreen.route(r.subject))
+        ),
+      _ when r.isA(OmClass.document) => (
+          Icons.description_outlined,
+          [
+            docKindLabel(Doc(r).kind),
+            if (c.item(Doc(r).agendaItem) case final i?)
+              if (c.meetingOf(i) case final m?)
+                '${m.name} ${fmtShortDay(m.startsAt)}',
+          ].join(' · '),
+          () => Navigator.of(context).push(DocumentScreen.route(r.subject))
+        ),
+      _ => (
+          Icons.description_outlined,
+          '',
+          () => Navigator.of(context).push(DocumentScreen.route(r.subject))
+        ),
+    };
+    return ListTile(
+      leading: r.isA(OmClass.document)
+          ? DocThumb(doc: Doc(r), width: 40)
+          : SizedBox(width: 40, child: Icon(icon)),
+      title: Text(name, maxLines: 2, overflow: TextOverflow.ellipsis),
+      subtitle: Row(children: [
+        Flexible(
+            child: Text(kind, maxLines: 1, overflow: TextOverflow.ellipsis)),
+        if (r.isA(OmClass.document) &&
+            c.secrecyOfDoc(Doc(r)) != Secrecy.openbaar) ...[
+          const SizedBox(width: 6),
+          SecrecyTag(c.secrecyOfDoc(Doc(r))),
+        ],
+        if (r.isA(OmClass.agendaItem) &&
+            AgendaItem(r).secrecy != Secrecy.openbaar) ...[
+          const SizedBox(width: 6),
+          SecrecyTag(AgendaItem(r).secrecy),
+        ],
+      ]),
+      onTap: open,
+    );
+  }
+}

@@ -1,0 +1,1089 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
+import 'package:url_launcher/url_launcher.dart';
+import 'package:video_player/video_player.dart';
+
+import '../data/models.dart';
+import '../data/webvtt.dart';
+import 'agenda_item_screen.dart';
+import 'app.dart' show immersive;
+import 'common.dart';
+import 'role.dart';
+import 'theme.dart';
+
+/// `1:02:03` or `12:04`.
+String fmtSeconds(double seconds) {
+  final s = seconds.floor();
+  final h = s ~/ 3600, m = (s % 3600) ~/ 60, sec = s % 60;
+  String two(int n) => n.toString().padLeft(2, '0');
+  return h > 0 ? '$h:${two(m)}:${two(sec)}' : '$m:${two(sec)}';
+}
+
+/// The meeting's recording as a card: open it, from the start.
+class RecordingCard extends StatelessWidget {
+  const RecordingCard({super.key, required this.recording});
+  final Recording recording;
+
+  @override
+  Widget build(BuildContext context) {
+    final om = context.om;
+    final r = recording;
+    final parts = [
+      r.isAudio ? 'Audio' : 'Video',
+      if (r.duration > Duration.zero) fmtSeconds(r.duration.inSeconds * 1.0),
+      if (r.chapters.isNotEmpty) '${r.chapters.length} hoofdstukken',
+      if (r.segments.isNotEmpty) 'ondertiteld',
+    ];
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: ListTile(
+        leading: CircleAvatar(
+          backgroundColor: om.seal,
+          foregroundColor: Colors.white,
+          child: Icon(r.isAudio ? Icons.headphones : Icons.play_arrow),
+        ),
+        title: const Text('Opname bekijken',
+            style: TextStyle(fontWeight: FontWeight.w700)),
+        subtitle: Text(parts.join(' · ')),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () =>
+            Navigator.of(context).push(RecordingScreen.route(r.subject)),
+      ),
+    );
+  }
+}
+
+/// A button to watch where [item] is discussed, when a recording has a
+/// chapter for it.
+class WatchItemButton extends StatelessWidget {
+  const WatchItemButton({super.key, required this.item});
+  final AgendaItem item;
+
+  @override
+  Widget build(BuildContext context) {
+    final found = context.council.recordingOf(item);
+    if (found == null) return const SizedBox.shrink();
+    final (rec, ch) = found;
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: FilledButton.tonalIcon(
+        icon: Icon(rec.isAudio ? Icons.headphones : Icons.play_circle_outline),
+        label: Text(
+            '${rec.isAudio ? 'Luister' : 'Bekijk'} dit agendapunt · ${fmtSeconds(ch.start)}'),
+        onPressed: () => Navigator.of(context)
+            .push(RecordingScreen.route(rec.subject, at: ch.start)),
+      ),
+    );
+  }
+}
+
+/// A transcript hit in search: the time, the meeting and what was said.
+class SpokenTile extends StatelessWidget {
+  const SpokenTile(
+      {super.key,
+      required this.recording,
+      required this.segment,
+      this.query = ''});
+  final Recording recording;
+  final Segment segment;
+  final String query;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.council;
+    final om = context.om;
+    final m = c.meeting(recording.parent);
+    final chapter = recording.chapterAt(segment.start);
+    return ListTile(
+      leading: SizedBox(
+          width: 40,
+          child: Icon(Icons.record_voice_over_outlined, color: om.muted)),
+      title: Text(segment.text, maxLines: 3, overflow: TextOverflow.ellipsis),
+      subtitle: Text(
+          [
+            fmtSeconds(segment.start),
+            if (m != null) '${m.name} ${fmtShortDay(m.startsAt)}',
+            if (chapter != null) chapter.title,
+          ].join(' · '),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis),
+      onTap: () => Navigator.of(context).push(RecordingScreen.route(
+          recording.subject,
+          at: segment.start,
+          search: query)),
+    );
+  }
+}
+
+/// Watch or listen to a recording, as openbesluitvorming.nl shows it: the
+/// player with subtitles from the transcript, the agenda as chapters (where
+/// we are now, tap to jump, open the item) and the transcript to read and
+/// search. The media stay at the supplier; nothing is downloaded.
+class RecordingScreen extends StatefulWidget {
+  const RecordingScreen(
+      {super.key, required this.recording, this.at = 0, this.search = ''});
+  final String recording;
+  final double at;
+  final String search;
+
+  /// Fetches a subtitles file; tests replace it.
+  static Future<String?> Function(Uri url) fetchText = _get;
+
+  static Future<String?> _get(Uri url) async {
+    final response = await http.get(url);
+    // Not there yet: the box writes it some time after the meeting.
+    return response.statusCode == 200 ? response.body : null;
+  }
+
+  static Route<void> route(String recording,
+          {double at = 0, String search = ''}) =>
+      MaterialPageRoute(
+          builder: (_) =>
+              RecordingScreen(recording: recording, at: at, search: search));
+
+  @override
+  State<RecordingScreen> createState() => _RecordingScreenState();
+}
+
+enum _Pane { agenda, speakers, transcript }
+
+class _RecordingScreenState extends State<RecordingScreen> {
+  VideoPlayerController? _video;
+  Object? _error;
+  bool _captions = true;
+  bool _audioOnly = false;
+  double _position = 0;
+  _Pane _pane = _Pane.agenda;
+  bool _full = false;
+
+  /// The person picked in the speakers pane: only their turns are listed.
+  String? _person;
+  late final _search = TextEditingController(text: widget.search);
+
+  @override
+  void initState() {
+    super.initState();
+    _position = widget.at;
+    if (widget.search.isNotEmpty) _pane = _Pane.transcript;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_video == null && _error == null) unawaited(_open());
+  }
+
+  /// The URL to play: the HLS stream in the app (Android, iOS, macOS),
+  /// the plain file in a browser.
+  Uri? _source(Recording r) {
+    // In a browser only Safari plays HLS itself, and the platform does not
+    // tell Chrome on a Mac from Safari: there the file goes first.
+    final hlsOk = !kIsWeb;
+    final url = (hlsOk && r.streamUrl.isNotEmpty)
+        ? r.streamUrl
+        : r.mediaUrl.isNotEmpty
+            ? r.mediaUrl
+            : r.streamUrl;
+    return url.isEmpty ? null : Uri.tryParse(url);
+  }
+
+  Future<void> _open() async {
+    final r = _recording;
+    if (r != null && r.needsSubtitles) unawaited(_loadSubtitles(r));
+    final uri = r == null ? null : _source(r);
+    if (uri == null) {
+      setState(() => _error = 'Geen afspeelbare bron');
+      return;
+    }
+    final v = VideoPlayerController.networkUrl(uri);
+    _video = v;
+    v.addListener(_tick);
+    try {
+      await v.initialize();
+      if (widget.at > 0) await v.seekTo(_dur(widget.at));
+      if (mounted) {
+        setState(() {});
+        await v.play();
+      }
+    } catch (e) {
+      if (mounted) setState(() => _error = e);
+    }
+  }
+
+  void _tick() {
+    final v = _video;
+    if (v == null || !mounted || !v.value.isInitialized) return;
+    final p = v.value.position.inMilliseconds / 1000;
+    // Rebuild about four times a second, not on every frame.
+    if ((p - _position).abs() >= 0.25 || v.value.isPlaying != _wasPlaying) {
+      _wasPlaying = v.value.isPlaying;
+      setState(() => _position = p);
+    }
+  }
+
+  bool _wasPlaying = false;
+
+  static Duration _dur(double s) => Duration(milliseconds: (s * 1000).round());
+
+  Future<void> _seek(double seconds) async {
+    setState(() => _position = seconds);
+    final v = _video;
+    if (v == null || !v.value.isInitialized) return;
+    await v.seekTo(_dur(seconds));
+    if (!v.value.isPlaying) await v.play();
+  }
+
+  /// The cues of the recording's subtitles file, once fetched.
+  List<Segment>? _subtitles;
+
+  Recording? get _recording {
+    final c = context.council;
+    final res = c.resource(widget.recording);
+    if (res == null) return null;
+    final rec = Recording(res);
+    if (_subtitles != null) rec.useSubtitles(_subtitles!);
+    return rec;
+  }
+
+  /// A recording of our own has no stored transcript, only subtitles next to
+  /// the video: they become the captions and the transcript.
+  Future<void> _loadSubtitles(Recording r) async {
+    final url = Uri.tryParse(r.transcriptUrl);
+    if (url == null) return;
+    try {
+      final text = await RecordingScreen.fetchText(url);
+      if (text == null || !mounted) return;
+      setState(() => _subtitles = parseWebVtt(text));
+    } catch (_) {
+      // No subtitles is no error: the video plays without them.
+    }
+  }
+
+  Future<void> _setFull(bool full) async {
+    setState(() => _full = full);
+    immersive.value = full;
+    if (kIsWeb) return;
+    await SystemChrome.setEnabledSystemUIMode(
+        full ? SystemUiMode.immersiveSticky : SystemUiMode.edgeToEdge);
+  }
+
+  @override
+  void dispose() {
+    if (_full) immersive.value = false;
+    if (_full && !kIsWeb) {
+      unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
+    }
+    _video?.removeListener(_tick);
+    _video?.dispose();
+    _search.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.council;
+    final rec = _recording;
+    if (rec == null) {
+      return const Scaffold(
+          body: Center(child: Text('Deze opname bestaat niet meer.')));
+    }
+    final meeting = c.meeting(rec.parent);
+    if (_full) {
+      return PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (popped, _) {
+          if (!popped) unawaited(_setFull(false));
+        },
+        child: Scaffold(
+          backgroundColor: Colors.black,
+          body: SafeArea(
+            child: Column(children: [
+              Expanded(child: Center(child: _screen(rec))),
+              Theme(
+                data: ThemeData.dark(useMaterial3: true),
+                child: Material(color: Colors.black, child: _controls(rec)),
+              ),
+            ]),
+          ),
+        ),
+      );
+    }
+    final wide = MediaQuery.sizeOf(context).width >= 900;
+    final player =
+        Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _screen(rec),
+      _controls(rec),
+      if (context.clerk) _clerkBar(rec),
+    ]);
+    final panes = _panes(rec);
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(meeting?.name ?? rec.name),
+        actions: [
+          IconButton(
+            tooltip: _captions ? 'Ondertiteling uit' : 'Ondertiteling aan',
+            isSelected: _captions,
+            icon: const Icon(Icons.closed_caption_off_outlined),
+            selectedIcon: const Icon(Icons.closed_caption),
+            onPressed: rec.segments.isEmpty
+                ? null
+                : () => setState(() => _captions = !_captions),
+          ),
+          if (!rec.isAudio)
+            IconButton(
+              tooltip: _audioOnly ? 'Beeld tonen' : 'Alleen geluid',
+              isSelected: _audioOnly,
+              icon: const Icon(Icons.headphones_outlined),
+              selectedIcon: const Icon(Icons.headphones),
+              onPressed: () => setState(() => _audioOnly = !_audioOnly),
+            ),
+          if (rec.playerUrl.isNotEmpty)
+            IconButton(
+              tooltip: 'Openen bij de bron',
+              icon: const Icon(Icons.open_in_new),
+              onPressed: () => launchUrl(Uri.parse(rec.playerUrl)),
+            ),
+        ],
+      ),
+      body: wide
+          ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(
+                  flex: 3,
+                  child: SingleChildScrollView(
+                      padding: const EdgeInsets.all(16), child: player)),
+              VerticalDivider(width: 1, color: context.om.line),
+              Expanded(flex: 2, child: panes),
+            ])
+          : Column(children: [
+              player,
+              Expanded(child: panes),
+            ]),
+    );
+  }
+
+  Widget _screen(Recording rec) {
+    final om = context.om;
+    final v = _video;
+    final segment = _captions ? rec.segmentAt(_position) : null;
+    final chapter = rec.chapterAt(_position);
+    final speaker = rec.speakerAt(_position);
+    Widget body;
+    if (_error != null) {
+      body = AspectRatio(
+        aspectRatio: 16 / 9,
+        child: Container(
+          color: Colors.black,
+          padding: const EdgeInsets.all(24),
+          child: Center(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.videocam_off_outlined,
+                  color: Colors.white70, size: 40),
+              const SizedBox(height: 8),
+              const Text('Deze opname speelt hier niet af.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Colors.white)),
+              if (rec.playerUrl.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                OutlinedButton(
+                  style:
+                      OutlinedButton.styleFrom(foregroundColor: Colors.white),
+                  onPressed: () => launchUrl(Uri.parse(rec.playerUrl)),
+                  child: const Text('Openen bij de bron'),
+                ),
+              ],
+            ]),
+          ),
+        ),
+      );
+    } else if (rec.isAudio || _audioOnly) {
+      body = Container(
+        height: 140,
+        color: om.ink,
+        padding: const EdgeInsets.all(16),
+        child: Row(children: [
+          const Icon(Icons.graphic_eq, color: Colors.white, size: 48),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(chapter?.title ?? 'Alleen geluid',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style:
+                          const TextStyle(color: Colors.white, fontSize: 18)),
+                  if (speaker != null)
+                    Text('Aan het woord: ${_who(speaker)}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: Colors.white70)),
+                ]),
+          ),
+        ]),
+      );
+      // Keep the (hidden) player in the tree so it keeps playing.
+      if (v != null && v.value.isInitialized) {
+        body = Stack(children: [
+          Offstage(child: SizedBox(width: 1, height: 1, child: VideoPlayer(v))),
+          body,
+        ]);
+      }
+    } else if (v != null && v.value.isInitialized) {
+      body =
+          AspectRatio(aspectRatio: v.value.aspectRatio, child: VideoPlayer(v));
+    } else {
+      body = const AspectRatio(
+        aspectRatio: 16 / 9,
+        child: ColoredBox(
+            color: Colors.black,
+            child: Center(child: CircularProgressIndicator())),
+      );
+    }
+    final showTag = speaker != null && !(rec.isAudio || _audioOnly);
+    return Stack(alignment: Alignment.bottomCenter, children: [
+      body,
+      if (showTag)
+        Positioned(
+          left: 12,
+          top: 12,
+          child: _SpeakerTag(name: speaker.name, detail: _detail(speaker)),
+        ),
+      if (segment != null)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: 0.72),
+                borderRadius: BorderRadius.circular(4)),
+            child: Text(_captionLines(segment, _position),
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                    color: Colors.white, fontSize: 16, height: 1.3)),
+          ),
+        ),
+    ]);
+  }
+
+  /// About two lines of [s] around [at]: a block is two minutes of speech,
+  /// so the caption shows the part being said now.
+  static String _captionLines(Segment s, double at) {
+    final words = s.text.split(RegExp(r'\s+'));
+    if (words.length <= 14) return s.text;
+    final span = (s.end - s.start).clamp(1, double.infinity);
+    final i = (((at - s.start) / span) * words.length)
+        .floor()
+        .clamp(0, words.length - 1);
+    final from = (i - 7).clamp(0, words.length);
+    final to = (from + 14).clamp(0, words.length);
+    return words.sublist(from, to).join(' ');
+  }
+
+  /// The party or role of [s], from the member card.
+  String _detail(Speaker s) {
+    final m = context.council.member(s.member);
+    if (m == null) return '';
+    return m.party.isNotEmpty ? m.party : m.role;
+  }
+
+  String _who(Speaker s) {
+    final d = _detail(s);
+    return d.isEmpty ? s.name : '${s.name} ($d)';
+  }
+
+  Widget _controls(Recording rec) {
+    final om = context.om;
+    final v = _video;
+    final ready = v != null && v.value.isInitialized;
+    final total = ready
+        ? v.value.duration.inMilliseconds / 1000
+        : rec.duration.inSeconds.toDouble();
+    final playing = ready && v.value.isPlaying;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
+      child: Row(children: [
+        IconButton(
+          tooltip: '15 seconden terug',
+          icon: const Icon(Icons.replay_10),
+          onPressed:
+              ready ? () => _seek((_position - 15).clamp(0, total)) : null,
+        ),
+        IconButton.filled(
+          tooltip: playing ? 'Pauze' : 'Afspelen',
+          icon: Icon(playing ? Icons.pause : Icons.play_arrow),
+          onPressed: ready ? () => playing ? v.pause() : v.play() : null,
+        ),
+        IconButton(
+          tooltip: '15 seconden vooruit',
+          icon: const Icon(Icons.forward_10),
+          onPressed:
+              ready ? () => _seek((_position + 15).clamp(0, total)) : null,
+        ),
+        Expanded(
+          child: Slider(
+            value: _position.clamp(0, total > 0 ? total : 1).toDouble(),
+            max: total > 0 ? total : 1,
+            onChanged: ready ? (x) => setState(() => _position = x) : null,
+            onChangeEnd: ready ? _seek : null,
+          ),
+        ),
+        Text('${fmtSeconds(_position)} / ${fmtSeconds(total)}',
+            style: TextStyle(color: om.muted, fontSize: 12)),
+        PopupMenuButton<double>(
+          tooltip: 'Snelheid',
+          enabled: ready,
+          icon: const Icon(Icons.speed),
+          onSelected: (s) => v?.setPlaybackSpeed(s),
+          itemBuilder: (_) => [
+            for (final s in [1.0, 1.25, 1.5, 2.0])
+              CheckedPopupMenuItem(
+                  value: s,
+                  checked: ready && v.value.playbackSpeed == s,
+                  child: Text('${s}x'.replaceAll('.0x', 'x'))),
+          ],
+        ),
+        if (!rec.isAudio)
+          IconButton(
+            tooltip: _full ? 'Volledig scherm uit' : 'Volledig scherm',
+            icon: Icon(_full ? Icons.fullscreen_exit : Icons.fullscreen),
+            onPressed: () => _setFull(!_full),
+          ),
+      ]),
+    );
+  }
+
+  Widget _panes(Recording rec) {
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+        child: SegmentedButton<_Pane>(
+          showSelectedIcon: false,
+          segments: [
+            ButtonSegment(
+                value: _Pane.agenda,
+                icon: const Icon(Icons.list_alt),
+                label: Text('Agenda (${rec.chapters.length})')),
+            ButtonSegment(
+                value: _Pane.speakers,
+                icon: const Icon(Icons.record_voice_over_outlined),
+                label: Text('Sprekers (${_people(rec).length})')),
+            ButtonSegment(
+                value: _Pane.transcript,
+                icon: const Icon(Icons.subject),
+                label: const Text('Transcript')),
+          ],
+          selected: {_pane},
+          onSelectionChanged: (s) => setState(() => _pane = s.first),
+        ),
+      ),
+      Expanded(
+          child: switch (_pane) {
+        _Pane.agenda => _agenda(rec),
+        _Pane.speakers => _speakers(rec),
+        _Pane.transcript => _transcript(rec),
+      }),
+    ]);
+  }
+
+  Widget _agenda(Recording rec) {
+    final c = context.council;
+    final om = context.om;
+    final now = rec.chapterAt(_position);
+    if (rec.chapters.isEmpty) {
+      return _empty(context.clerk
+          ? 'Nog geen agendapunten gemarkeerd. Speel af tot een punt begint en kies Markeer.'
+          : 'Deze opname heeft geen hoofdstukken.');
+    }
+    return ListView(padding: const EdgeInsets.only(bottom: 24), children: [
+      for (final ch in rec.chapters)
+        ListTile(
+          selected: identical(ch, now),
+          selectedTileColor: om.seal.withValues(alpha: 0.08),
+          leading: SizedBox(
+            width: 56,
+            child: Text(fmtSeconds(ch.start),
+                style: const TextStyle(
+                    fontFeatures: [FontFeature.tabularFigures()])),
+          ),
+          title: Text(ch.title,
+              style: TextStyle(
+                  fontWeight:
+                      identical(ch, now) ? FontWeight.w700 : FontWeight.w500)),
+          subtitle: identical(ch, now) ? const Text('Nu aan de orde') : null,
+          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+            if (c.item(ch.item) != null)
+              IconButton(
+                tooltip: 'Agendapunt openen',
+                icon: const Icon(Icons.description_outlined),
+                onPressed: () => Navigator.of(context)
+                    .push(AgendaItemScreen.route(ch.item!)),
+              ),
+            if (context.clerk)
+              _MarkMenu(
+                at: _position,
+                onMove: () => _saveChapters(rec, [
+                  for (final x in rec.chapters)
+                    identical(x, ch) ? _chapterAt(x, _position) : x
+                ]),
+                onDelete: () => _saveChapters(
+                    rec, [...rec.chapters.where((x) => !identical(x, ch))]),
+              ),
+          ]),
+          onTap: () => _seek(ch.start),
+        ),
+    ]);
+  }
+
+  Widget _transcript(Recording rec) {
+    final om = context.om;
+    final q = _search.text.trim().toLowerCase();
+    final segments = rec.segments;
+    final now = rec.segmentAt(_position);
+    final shown = q.isEmpty
+        ? segments
+        : segments
+            .where((s) =>
+                s.text.toLowerCase().contains(q) ||
+                (rec.speakerAt(s.start)?.name.toLowerCase().contains(q) ??
+                    false))
+            .toList();
+    return Column(children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+        child: TextField(
+          controller: _search,
+          onChanged: (_) => setState(() {}),
+          decoration: InputDecoration(
+            isDense: true,
+            prefixIcon: const Icon(Icons.search),
+            hintText: 'Zoek in wat er gezegd is, of op spreker',
+            suffixIcon: q.isEmpty
+                ? null
+                : IconButton(
+                    icon: const Icon(Icons.clear),
+                    onPressed: () => setState(_search.clear)),
+          ),
+        ),
+      ),
+      if (rec.machineTranscript && segments.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+          child: Text(
+              'Automatisch uitgeschreven met spraakherkenning: namen en leestekens kunnen fout zijn.',
+              style: TextStyle(color: om.muted, fontSize: 12)),
+        ),
+      Expanded(
+        child: segments.isEmpty
+            ? Center(
+                child: Text('Geen transcript bij deze opname.',
+                    style: TextStyle(color: om.muted)))
+            : ListView(padding: const EdgeInsets.only(bottom: 24), children: [
+                for (final s in shown)
+                  ListTile(
+                    selected: identical(s, now),
+                    selectedTileColor: om.seal.withValues(alpha: 0.08),
+                    leading: SizedBox(
+                      width: 56,
+                      child: Text(fmtSeconds(s.start),
+                          style: TextStyle(color: om.muted)),
+                    ),
+                    title: Text.rich(
+                        TextSpan(children: _highlight(context, s.text, q))),
+                    subtitle: switch (rec.speakerAt(s.start)) {
+                      final sp? => Text.rich(
+                          TextSpan(children: _highlight(context, _who(sp), q))),
+                      null => null,
+                    },
+                    onTap: () => _seek(s.start),
+                  ),
+                if (shown.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Center(
+                        child: Text('Niets gevonden.',
+                            style: TextStyle(color: om.muted))),
+                  ),
+              ]),
+      ),
+    ]);
+  }
+
+  Widget _empty(String text) => Center(
+      child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(text,
+              textAlign: TextAlign.center,
+              style: TextStyle(color: context.om.muted))));
+
+  /// Everyone who has the floor in [rec], in order of first turn, with how
+  /// many turns.
+  List<(String, Speaker, int)> _people(Recording rec) {
+    final out = <String, (Speaker, int)>{};
+    for (final s in rec.speakers) {
+      final key = s.member ?? s.name;
+      final had = out[key];
+      out[key] = (had?.$1 ?? s, (had?.$2 ?? 0) + 1);
+    }
+    return [for (final e in out.entries) (e.key, e.value.$1, e.value.$2)];
+  }
+
+  Widget _speakers(Recording rec) {
+    final om = context.om;
+    if (rec.speakers.isEmpty) {
+      return _empty(context.clerk
+          ? 'Nog geen sprekers gemarkeerd. Kies Markeer als iemand het woord krijgt.'
+          : 'Bij deze opname zijn geen sprekers gemarkeerd.');
+    }
+    final now = rec.speakerAt(_position);
+    final people = _people(rec);
+    final turns = [
+      for (final s in rec.speakers)
+        if (_person == null || (s.member ?? s.name) == _person) s
+    ];
+    double endOf(Speaker s) {
+      final i = rec.speakers.indexOf(s);
+      return s.end ??
+          (i + 1 < rec.speakers.length
+              ? rec.speakers[i + 1].start
+              : (_video?.value.duration.inSeconds ?? rec.duration.inSeconds)
+                  .toDouble());
+    }
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      SizedBox(
+        height: 48,
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          children: [
+            for (final (key, s, n) in people)
+              Padding(
+                padding: const EdgeInsets.only(right: 6),
+                child: FilterChip(
+                  label: Text('${s.name} · $n'),
+                  selected: _person == key,
+                  onSelected: (on) => setState(() => _person = on ? key : null),
+                ),
+              ),
+          ],
+        ),
+      ),
+      Expanded(
+        child: ListView(padding: const EdgeInsets.only(bottom: 24), children: [
+          for (final s in turns)
+            ListTile(
+              selected: identical(s, now),
+              selectedTileColor: om.seal.withValues(alpha: 0.08),
+              leading: SizedBox(
+                width: 56,
+                child: Text(fmtSeconds(s.start),
+                    style: const TextStyle(
+                        fontFeatures: [FontFeature.tabularFigures()])),
+              ),
+              title: Text(s.name,
+                  style: TextStyle(
+                      fontWeight: identical(s, now)
+                          ? FontWeight.w700
+                          : FontWeight.w500)),
+              subtitle: Text(
+                  [
+                    if (_detail(s).isNotEmpty) _detail(s),
+                    fmtSeconds(endOf(s) - s.start),
+                    if (rec.chapterAt(s.start) case final ch?) ch.title,
+                  ].join(' · '),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis),
+              trailing: context.clerk
+                  ? _MarkMenu(
+                      at: _position,
+                      onMove: () => _saveSpeakers(rec, [
+                        for (final x in rec.speakers)
+                          identical(x, s) ? x.at(_position) : x
+                      ]),
+                      onDelete: () => _saveSpeakers(rec,
+                          [...rec.speakers.where((x) => !identical(x, s))]),
+                    )
+                  : null,
+              onTap: () => _seek(s.start),
+            ),
+        ]),
+      ),
+    ]);
+  }
+
+  static Chapter _chapterAt(Chapter c, double at) =>
+      Chapter(start: at, end: c.end, title: c.title, item: c.item, ori: c.ori);
+
+  Future<void> _saveChapters(Recording rec, List<Chapter> chapters) async {
+    await context.council.setChapters(rec.subject, chapters);
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _saveSpeakers(Recording rec, List<Speaker> speakers) async {
+    await context.council.setSpeakers(rec.subject, speakers);
+    if (mounted) setState(() {});
+  }
+
+  /// The clerk's bar under the player: mark what starts now, or give the
+  /// floor with one tap to someone who spoke before.
+  Widget _clerkBar(Recording rec) {
+    final c = context.council;
+    final seen = <String>{};
+    final recent = [
+      for (final s in rec.speakers.reversed)
+        if (s.member != null &&
+            s.member != rec.speakerAt(_position)?.member &&
+            seen.add(s.member!))
+          s
+    ].take(3);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+      child: Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            FilledButton.tonalIcon(
+              icon: const Icon(Icons.bookmark_add_outlined),
+              label: Text('Markeer op ${fmtSeconds(_position)}'),
+              onPressed: () => _mark(rec),
+            ),
+            for (final s in recent)
+              ActionChip(
+                avatar: const Icon(Icons.record_voice_over_outlined, size: 18),
+                label: Text(s.name),
+                tooltip: '${s.name} krijgt nu het woord',
+                onPressed: () {
+                  final m = c.member(s.member);
+                  if (m == null) return;
+                  final at = _position;
+                  _saveSpeakers(rec, [
+                    ...rec.speakers.where((x) => x.start != at),
+                    Speaker(start: at, name: m.name, member: m.subject),
+                  ]);
+                },
+              ),
+          ]),
+    );
+  }
+
+  /// The clerk marks, at the current position, the agenda item that starts
+  /// or who gets the floor.
+  Future<void> _mark(Recording rec) async {
+    final c = context.council;
+    final at = _position;
+    final picked = await showModalBottomSheet<Object>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => _MarkSheet(
+        at: at,
+        items: c.agenda(rec.parent ?? ''),
+        members: c.members,
+        recent: [
+          for (final s in rec.speakers.reversed)
+            if (c.member(s.member) case final m?) m
+        ],
+      ),
+    );
+    if (!mounted || picked == null) return;
+    switch (picked) {
+      case AgendaItem item:
+        final title =
+            [item.number, item.name].where((x) => x.isNotEmpty).join(' ');
+        await _saveChapters(rec, [
+          ...rec.chapters.where((x) => x.start != at),
+          Chapter(start: at, title: title, item: item.subject),
+        ]);
+      case String title:
+        await _saveChapters(rec, [
+          ...rec.chapters.where((x) => x.start != at),
+          Chapter(start: at, title: title),
+        ]);
+      case Member m:
+        await _saveSpeakers(rec, [
+          ...rec.speakers.where((x) => x.start != at),
+          Speaker(start: at, name: m.name, member: m.subject),
+        ]);
+    }
+  }
+
+  static List<InlineSpan> _highlight(
+      BuildContext context, String text, String q) {
+    if (q.isEmpty) return [TextSpan(text: text)];
+    final out = <InlineSpan>[];
+    final lower = text.toLowerCase();
+    var at = 0;
+    while (true) {
+      final i = lower.indexOf(q, at);
+      if (i < 0) break;
+      out.add(TextSpan(text: text.substring(at, i)));
+      out.add(TextSpan(
+          text: text.substring(i, i + q.length),
+          style: TextStyle(
+              fontWeight: FontWeight.w800,
+              backgroundColor: context.om.seal.withValues(alpha: 0.15))));
+      at = i + q.length;
+    }
+    out.add(TextSpan(text: text.substring(at)));
+    return out;
+  }
+}
+
+/// A name tag in the corner of the video: who has the floor.
+class _SpeakerTag extends StatelessWidget {
+  const _SpeakerTag({required this.name, required this.detail});
+  final String name;
+  final String detail;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: 0.65),
+          borderRadius: BorderRadius.circular(4)),
+      child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(name,
+                style: const TextStyle(
+                    color: Colors.white, fontWeight: FontWeight.w700)),
+            if (detail.isNotEmpty)
+              Text(detail,
+                  style: const TextStyle(color: Colors.white70, fontSize: 12)),
+          ]),
+    );
+  }
+}
+
+/// The clerk's menu on a marker: start it here, or remove it.
+class _MarkMenu extends StatelessWidget {
+  const _MarkMenu(
+      {required this.at, required this.onMove, required this.onDelete});
+  final double at;
+  final VoidCallback onMove;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    return PopupMenuButton<VoidCallback>(
+      tooltip: 'Markering wijzigen',
+      icon: const Icon(Icons.more_vert),
+      onSelected: (f) => f(),
+      itemBuilder: (_) => [
+        PopupMenuItem(
+            value: onMove, child: Text('Laten beginnen op ${fmtSeconds(at)}')),
+        PopupMenuItem(value: onDelete, child: const Text('Verwijderen')),
+      ],
+    );
+  }
+}
+
+/// What starts at [at]: an agenda item, a pause, or someone gets the floor.
+/// Pops an [AgendaItem], a chapter title or a [Member].
+class _MarkSheet extends StatefulWidget {
+  const _MarkSheet(
+      {required this.at,
+      required this.items,
+      required this.members,
+      required this.recent});
+  final double at;
+  final List<AgendaItem> items;
+  final List<Member> members;
+  final List<Member> recent;
+
+  @override
+  State<_MarkSheet> createState() => _MarkSheetState();
+}
+
+class _MarkSheetState extends State<_MarkSheet> {
+  final _query = TextEditingController();
+
+  @override
+  void dispose() {
+    _query.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final om = context.om;
+    final q = _query.text.trim().toLowerCase();
+    final seen = <String>{};
+    final recent = [
+      for (final m in widget.recent)
+        if (seen.add(m.subject)) m
+    ].take(4).toList();
+    final people = q.isEmpty
+        ? [...recent, ...widget.members.where((m) => !seen.contains(m.subject))]
+        : widget.members
+            .where((m) =>
+                m.name.toLowerCase().contains(q) ||
+                m.party.toLowerCase().contains(q))
+            .toList();
+    Widget head(String text) => Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+          child: Text(text,
+              style: TextStyle(
+                  color: om.muted, fontWeight: FontWeight.w700, fontSize: 13)),
+        );
+    return DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: 0.7,
+      maxChildSize: 0.95,
+      builder: (context, scroll) => ListView(controller: scroll, children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Text('Markeren op ${fmtSeconds(widget.at)}',
+              style: Theme.of(context).textTheme.titleLarge),
+        ),
+        head('Het woord krijgt'),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+          child: TextField(
+            controller: _query,
+            onChanged: (_) => setState(() {}),
+            decoration: const InputDecoration(
+                isDense: true,
+                prefixIcon: Icon(Icons.search),
+                hintText: 'Naam of partij'),
+          ),
+        ),
+        for (final m in people)
+          ListTile(
+            dense: true,
+            leading: CircleAvatar(radius: 16, child: Text(m.initials)),
+            title: Text(m.name),
+            subtitle: Text(m.party.isNotEmpty ? m.party : m.role),
+            onTap: () => Navigator.of(context).pop(m),
+          ),
+        if (q.isEmpty) ...[
+          head('Agendapunt begint'),
+          for (final i in widget.items)
+            ListTile(
+              dense: true,
+              leading: SizedBox(width: 32, child: Text(i.number)),
+              title: Text(i.name),
+              onTap: () => Navigator.of(context).pop(i),
+            ),
+          head('Anders'),
+          for (final t in ['Schorsing', 'Heropening', 'Sluiting'])
+            ListTile(
+              dense: true,
+              leading: const Icon(Icons.pause_circle_outline),
+              title: Text(t),
+              onTap: () => Navigator.of(context).pop(t),
+            ),
+        ],
+        const SizedBox(height: 24),
+      ]),
+    );
+  }
+}

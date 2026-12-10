@@ -1,0 +1,313 @@
+import 'package:flutter/material.dart';
+
+import '../data/models.dart';
+import '../data/ns.dart';
+import 'agenda_item_screen.dart';
+import 'common.dart';
+import 'doc_thumb.dart';
+import 'manage.dart';
+import 'recording.dart';
+import 'remarks.dart';
+import 'role.dart';
+import 'theme.dart';
+import 'call/call.dart';
+
+/// A meeting: its header, and the agenda as a numbered list. On a tablet the
+/// chosen item opens beside it.
+class MeetingScreen extends StatefulWidget {
+  const MeetingScreen({super.key, required this.meeting});
+  final String meeting;
+
+  static Route<void> route(String meeting) =>
+      MaterialPageRoute(builder: (_) => MeetingScreen(meeting: meeting));
+
+  @override
+  State<MeetingScreen> createState() => _MeetingScreenState();
+}
+
+class _MeetingScreenState extends State<MeetingScreen> {
+  String? _selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.council;
+    final m = c.meeting(widget.meeting);
+    if (m == null) {
+      return const Scaffold(
+          body: Center(child: Text('Deze vergadering bestaat niet meer.')));
+    }
+    final wide = MediaQuery.sizeOf(context).width >= 900;
+    final items = c.agenda(m.subject);
+    final selected = _selected ??
+        (wide
+            ? (items.where((i) => c.docs(i.subject).isNotEmpty).firstOrNull ??
+                    items.where((i) => i.kind != ItemKind.kop).firstOrNull)
+                ?.subject
+            : null);
+
+    final list = _AgendaList(
+      meeting: m,
+      items: items,
+      // The clerk manages the agenda: a menu on every item, and adding items.
+      editing: context.clerk,
+      selected: wide ? selected : null,
+      onOpen: (i) {
+        if (wide) {
+          setState(() => _selected = i.subject);
+        } else {
+          Navigator.of(context).push(AgendaItemScreen.route(i.subject));
+        }
+      },
+    );
+
+    return Scaffold(
+      appBar: AppBar(title: Text(m.name), actions: [
+        if (CallScope.available(context) && c.callable(m))
+          TextButton.icon(
+            key: const ValueKey('join-call'),
+            onPressed: () => CallScope.start(context, m.subject),
+            icon: const Icon(Icons.videocam_outlined),
+            label: const Text('Deelnemen'),
+          ),
+        RemarksButton(about: m.subject, title: m.name),
+        if (context.clerk) MeetingMenu(meeting: m),
+      ]),
+      body: wide
+          ? Row(children: [
+              SizedBox(width: 440, child: list),
+              VerticalDivider(width: 1, color: context.om.line),
+              Expanded(
+                child: selected == null
+                    ? const SizedBox.shrink()
+                    : AgendaItemPane(key: ValueKey(selected), item: selected),
+              ),
+            ])
+          : list,
+    );
+  }
+}
+
+class _AgendaList extends StatelessWidget {
+  const _AgendaList(
+      {required this.meeting,
+      required this.items,
+      required this.onOpen,
+      this.editing = false,
+      this.selected});
+  final Meeting meeting;
+  final bool editing;
+  final List<AgendaItem> items;
+  final String? selected;
+  final void Function(AgendaItem) onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.council;
+    final om = context.om;
+    final g = c.gremium(meeting.gremium);
+    return ListView(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+        children: [
+          // Wraps, so large text (200%) never runs off the screen.
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(
+              child: Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Container(
+                        width: 10,
+                        height: 10,
+                        decoration: BoxDecoration(
+                            color: gremiumColor(g), shape: BoxShape.circle)),
+                    Text(g?.name ?? '',
+                        style: TextStyle(
+                            fontWeight: FontWeight.w700, color: om.muted)),
+                    if (g?.kind == GremiumKind.fractie)
+                      Tag('Besloten',
+                          icon: Icons.lock_outline,
+                          color: om.caucusInk,
+                          background: om.caucus),
+                    if (g != null && g.secret)
+                      Tag('Geheim',
+                          icon: Icons.visibility_off_outlined, color: om.ink),
+                  ]),
+            ),
+            const SizedBox(width: 8),
+            switch (meeting.state) {
+              MeetingState.ended => Tag('Afgelopen', color: om.muted),
+              MeetingState.cancelled => Tag('Geannuleerd', color: om.live),
+              MeetingState.planned => Tag('Gepland', color: om.seal),
+            },
+          ]),
+          const SizedBox(height: 8),
+          Text(
+              '${capitalize(fmtDay(meeting.startsAt))}, ${fmtTime(meeting.startsAt)}'
+              '${meeting.endsAt == null ? '' : ' tot ${fmtTime(meeting.endsAt!)}'}',
+              style: Theme.of(context).textTheme.titleMedium),
+          if (meeting.location.isNotEmpty)
+            Text(meeting.location, style: TextStyle(color: om.muted)),
+          if (g != null && g.secret)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Row(children: [
+                Expanded(
+                  child: Text(
+                      'Alleen de ${g.members.length} leden van ${g.name} zien deze vergadering.',
+                      style: TextStyle(color: om.muted, fontSize: 13)),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.of(context)
+                      .push(GremiumEditor.route(g.subject)),
+                  child: const Text('Leden'),
+                ),
+              ]),
+            ),
+          for (final r in c.recordings(meeting.subject)) ...[
+            const SizedBox(height: 12),
+            RecordingCard(recording: r),
+          ],
+          const SectionTitle('Agenda'),
+          Card(
+            clipBehavior: Clip.antiAlias,
+            child: Column(children: [
+              for (final (n, i) in items.indexed) ...[
+                if (n > 0) const Divider(),
+                AgendaRow(
+                  item: i,
+                  menu: editing
+                      ? ItemMenu(item: i, meeting: meeting.subject)
+                      : null,
+                  selected: selected == i.subject,
+                  onTap: i.kind == ItemKind.kop &&
+                          c.docs(i.subject).isEmpty &&
+                          i.description.isEmpty
+                      ? null
+                      : () => onOpen(i),
+                ),
+              ],
+              if (editing || items.isEmpty) ...[
+                if (items.isNotEmpty) const Divider(),
+                ListTile(
+                  leading: Icon(Icons.playlist_add, color: om.seal),
+                  title: Text('Agendapunt toevoegen',
+                      style: TextStyle(
+                          color: om.seal, fontWeight: FontWeight.w700)),
+                  onTap: () =>
+                      showItemEditor(context, meeting: meeting.subject),
+                ),
+              ],
+            ]),
+          ),
+        ]);
+  }
+}
+
+/// One agenda item: number, title, and how many documents, open votes and
+/// caucus comments it has.
+class AgendaRow extends StatelessWidget {
+  const AgendaRow(
+      {super.key,
+      required this.item,
+      this.selected = false,
+      this.onTap,
+      this.menu});
+  final AgendaItem item;
+
+  /// Management actions, shown before the chevron.
+  final Widget? menu;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.council;
+    final om = context.om;
+    final docs = c.docs(item.subject);
+    final openVotes = [
+      for (final d in docs) ...c.votes(d.subject).where((v) => v.isOpen)
+    ].length;
+    final comments =
+        c.remarkCountIn([item.subject, for (final d in docs) d.subject]);
+    final heading = item.kind == ItemKind.kop;
+    final watch = c.recordingOf(item);
+    final sub = c.resource(item.parent)?.isA(OmClass.agendaItem) ?? false;
+    return Material(
+      color: selected ? om.seal.withValues(alpha: 0.07) : Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(sub ? 36 : 14, 12, 12, 12),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            SizedBox(
+              width: 30,
+              child: Text(item.number,
+                  style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 15,
+                      color: om.muted)),
+            ),
+            Expanded(
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(item.name,
+                        style: TextStyle(
+                            fontWeight:
+                                heading ? FontWeight.w500 : FontWeight.w700,
+                            fontSize: 15,
+                            color: heading ? om.muted : om.ink)),
+                    if (docs.isNotEmpty ||
+                        watch != null ||
+                        item.secrecy != Secrecy.openbaar ||
+                        item.kind == ItemKind.hamerstuk ||
+                        item.decision.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Wrap(spacing: 6, runSpacing: 4, children: [
+                        if (item.secrecy != Secrecy.openbaar)
+                          SecrecyTag(item.secrecy),
+                        if (item.kind == ItemKind.hamerstuk)
+                          const Tag('Hamerstuk', icon: Icons.gavel),
+                        if (docs.isNotEmpty)
+                          Tag('${docs.length} ${docs.length == 1 ? 'stuk' : 'stukken'}',
+                              icon: Icons.description_outlined),
+                        if (openVotes > 0)
+                          Tag('Stemming open',
+                              icon: Icons.how_to_vote_outlined, color: om.live),
+                        if (comments > 0) RemarkCount(comments),
+                        if (watch != null)
+                          Tag(fmtSeconds(watch.$2.start),
+                              icon: Icons.play_circle_outline, color: om.seal),
+                        if (item.decision.isNotEmpty)
+                          Tag('Afgehandeld',
+                              icon: Icons.task_alt, color: om.done),
+                      ]),
+                    ],
+                    if (docs.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Row(children: [
+                        for (final d in docs.take(4))
+                          Padding(
+                            padding: const EdgeInsets.only(right: 6),
+                            child: DocThumb(doc: d, width: 34),
+                          ),
+                        if (docs.length > 4)
+                          Text('+${docs.length - 4}',
+                              style: TextStyle(color: om.muted)),
+                      ]),
+                    ],
+                  ]),
+            ),
+            if (menu != null)
+              SizedBox(
+                  width: 40,
+                  height: 22,
+                  child: OverflowBox(maxHeight: 48, child: menu)),
+            if (onTap != null) Icon(Icons.chevron_right, color: om.muted),
+          ]),
+        ),
+      ),
+    );
+  }
+}

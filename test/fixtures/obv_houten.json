@@ -1,0 +1,1166 @@
+{
+ "/api/search?organization=houten&entityType=Meeting&dateFrom=2026-10-02&sort=date_asc&limit=100&offset=0": {
+  "results": [
+   {
+    "entityId": "meeting:ibabs:gemeente:houten:c969613f-0c53-4266-8437-f42f014942f5",
+    "organization": "Houten",
+    "entityType": "Meeting",
+    "entityTypeLabel": "Vergadering",
+    "date": "5 oktober 2026",
+    "sortDate": "2026-10-05T17:00:00Z",
+    "title": "Gemeenteraad",
+    "summary": "Gemeenteraad Agenda Gemeentehuis, raadzaal Opening Vaststellen agenda 2026-10-05_Gemeenteraad_Agenda Profielschets benoeming burgemeester GH_PS_Burgemeester_Def_Online Presentatie voorzitter vertrouwenscommissie Vragen commissaris van de..."
+   },
+   {
+    "entityId": "meeting:ibabs:gemeente:houten:e0f8a62b-eb29-438a-a20c-28c3d8efc183",
+    "organization": "Houten",
+    "entityType": "Meeting",
+    "entityTypeLabel": "Vergadering",
+    "date": "6 oktober 2026",
+    "sortDate": "2026-10-06T18:00:00Z",
+    "title": "Gemeenteraad",
+    "summary": "Gemeenteraad Agenda Gemeentehuis, raadzaal Opening Hierbij nodig ik u uit voor de vergadering van de gemeenteraad op 6 oktober 2026 om 20.00 uur in de Raadszaal. In onderstaande agenda staan de onderwerpen vermeld die tijdens deze vergad..."
+   }
+  ],
+  "totalCount": 2,
+  "totalIsApproximate": false,
+  "hasMore": false
+ },
+ "/api/entities/meeting%3Aibabs%3Agemeente%3Ahouten%3Ac969613f-0c53-4266-8437-f42f014942f5": {
+  "entityId": "meeting:ibabs:gemeente:houten:c969613f-0c53-4266-8437-f42f014942f5",
+  "entityType": "Meeting",
+  "entityTypeLabel": "Vergadering",
+  "title": "Gemeenteraad",
+  "organization": "Houten",
+  "date": "5 oktober 2026",
+  "sortDate": "2026-10-05T17:00:00Z",
+  "agenda": [
+   {
+    "id": "agenda_item:ibabs:gemeente:houten:f2e97357-d063-4682-b9ab-83c077603eba",
+    "order": 1,
+    "title": "Opening"
+   },
+   {
+    "documents": [
+     {
+      "file_name": "2026-10-05_Gemeenteraad_Agenda.pdf",
+      "id": "document:ibabs:gemeente:houten:470d920e-6735-4511-84ac-9811617a7dda",
+      "name": "2026-10-05_Gemeenteraad_Agenda",
+      "original_url": "https://api1.ibabs.eu/publicdownload.aspx?site=Houten&id=470d920e-6735-4511-84ac-9811617a7dda",
+      "downloadUrl": "/api/entities/document%3Aibabs%3Agemeente%3Ahouten%3A470d920e-6735-4511-84ac-9811617a7dda/pdf"
+     }
+    ],
+    "id": "agenda_item:ibabs:gemeente:houten:a584c602-2e68-4c36-8f2d-5e3059b346c7",
+    "order": 2,
+    "title": "Vaststellen agenda"
+   },
+   {
+    "documents": [
+     {
+      "file_name": "GH_PS_Burgemeester_Def_Online.pdf",
+      "id": "document:ibabs:gemeente:houten:0c12d9e4-9a2d-488b-bb10-c90e8bf3c79e",
+      "name": "GH_PS_Burgemeester_Def_Online",
+      "original_url": "https://api1.ibabs.eu/publicdownload.aspx?site=Houten&id=0c12d9e4-9a2d-488b-bb10-c90e8bf3c79e",
+      "downloadUrl": "/api/entities/document%3Aibabs%3Agemeente%3Ahouten%3A0c12d9e4-9a2d-488b-bb10-c90e8bf3c79e/pdf"
+     }
+    ],
+    "id": "agenda_item:ibabs:gemeente:houten:c55a52d6-240d-4ecc-9c3d-0b2488cc0f22",
+    "order": 3,
+    "title": "Profielschets benoeming burgemeester"
+   },
+   {
+    "id": "agenda_item:ibabs:gemeente:houten:05b21975-a42e-42da-beea-0fc4cf66aa30",
+    "order": 4,
+    "title": "Presentatie voorzitter vertrouwenscommissie"
+   },
+   {
+    "id": "agenda_item:ibabs:gemeente:houten:d0a91185-c59d-49da-9949-b7c59eef3f6d",
+    "order": 5,
+    "title": "Vragen commissaris van de Koning en reactie raad"
+   },
+   {
+    "id": "agenda_item:ibabs:gemeente:houten:2452eb7e-8a31-4033-8544-37a26584ecf4",
+    "order": 6,
+    "title": "Nadere vragen commissaris van de Koning"
+   },
+   {
+    "documents": [
+     {
+      "file_name": "Raadsvoorstel profielschets burgemeester .pdf",
+      "id": "document:ibabs:gemeente:houten:3d6799ea-27d1-4cea-96b9-fb6389d9824b",
+      "name": "Raadsvoorstel profielschets burgemeester",
+      "original_url": "https://api1.ibabs.eu/publicdownload.aspx?site=Houten&id=3d6799ea-27d1-4cea-96b9-fb6389d9824b",
+      "downloadUrl": "/api/entities/document%3Aibabs%3Agemeente%3Ahouten%3A3d6799ea-27d1-4cea-96b9-fb6389d9824b/pdf"
+     },
+     {
+      "file_name": "GH_PS_Burgemeester_Def_Online.pdf",
+      "id": "document:ibabs:gemeente:houten:e72067cd-1f1b-4085-853e-b283d225b17b",
+      "name": "GH_PS_Burgemeester_Def_Online",
+      "original_url": "https://api1.ibabs.eu/publicdownload.aspx?site=Houten&id=e72067cd-1f1b-4085-853e-b283d225b17b",
+      "downloadUrl": "/api/entities/document%3Aibabs%3Agemeente%3Ahouten%3Ae72067cd-1f1b-4085-853e-b283d225b17b/pdf"
+     }
+    ],
+    "id": "agenda_item:ibabs:gemeente:houten:bea59ca2-7116-4176-a09e-4bbc4ce40f9a",
+    "order": 7,
+    "title": "Vaststellen profielschets burgemeester"
+   },
+   {
+    "id": "agenda_item:ibabs:gemeente:houten:54fb5bfd-c9ce-4f49-9944-bcd60b1e66d1",
+    "order": 8,
+    "title": "Overhandigen profielschets burgemeester aan de commissaris van de Koning"
+   },
+   {
+    "id": "agenda_item:ibabs:gemeente:houten:bb022f87-8467-4ec7-a41e-9e8b9a3eea76",
+    "order": 9,
+    "title": "Sluiting"
+   }
+  ]
+ },
+ "/api/entities/meeting%3Aibabs%3Agemeente%3Ahouten%3Ae0f8a62b-eb29-438a-a20c-28c3d8efc183": {
+  "entityId": "meeting:ibabs:gemeente:houten:e0f8a62b-eb29-438a-a20c-28c3d8efc183",
+  "entityType": "Meeting",
+  "entityTypeLabel": "Vergadering",
+  "title": "Gemeenteraad",
+  "organization": "Houten",
+  "date": "6 oktober 2026",
+  "sortDate": "2026-10-06T18:00:00Z",
+  "agenda": [
+   {
+    "description": "Hierbij nodig ik u uit voor de vergadering van de gemeenteraad op 6 oktober 2026 om 20.00 uur in de Raadszaal. In onderstaande agenda staan de onderwerpen vermeld die tijdens deze vergadering behandeld zullen worden.",
+    "id": "agenda_item:ibabs:gemeente:houten:83dced69-9c49-4aba-8ca1-5c4a68e0e9f6",
+    "order": 1,
+    "title": "Opening"
+   },
+   {
+    "documents": [
+     {
+      "file_name": "2026-10-06 gewijzigde Gemeenteraad Agenda.pdf",
+      "id": "document:ibabs:gemeente:houten:592a180f-691b-4e03-92c7-c247cd145797",
+      "name": "2026-10-06 gewijzigde Gemeenteraad Agenda",
+      "original_url": "https://api1.ibabs.eu/publicdownload.aspx?site=Houten&id=592a180f-691b-4e03-92c7-c247cd145797",
+      "downloadUrl": "/api/entities/document%3Aibabs%3Agemeente%3Ahouten%3A592a180f-691b-4e03-92c7-c247cd145797/pdf"
+     }
+    ],
+    "id": "agenda_item:ibabs:gemeente:houten:f0c70e5e-d266-44b5-aaa7-63a102243cd9",
+    "order": 2,
+    "title": "Vaststellen agenda"
+   },
+   {
+    "documents": [
+     {
+      "file_name": "Vragenhalfuur raad 6 oktober 2026.pdf",
+      "id": "document:ibabs:gemeente:houten:fc96c3f7-a7e7-4fbd-ab8d-364cc2d90325",
+      "name": "Vragenhalfuur raad 6 oktober 2026",
+      "original_url": "https://api1.ibabs.eu/publicdownload.aspx?site=Houten&id=fc96c3f7-a7e7-4fbd-ab8d-364cc2d90325",
+      "downloadUrl": "/api/entities/document%3Aibabs%3Agemeente%3Ahouten%3Afc96c3f7-a7e7-4fbd-ab8d-364cc2d90325/pdf"
+     }
+    ],
+    "id": "agenda_item:ibabs:gemeente:houten:659c4d46-bf00-441e-b539-e707d2495206",
+    "order": 3,
+    "title": "Vragen halfuur"
+   },
+   {
+    "documents": [
+     {
+      "file_name": "Raadsvoorstel Gebiedsfonds de Molenzoom.pdf",
+      "id": "document:ibabs:gemeente:houten:cf07199e-f8c4-4a30-bb25-d7f2e6340a1a",
+      "name": "Raadsvoorstel Gebiedsfonds de Molenzoom",
+      "original_url": "https://api1.ibabs.eu/publicdownload.aspx?site=Houten&id=cf07199e-f8c4-4a30-bb25-d7f2e6340a1a",
+      "downloadUrl": "/api/entities/document%3Aibabs%3Agemeente%3Ahouten%3Acf07199e-f8c4-4a30-bb25-d7f2e6340a1a/pdf"
+     },
+     {
+      "file_name": "034-2026 NH Motie voor woningen en minder spoorgeluid.pdf",
+      "id": "document:ibabs:gemeente:houten:cee8f26f-5f42-419d-84ab-fdef2b013fff",
+      "name": "034-2026 NH Motie voor woningen en minder spoorgeluid",
+      "original_url": "https://api1.ibabs.eu/publicdownload.aspx?site=Houten&id=cee8f26f-5f42-419d-84ab-fdef2b013fff",
+      "downloadUrl": "/api/entities/document%3Aibabs%3Agemeente%3Ahouten%3Acee8f26f-5f42-419d-84ab-fdef2b013fff/pdf"
+     }
+    ],
+    "id": "agenda_item:ibabs:gemeente:houten:0fdc9f16-f2ee-4888-a255-b88142d94826",
+    "order": 4,
+    "title": "Gebiedsfonds de Molenzoom"
+   },
+   {
+    "documents": [
+     {
+      "file_name": "031-2026 Motie Vreemd VVD - Voor een gezellig oudjaar!.pdf",
+      "id": "document:ibabs:gemeente:houten:2c7fdbc7-e665-47a5-8b01-b71e7e86c751",
+      "name": "031-2026 Motie Vreemd VVD - Voor een gezellig oudjaar!",
+      "original_url": "https://api1.ibabs.eu/publicdownload.aspx?site=Houten&id=2c7fdbc7-e665-47a5-8b01-b71e7e86c751",
+      "downloadUrl": "/api/entities/document%3Aibabs%3Agemeente%3Ahouten%3A2c7fdbc7-e665-47a5-8b01-b71e7e86c751/pdf"
+     },
+     {
+      "file_name": "031-2026 Gewijzigde Motie Vreemd VVD - Voor een gezellig oudjaar!.pdf",
+      "id": "document:ibabs:gemeente:houten:7c17d83b-98c7-4f25-9f1b-25ff7664fb42",
+      "name": "031-2026 Gewijzigde Motie Vreemd VVD - Voor een gezellig oudjaar!",
+      "original_url": "https://api1.ibabs.eu/publicdownload.aspx?site=Houten&id=7c17d83b-98c7-4f25-9f1b-25ff7664fb42",
+      "downloadUrl": "/api/entities/document%3Aibabs%3Agemeente%3Ahouten%3A7c17d83b-98c7-4f25-9f1b-25ff7664fb42/pdf"
+     }
+    ],
+    "id": "agenda_item:ibabs:gemeente:houten:bd22c9a3-5efd-4f9a-8090-1e8fdd70d009",
+    "order": 5,
+    "title": "031-2026 Motie Vreemd aan de orde van de dag - Voor een gezellig oudjaar!"
+   },
+   {
+    "documents": [
+     {
+      "file_name": "032-2026 Motie Vreemd D66 - Iedereen aan zet bij de speelplek.pdf",
+      "id": "document:ibabs:gemeente:houten:5ffdbc53-686e-4b6d-88bc-8792d4453e78",
+      "name": "032-2026 Motie Vreemd D66 - Iedereen aan zet bij de speelplek",
+      "original_url": "https://api1.ibabs.eu/publicdownload.aspx?site=Houten&id=5ffdbc53-686e-4b6d-88bc-8792d4453e78",
+      "downloadUrl": "/api/entities/document%3Aibabs%3Agemeente%3Ahouten%3A5ffdbc53-686e-4b6d-88bc-8792d4453e78/pdf"
+     },
+     {
+      "file_name": "032-2026 Gewijzigde Motie Vreemd D66 - Iedereen aan zet bij de speelplek.pdf",
+      "id": "document:ibabs:gemeente:houten:d6fb4e7d-6bde-43cc-914c-19060a720c00",
+      "name": "032-2026 Gewijzigde Motie Vreemd D66 - Iedereen aan zet bij de speelplek",
+      "original_url": "https://api1.ibabs.eu/publicdownload.aspx?site=Houten&id=d6fb4e7d-6bde-43cc-914c-19060a720c00",
+      "downloadUrl": "/api/entities/document%3Aibabs%3Agemeente%3Ahouten%3Ad6fb4e7d-6bde-43cc-914c-19060a720c00/pdf"
+     }
+    ],
+    "id": "agenda_item:ibabs:gemeente:houten:c3f9e8b5-68c7-4636-a61c-a87f7f0c6f26",
+    "order": 6,
+    "title": "032- Motie Vreemd aan de orde van de dag - Iedereen aan zet bij de speelplek"
+   },
+   {
+    "id": "agenda_item:ibabs:gemeente:houten:956a7124-edf8-46fe-a0e3-d7f4f8cc6ad8",
+    "order": 7,
+    "title": "Schorsing"
+   },
+   {
+    "id": "agenda_item:ibabs:gemeente:houten:d48ce17b-5a0a-4257-8f8d-a9680f9117b8",
+    "order": 8,
+    "title": "Heropening (besluitvormende raad)"
+   },
+   {
+    "id": "agenda_item:ibabs:gemeente:houten:a8b887fc-8689-4dfb-97ee-6cc8023e2fd9",
+    "order": 9,
+    "title": "Gebiedsfonds De Molenzoom"
+   },
+   {
+    "id": "agenda_item:ibabs:gemeente:houten:d4d1d6f6-b89e-4238-ba34-ad0259fa47c0",
+    "order": 10,
+    "title": "031-2026 Motie Vreemd aan de orde van de dag - Voor een gezellig oudjaar!"
+   },
+   {
+    "id": "agenda_item:ibabs:gemeente:houten:d410ded5-b73f-45e2-bc8c-5a11422993ff",
+    "order": 11,
+    "title": "032- Motie Vreemd aan de orde van de dag - Iedereen aan zet bij de speelplek"
+   },
+   {
+    "documents": [
+     {
+      "file_name": "Raadsvoorstel Wijziging participatieverordening Werk en Inkomen Lekstroom (WIL).pdf",
+      "id": "document:ibabs:gemeente:houten:3fb48423-f3c7-4c79-af8e-878b9e90fc07",
+      "name": "Raadsvoorstel Wijziging participatieverordening Werk en Inkomen Lekstroom (WIL)",
+      "original_url": "https://api1.ibabs.eu/publicdownload.aspx?site=Houten&id=3fb48423-f3c7-4c79-af8e-878b9e90fc07",
+      "downloadUrl": "/api/entities/document%3Aibabs%3Agemeente%3Ahouten%3A3fb48423-f3c7-4c79-af8e-878b9e90fc07/pdf"
+     },
+     {
+      "file_name": "Bijlage 1.pdf",
+      "id": "document:ibabs:gemeente:houten:2bd4e3cb-1f89-4897-9adb-57a2c39f523a",
+      "name": "Bijlage 1. Wijzigingsbesluit Participatie- en re-integratieverordening WIL - Gemeente Houten 2026",
+      "original_url": "https://api1.ibabs.eu/publicdownload.aspx?site=Houten&id=2bd4e3cb-1f89-4897-9adb-57a2c39f523a",
+      "downloadUrl": "/api/entities/document%3Aibabs%3Agemeente%3Ahouten%3A2bd4e3cb-1f89-4897-9adb-57a2c39f523a/pdf"
+     },
+     {
+      "file_name": "Bijlage 2.pdf",
+      "id": "document:ibabs:gemeente:houten:f3182ac4-37de-4002-96fa-d108748ed400",
+      "name": "Bijlage 2. Participatie- en re-integratieverordening WIL – gemeente Houten 2026 - Was-wordt-tabel",
+      "original_url": "https://api1.ibabs.eu/publicdownload.aspx?site=Houten&id=f3182ac4-37de-4002-96fa-d108748ed400",
+      "downloadUrl": "/api/entities/document%3Aibabs%3Agemeente%3Ahouten%3Af3182ac4-37de-4002-96fa-d108748ed400/pdf"
+     }
+    ],
+    "id": "agenda_item:ibabs:gemeente:houten:49185aac-d51a-4335-8860-a3931d1d2e54",
+    "order": 12,
+    "title": "Wijziging participatieverordening Werk en Inkomen Lekstroom (WIL)"
+   },
+   {
+    "documents": [
+     {
+      "file_name": "Raadsvoorstel Tweede begrotingswijziging 2026 Werk en Inkomen Lekstroom (WIL) (2).pdf",
+      "id": "document:ibabs:gemeente:houten:929d20c6-079c-4276-a832-ab21acbdf8a0",
+      "name": "Raadsvoorstel Tweede begrotingswijziging 2026 Werk en Inkomen Lekstroom (WIL) (2)",
+      "original_url": "https://api1.ibabs.eu/publicdownload.aspx?site=Houten&id=929d20c6-079c-4276-a832-ab21acbdf8a0",
+      "downloadUrl": "/api/entities/document%3Aibabs%3Agemeente%3Ahouten%3A929d20c6-079c-4276-a832-ab21acbdf8a0/pdf"
+     },
+     {
+      "file_name": "Bijlage 1.pdf",
+      "id": "document:ibabs:gemeente:houten:84f3855a-31c4-4c09-828d-6eec4ae8b4ee",
+      "name": "Bijlage 1. Aanbiedingsbrief tweede begrotingswijziging WIL 2026 gemeente Houten",
+      "original_url": "https://api1.ibabs.eu/publicdownload.aspx?site=Houten&id=84f3855a-31c4-4c09-828d-6eec4ae8b4ee",
+      "downloadUrl": "/api/entities/document%3Aibabs%3Agemeente%3Ahouten%3A84f3855a-31c4-4c09-828d-6eec4ae8b4ee/pdf"
+     },
+     {
+      "file_name": "Bijlage 2.pdf",
+      "id": "document:ibabs:gemeente:houten:8c684677-9223-4816-a975-6c8ab6540af8",
+      "name": "Bijlage 2. Tussenrapportage (turap) WIL",
+      "original_url": "https://api1.ibabs.eu/publicdownload.aspx?site=Houten&id=8c684677-9223-4816-a975-6c8ab6540af8",
+      "downloadUrl": "/api/entities/document%3Aibabs%3Agemeente%3Ahouten%3A8c684677-9223-4816-a975-6c8ab6540af8/pdf"
+     },
+     {
+      "file_name": "Bijlage 3.pdf",
+      "id": "document:ibabs:gemeente:houten:92a197fd-3326-4abc-a9ea-d17191736e71",
+      "name": "Bijlage 3. inhoudelijke bijlage TURAP 2026 WIL",
+      "original_url": "https://api1.ibabs.eu/publicdownload.aspx?site=Houten&id=92a197fd-3326-4abc-a9ea-d17191736e71",
+      "downloadUrl": "/api/entities/document%3Aibabs%3Agemeente%3Ahouten%3A92a197fd-3326-4abc-a9ea-d17191736e71/pdf"
+     },
+     {
+      "file_name": "Bijlage 4.pdf",
+      "id": "document:ibabs:gemeente:houten:a1113a8c-2c41-4d6f-813d-4ffa22110e55",
+      "name": "Bijlage 4. Zienswijze op tweede begrotingswijziging WIL 2026",
+      "original_url": "https://api1.ibabs.eu/publicdownload.aspx?site=Houten&id=a1113a8c-2c41-4d6f-813d-4ffa22110e55",
+      "downloadUrl": "/api/entities/document%3Aibabs%3Agemeente%3Ahouten%3Aa1113a8c-2c41-4d6f-813d-4ffa22110e55/pdf"
+     }
+    ],
+    "id": "agenda_item:ibabs:gemeente:houten:713135bc-8d9f-468e-b383-d79064b9762c",
+    "order": 13,
+    "title": "Tweede begrotingswijziging 2026 Werk en Inkomen Lekstroom (WIL)"
+   },
+   {
+    "documents": [
+     {
+      "file_name": "Raadsvoorstel Bestuurlijke fusie Katholieke Scholenstichting Fectio en Stichting Openbaar Onderwijs Houten.pdf",
+      "id": "document:ibabs:gemeente:houten:c52004c0-0e2d-4a5e-ae91-c0bca7c95531",
+      "name": "Raadsvoorstel Bestuurlijke fusie Katholieke Scholenstichting Fectio en Stichting Openbaar Onderwijs Houten",
+      "original_url": "https://api1.ibabs.eu/publicdownload.aspx?site=Houten&id=c52004c0-0e2d-4a5e-ae91-c0bca7c95531",
+      "downloadUrl": "/api/entities/document%3Aibabs%3Agemeente%3Ahouten%3Ac52004c0-0e2d-4a5e-ae91-c0bca7c95531/pdf"
+     },
+     {
+      "file_name": "1.pdf",
+      "id": "document:ibabs:gemeente:houten:ba66becb-f4c0-4275-9aa2-f1615ec89641",
+      "name": "1. Brief gemeenten advies FER",
+      "original_url": "https://api1.ibabs.eu/publicdownload.aspx?site=Houten&id=ba66becb-f4c0-4275-9aa2-f1615ec89641",
+      "downloadUrl": "/api/entities/document%3Aibabs%3Agemeente%3Ahouten%3Aba66becb-f4c0-4275-9aa2-f1615ec89641/pdf"
+     },
+     {
+      "file_name": "2.pdf",
+      "id": "document:ibabs:gemeente:houten:e8fe9c8a-30f5-42a0-9a9d-96fa41d68cf3",
+      "name": "2. Fusie Effect Rapportage OOH - Fectio",
+      "original_url": "https://api1.ibabs.eu/publicdownload.aspx?site=Houten&id=e8fe9c8a-30f5-42a0-9a9d-96fa41d68cf3",
+      "downloadUrl": "/api/entities/document%3Aibabs%3Agemeente%3Ahouten%3Ae8fe9c8a-30f5-42a0-9a9d-96fa41d68cf3/pdf"
+     },
+     {
+      "file_name": "3.pdf",
+      "id": "document:ibabs:gemeente:houten:f72ddc3d-a808-4ccb-886a-5006b9199d04",
+      "name": "3. Verzoek instemming fusie OOH - Fectio",
+      "original_url": "https://api1.ibabs.eu/publicdownload.aspx?site=Houten&id=f72ddc3d-a808-4ccb-886a-5006b9199d04",
+      "downloadUrl": "/api/entities/document%3Aibabs%3Agemeente%3Ahouten%3Af72ddc3d-a808-4ccb-886a-5006b9199d04/pdf"
+     }
+    ],
+    "id": "agenda_item:ibabs:gemeente:houten:38631835-4d36-42a4-ad29-7ceac82c8b51",
+    "order": 14,
+    "title": "Bestuurlijke fusie Katholieke Scholenstichting Fectio en Stichting Openbaar Onderwijs  Houten"
+   },
+   {
+    "documents": [
+     {
+      "file_name": "Raadsvoorstel benoeming voorzitter en lid commissie verbonden partijen.pdf",
+      "id": "document:ibabs:gemeente:houten:7337afbb-2c72-4fee-ae16-545eb84ed6aa",
+      "name": "Raadsvoorstel benoeming voorzitter en lid commissie verbonden partijen",
+      "original_url": "https://api1.ibabs.eu/publicdownload.aspx?site=Houten&id=7337afbb-2c72-4fee-ae16-545eb84ed6aa",
+      "downloadUrl": "/api/entities/document%3Aibabs%3Agemeente%3Ahouten%3A7337afbb-2c72-4fee-ae16-545eb84ed6aa/pdf"
+     }
+    ],
+    "id": "agenda_item:ibabs:gemeente:houten:0050d816-ad58-4816-ab54-1935245d89a5",
+    "order": 15,
+    "title": "Benoeming voorzitter en lid Commissie Verbonden Partijen"
+   },
+   {
+    "documents": [
+     {
+      "file_name": "Raadsbesluit vaststellen Besluitenlijst 14 juli 2026.pdf",
+      "id": "document:ibabs:gemeente:houten:b7e434c9-df49-4392-8f5f-584e99392d5d",
+      "name": "Raadsbesluit vaststellen Besluitenlijst 14 juli 2026",
+      "original_url": "https://api1.ibabs.eu/publicdownload.aspx?site=Houten&id=b7e434c9-df49-4392-8f5f-584e99392d5d",
+      "downloadUrl": "/api/entities/document%3Aibabs%3Agemeente%3Ahouten%3Ab7e434c9-df49-4392-8f5f-584e99392d5d/pdf"
+     },
+     {
+      "file_name": "2026-07-14 Gemeenteraad Besluitenlijst 14 juli 2026.pdf",
+      "id": "document:ibabs:gemeente:houten:3052bd7c-0ad5-43cb-b1ce-b4a0f26108b2",
+      "name": "2026-07-14 Gemeenteraad Besluitenlijst 14 juli 2026",
+      "original_url": "https://api1.ibabs.eu/publicdownload.aspx?site=Houten&id=3052bd7c-0ad5-43cb-b1ce-b4a0f26108b2",
+      "downloadUrl": "/api/entities/document%3Aibabs%3Agemeente%3Ahouten%3A3052bd7c-0ad5-43cb-b1ce-b4a0f26108b2/pdf"
+     }
+    ],
+    "id": "agenda_item:ibabs:gemeente:houten:12167219-1d41-456a-93bd-5be67b2df13d",
+    "order": 16,
+    "title": "Vaststellen Besluitenlijst raadsvergadering 14 juli 2026"
+   },
+   {
+    "documents": [
+     {
+      "file_name": "Raadsbesluit Vaststellen doorlopende lijst van ingekomen stukken 6 oktober 2026.pdf",
+      "id": "document:ibabs:gemeente:houten:4a68540c-d7da-4e82-8e91-709868b3c986",
+      "name": "Raadsbesluit Vaststellen doorlopende lijst van ingekomen stukken 6 oktober 2026",
+      "original_url": "https://api1.ibabs.eu/publicdownload.aspx?site=Houten&id=4a68540c-d7da-4e82-8e91-709868b3c986",
+      "downloadUrl": "/api/entities/document%3Aibabs%3Agemeente%3Ahouten%3A4a68540c-d7da-4e82-8e91-709868b3c986/pdf"
+     },
+     {
+      "file_name": "Ingekomen stukken met afdoeningsvoorstel.pdf",
+      "id": "document:ibabs:gemeente:houten:5923d33e-5ad1-40d5-a0fb-4832d26196b1",
+      "name": "Ingekomen stukken met afdoeningsvoorstel",
+      "original_url": "https://api1.ibabs.eu/publicdownload.aspx?site=Houten&id=5923d33e-5ad1-40d5-a0fb-4832d26196b1",
+      "downloadUrl": "/api/entities/document%3Aibabs%3Agemeente%3Ahouten%3A5923d33e-5ad1-40d5-a0fb-4832d26196b1/pdf"
+     }
+    ],
+    "id": "agenda_item:ibabs:gemeente:houten:1e2129cb-5335-403b-82fe-01939435dda5",
+    "order": 17,
+    "title": "Vaststellen doorlopende lijst ingekomen stukken"
+   },
+   {
+    "documents": [
+     {
+      "file_name": "Raadsbesluit Vaststellen geactualiseerde lijst openstaande toezeggingen en moties 6 oktober 2026.pdf",
+      "id": "document:ibabs:gemeente:houten:f9edfea4-a6aa-4654-a796-017181201221",
+      "name": "Raadsbesluit Vaststellen geactualiseerde lijst openstaande toezeggingen en moties 6 oktober 2026",
+      "original_url": "https://api1.ibabs.eu/publicdownload.aspx?site=Houten&id=f9edfea4-a6aa-4654-a796-017181201221",
+      "downloadUrl": "/api/entities/document%3Aibabs%3Agemeente%3Ahouten%3Af9edfea4-a6aa-4654-a796-017181201221/pdf"
+     },
+     {
+      "file_name": "Moties.pdf",
+      "id": "document:ibabs:gemeente:houten:7efd463e-dc5e-41ef-8a6d-9ad045fe7655",
+      "name": "Moties",
+      "original_url": "https://api1.ibabs.eu/publicdownload.aspx?site=Houten&id=7efd463e-dc5e-41ef-8a6d-9ad045fe7655",
+      "downloadUrl": "/api/entities/document%3Aibabs%3Agemeente%3Ahouten%3A7efd463e-dc5e-41ef-8a6d-9ad045fe7655/pdf"
+     },
+     {
+      "file_name": "Toezeggingen.pdf",
+      "id": "document:ibabs:gemeente:houten:2600d1c5-1f70-461c-92fe-abe17706130b",
+      "name": "Toezeggingen",
+      "original_url": "https://api1.ibabs.eu/publicdownload.aspx?site=Houten&id=2600d1c5-1f70-461c-92fe-abe17706130b",
+      "downloadUrl": "/api/entities/document%3Aibabs%3Agemeente%3Ahouten%3A2600d1c5-1f70-461c-92fe-abe17706130b/pdf"
+     }
+    ],
+    "id": "agenda_item:ibabs:gemeente:houten:c0238786-a69d-42a2-9b62-d01e55124600",
+    "order": 18,
+    "title": "Vaststellen geactualiseerde lijst toezeggingen en moties"
+   },
+   {
+    "id": "agenda_item:ibabs:gemeente:houten:6fdc5627-42cc-49fb-aae9-d07d58ae919d",
+    "order": 19,
+    "title": "Sluiting"
+   }
+  ],
+  "motions": [
+   {
+    "id": "motion:ibabs:gemeente:houten:43b78a24-577d-4b5e-8c98-fcb3c9e4f436",
+    "name": "032-2026 Iedereen aan zet, bij de speelplek",
+    "motion_type": "Moties",
+    "status": "aangenomen",
+    "result": "aangenomen",
+    "votes": [
+     {
+      "group": "party:ibabs:gemeente:houten:a93295fa-e591-47b0-9385-157d4103574d",
+      "group_name": "Partij ITH",
+      "option": "voor",
+      "voter": "person:ibabs:gemeente:houten:4fe947d1-0416-4ac8-a643-0108becad458",
+      "voter_name": "Kasius, S."
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:1b485836-d84a-4f63-8a10-d6d6d3bab6f3",
+      "group_name": "Partij D66",
+      "option": "voor",
+      "voter": "person:ibabs:gemeente:houten:53e521c7-c6cc-4b2f-afec-01145b0c01f7",
+      "voter_name": "Beugen, B. van"
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:1f4a55f8-d26e-4ca1-841e-1f13ee9e2b77",
+      "group_name": "Partij PRO",
+      "option": "voor",
+      "voter": "person:ibabs:gemeente:houten:d937676d-87c1-48b0-9b24-068c9bae994c",
+      "voter_name": "Biesheuvel, A."
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:c54d3219-9de2-412b-b4ac-27a5a888f8fc",
+      "group_name": "Partij CDA",
+      "option": "voor",
+      "voter": "person:ibabs:gemeente:houten:e5841a17-aac8-488b-a942-134fa2c2fcef",
+      "voter_name": "Boshuis, W."
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:1b485836-d84a-4f63-8a10-d6d6d3bab6f3",
+      "group_name": "Partij D66",
+      "option": "voor",
+      "voter": "person:ibabs:gemeente:houten:b5d4ea38-ad0c-4551-b48b-2436c9ff9b8a",
+      "voter_name": "Stroomberg, B."
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:a93295fa-e591-47b0-9385-157d4103574d",
+      "group_name": "Partij ITH",
+      "option": "voor",
+      "voter": "person:ibabs:gemeente:houten:b3b2b461-a5bb-43db-96fd-2c2f6cbe9d97",
+      "voter_name": "Bolwerk, P."
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:a93295fa-e591-47b0-9385-157d4103574d",
+      "group_name": "Partij ITH",
+      "option": "voor",
+      "voter": "person:ibabs:gemeente:houten:d3201cfd-ffdc-47df-8b2d-354287ad2823",
+      "voter_name": "Zwijsen, S.D."
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:1f4a55f8-d26e-4ca1-841e-1f13ee9e2b77",
+      "group_name": "Partij PRO",
+      "option": "voor",
+      "voter": "person:ibabs:gemeente:houten:c578f772-5350-4415-9c33-390d6edfddd6",
+      "voter_name": "Lobbrecht, J.E."
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:7dde39e2-6290-4d86-9d24-18efa0da3322",
+      "group_name": "Partij VVD",
+      "option": "voor",
+      "voter": "person:ibabs:gemeente:houten:e2f9f45b-10ec-43b3-9bc9-4add2d3d9c8f",
+      "voter_name": "Vermeulen, D."
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:a93295fa-e591-47b0-9385-157d4103574d",
+      "group_name": "Partij ITH",
+      "option": "voor",
+      "voter": "person:ibabs:gemeente:houten:153e098f-ee21-4354-ba3d-4b37e2900a0c",
+      "voter_name": "Meij, F.G.J. van der"
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:a93295fa-e591-47b0-9385-157d4103574d",
+      "group_name": "Partij ITH",
+      "option": "voor",
+      "voter": "person:ibabs:gemeente:houten:1972ce9a-9835-48d5-b6a2-55bd3b24a83c",
+      "voter_name": "Honkoop, M."
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:a93295fa-e591-47b0-9385-157d4103574d",
+      "group_name": "Partij ITH",
+      "option": "voor",
+      "voter": "person:ibabs:gemeente:houten:8d9898f5-5d1e-4dc5-b2ca-5738b7932634",
+      "voter_name": "Kohelet, D."
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:1f4a55f8-d26e-4ca1-841e-1f13ee9e2b77",
+      "group_name": "Partij PRO",
+      "option": "voor",
+      "voter": "person:ibabs:gemeente:houten:27f52c04-768b-46d7-ae88-61af3a6925e7",
+      "voter_name": "Saber, M."
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:bd8f19fa-071b-4442-9452-438669429d6f",
+      "group_name": "Partij NatúúrlijkHouten",
+      "option": "voor",
+      "voter": "person:ibabs:gemeente:houten:609834fa-fd77-4b19-a091-65ca71bf70d7",
+      "voter_name": "Corporaal, T.E."
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:2311b69f-94f6-4a4e-88bc-f4ffd0c0c3ab",
+      "group_name": "Partij Volt",
+      "option": "voor",
+      "voter": "person:ibabs:gemeente:houten:484f608e-7cf6-4931-9126-6d1874174b55",
+      "voter_name": "Hamel, J."
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:a93295fa-e591-47b0-9385-157d4103574d",
+      "group_name": "Partij ITH",
+      "option": "voor",
+      "voter": "person:ibabs:gemeente:houten:7fd99f33-5cc6-4d98-a5f1-85a3308a8f5b",
+      "voter_name": "Goes, M.H.D."
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:1f4a55f8-d26e-4ca1-841e-1f13ee9e2b77",
+      "group_name": "Partij PRO",
+      "option": "voor",
+      "voter": "person:ibabs:gemeente:houten:3ab3b798-b10b-4023-8dc2-864502a8449e",
+      "voter_name": "Toufik, F."
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:a93295fa-e591-47b0-9385-157d4103574d",
+      "group_name": "Partij ITH",
+      "option": "voor",
+      "voter": "person:ibabs:gemeente:houten:c425c4a8-4989-4d73-81b5-897c5c2432a0",
+      "voter_name": "Rijke, W. de"
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:7dde39e2-6290-4d86-9d24-18efa0da3322",
+      "group_name": "Partij VVD",
+      "option": "voor",
+      "voter": "person:ibabs:gemeente:houten:81c0da3c-a612-45a1-ad25-8d5e46516960",
+      "voter_name": "Rentinck, D"
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:1b485836-d84a-4f63-8a10-d6d6d3bab6f3",
+      "group_name": "Partij D66",
+      "option": "voor",
+      "voter": "person:ibabs:gemeente:houten:672a5e99-18d8-446e-85d2-9276c0df7265",
+      "voter_name": "Maanen, W. van"
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:a93295fa-e591-47b0-9385-157d4103574d",
+      "group_name": "Partij ITH",
+      "option": "voor",
+      "voter": "person:ibabs:gemeente:houten:c0f9b9bf-76c9-46d4-8591-957e9e06496e",
+      "voter_name": "Oskam, N."
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:7dde39e2-6290-4d86-9d24-18efa0da3322",
+      "group_name": "Partij VVD",
+      "option": "voor",
+      "voter": "person:ibabs:gemeente:houten:f63ec463-c4c5-4927-8d9c-b5fef13995e1",
+      "voter_name": "Verbeek, B.A.R."
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:bd8f19fa-071b-4442-9452-438669429d6f",
+      "group_name": "Partij NatúúrlijkHouten",
+      "option": "voor",
+      "voter": "person:ibabs:gemeente:houten:c9125751-ee03-4d64-a318-b92a213f571a",
+      "voter_name": "Aanen, M.J."
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:05d4009c-d0f6-4516-bf65-f74f8eb194e9",
+      "group_name": "Partij ChristenUnie",
+      "option": "voor",
+      "voter": "person:ibabs:gemeente:houten:0da35b66-4f88-4f66-86da-ba3b085bf9e3",
+      "voter_name": "Blauw, D."
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:bd8f19fa-071b-4442-9452-438669429d6f",
+      "group_name": "Partij NatúúrlijkHouten",
+      "option": "voor",
+      "voter": "person:ibabs:gemeente:houten:f3ba5b82-ca29-4272-a52b-bcf0712d2208",
+      "voter_name": "Hoogenraad, J."
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:713e8a46-bcf4-413a-bd02-216d3078ea80",
+      "group_name": "Partij SGP",
+      "option": "voor",
+      "voter": "person:ibabs:gemeente:houten:c3df856d-266f-4109-9d45-c0a2b2b81fa9",
+      "voter_name": "Ooms, P."
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:713e8a46-bcf4-413a-bd02-216d3078ea80",
+      "group_name": "Partij SGP",
+      "option": "voor",
+      "voter": "person:ibabs:gemeente:houten:76b2d7fb-6421-48e1-946a-d87576b398c5",
+      "voter_name": "Zwemer, L."
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:c54d3219-9de2-412b-b4ac-27a5a888f8fc",
+      "group_name": "Partij CDA",
+      "option": "voor",
+      "voter": "person:ibabs:gemeente:houten:56db27c5-bea3-4794-8551-d8ccd8818b54",
+      "voter_name": "Hazenkamp, L."
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:1f4a55f8-d26e-4ca1-841e-1f13ee9e2b77",
+      "group_name": "Partij PRO",
+      "option": "voor",
+      "voter": "person:ibabs:gemeente:houten:45b17200-63fd-4f5f-99cf-df9e272d78ee",
+      "voter_name": "Erp, S. van"
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:a93295fa-e591-47b0-9385-157d4103574d",
+      "group_name": "Partij ITH",
+      "option": "voor",
+      "voter": "person:ibabs:gemeente:houten:8515c5a0-1585-49e8-b324-edcffea1bf9e",
+      "voter_name": "Vroon, Th.M."
+     }
+    ],
+    "tally": {
+     "against": 0,
+     "in_favour": 30
+    },
+    "agenda_item_hint": "Gemeenteraad 6-10-2026\\n7.b 032- Motie Vreemd aan de orde van de dag - Iedereen aan zet bij de speelplek",
+    "attachment_id": "document:ibabs:gemeente:houten:22e4e103-8904-41f7-909a-2f8534ca4361",
+    "download_url": "https://fsn1.your-objectstorage.com/woozi-dev/documents/ibabs/gemeente/houten/22e4e103-8904-41f7-909a-2f8534ca4361/v0-unknown/032-2026 Gew.pdf",
+    "attachment_is_pdf": true
+   },
+   {
+    "id": "motion:ibabs:gemeente:houten:d2bc635b-8909-44bf-93c1-ad4cd7ec2875",
+    "name": "034-2026 Voor woningen en minder spoorgeluid",
+    "motion_type": "Moties",
+    "status": "verworpen",
+    "result": "verworpen",
+    "votes": [
+     {
+      "group": "party:ibabs:gemeente:houten:a93295fa-e591-47b0-9385-157d4103574d",
+      "group_name": "Partij ITH",
+      "option": "tegen",
+      "voter": "person:ibabs:gemeente:houten:4fe947d1-0416-4ac8-a643-0108becad458",
+      "voter_name": "Kasius, S."
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:1b485836-d84a-4f63-8a10-d6d6d3bab6f3",
+      "group_name": "Partij D66",
+      "option": "tegen",
+      "voter": "person:ibabs:gemeente:houten:53e521c7-c6cc-4b2f-afec-01145b0c01f7",
+      "voter_name": "Beugen, B. van"
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:1f4a55f8-d26e-4ca1-841e-1f13ee9e2b77",
+      "group_name": "Partij PRO",
+      "option": "tegen",
+      "voter": "person:ibabs:gemeente:houten:d937676d-87c1-48b0-9b24-068c9bae994c",
+      "voter_name": "Biesheuvel, A."
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:c54d3219-9de2-412b-b4ac-27a5a888f8fc",
+      "group_name": "Partij CDA",
+      "option": "tegen",
+      "voter": "person:ibabs:gemeente:houten:e5841a17-aac8-488b-a942-134fa2c2fcef",
+      "voter_name": "Boshuis, W."
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:1b485836-d84a-4f63-8a10-d6d6d3bab6f3",
+      "group_name": "Partij D66",
+      "option": "tegen",
+      "voter": "person:ibabs:gemeente:houten:b5d4ea38-ad0c-4551-b48b-2436c9ff9b8a",
+      "voter_name": "Stroomberg, B."
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:a93295fa-e591-47b0-9385-157d4103574d",
+      "group_name": "Partij ITH",
+      "option": "tegen",
+      "voter": "person:ibabs:gemeente:houten:b3b2b461-a5bb-43db-96fd-2c2f6cbe9d97",
+      "voter_name": "Bolwerk, P."
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:a93295fa-e591-47b0-9385-157d4103574d",
+      "group_name": "Partij ITH",
+      "option": "tegen",
+      "voter": "person:ibabs:gemeente:houten:d3201cfd-ffdc-47df-8b2d-354287ad2823",
+      "voter_name": "Zwijsen, S.D."
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:1f4a55f8-d26e-4ca1-841e-1f13ee9e2b77",
+      "group_name": "Partij PRO",
+      "option": "tegen",
+      "voter": "person:ibabs:gemeente:houten:c578f772-5350-4415-9c33-390d6edfddd6",
+      "voter_name": "Lobbrecht, J.E."
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:7dde39e2-6290-4d86-9d24-18efa0da3322",
+      "group_name": "Partij VVD",
+      "option": "tegen",
+      "voter": "person:ibabs:gemeente:houten:e2f9f45b-10ec-43b3-9bc9-4add2d3d9c8f",
+      "voter_name": "Vermeulen, D."
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:a93295fa-e591-47b0-9385-157d4103574d",
+      "group_name": "Partij ITH",
+      "option": "tegen",
+      "voter": "person:ibabs:gemeente:houten:153e098f-ee21-4354-ba3d-4b37e2900a0c",
+      "voter_name": "Meij, F.G.J. van der"
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:a93295fa-e591-47b0-9385-157d4103574d",
+      "group_name": "Partij ITH",
+      "option": "tegen",
+      "voter": "person:ibabs:gemeente:houten:1972ce9a-9835-48d5-b6a2-55bd3b24a83c",
+      "voter_name": "Honkoop, M."
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:a93295fa-e591-47b0-9385-157d4103574d",
+      "group_name": "Partij ITH",
+      "option": "tegen",
+      "voter": "person:ibabs:gemeente:houten:8d9898f5-5d1e-4dc5-b2ca-5738b7932634",
+      "voter_name": "Kohelet, D."
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:1f4a55f8-d26e-4ca1-841e-1f13ee9e2b77",
+      "group_name": "Partij PRO",
+      "option": "tegen",
+      "voter": "person:ibabs:gemeente:houten:27f52c04-768b-46d7-ae88-61af3a6925e7",
+      "voter_name": "Saber, M."
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:bd8f19fa-071b-4442-9452-438669429d6f",
+      "group_name": "Partij NatúúrlijkHouten",
+      "option": "voor",
+      "voter": "person:ibabs:gemeente:houten:609834fa-fd77-4b19-a091-65ca71bf70d7",
+      "voter_name": "Corporaal, T.E."
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:2311b69f-94f6-4a4e-88bc-f4ffd0c0c3ab",
+      "group_name": "Partij Volt",
+      "option": "voor",
+      "voter": "person:ibabs:gemeente:houten:484f608e-7cf6-4931-9126-6d1874174b55",
+      "voter_name": "Hamel, J."
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:a93295fa-e591-47b0-9385-157d4103574d",
+      "group_name": "Partij ITH",
+      "option": "tegen",
+      "voter": "person:ibabs:gemeente:houten:7fd99f33-5cc6-4d98-a5f1-85a3308a8f5b",
+      "voter_name": "Goes, M.H.D."
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:1f4a55f8-d26e-4ca1-841e-1f13ee9e2b77",
+      "group_name": "Partij PRO",
+      "option": "tegen",
+      "voter": "person:ibabs:gemeente:houten:3ab3b798-b10b-4023-8dc2-864502a8449e",
+      "voter_name": "Toufik, F."
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:a93295fa-e591-47b0-9385-157d4103574d",
+      "group_name": "Partij ITH",
+      "option": "tegen",
+      "voter": "person:ibabs:gemeente:houten:c425c4a8-4989-4d73-81b5-897c5c2432a0",
+      "voter_name": "Rijke, W. de"
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:7dde39e2-6290-4d86-9d24-18efa0da3322",
+      "group_name": "Partij VVD",
+      "option": "tegen",
+      "voter": "person:ibabs:gemeente:houten:81c0da3c-a612-45a1-ad25-8d5e46516960",
+      "voter_name": "Rentinck, D"
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:1b485836-d84a-4f63-8a10-d6d6d3bab6f3",
+      "group_name": "Partij D66",
+      "option": "tegen",
+      "voter": "person:ibabs:gemeente:houten:672a5e99-18d8-446e-85d2-9276c0df7265",
+      "voter_name": "Maanen, W. van"
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:a93295fa-e591-47b0-9385-157d4103574d",
+      "group_name": "Partij ITH",
+      "option": "tegen",
+      "voter": "person:ibabs:gemeente:houten:c0f9b9bf-76c9-46d4-8591-957e9e06496e",
+      "voter_name": "Oskam, N."
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:7dde39e2-6290-4d86-9d24-18efa0da3322",
+      "group_name": "Partij VVD",
+      "option": "tegen",
+      "voter": "person:ibabs:gemeente:houten:f63ec463-c4c5-4927-8d9c-b5fef13995e1",
+      "voter_name": "Verbeek, B.A.R."
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:bd8f19fa-071b-4442-9452-438669429d6f",
+      "group_name": "Partij NatúúrlijkHouten",
+      "option": "voor",
+      "voter": "person:ibabs:gemeente:houten:c9125751-ee03-4d64-a318-b92a213f571a",
+      "voter_name": "Aanen, M.J."
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:05d4009c-d0f6-4516-bf65-f74f8eb194e9",
+      "group_name": "Partij ChristenUnie",
+      "option": "voor",
+      "voter": "person:ibabs:gemeente:houten:0da35b66-4f88-4f66-86da-ba3b085bf9e3",
+      "voter_name": "Blauw, D."
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:bd8f19fa-071b-4442-9452-438669429d6f",
+      "group_name": "Partij NatúúrlijkHouten",
+      "option": "voor",
+      "voter": "person:ibabs:gemeente:houten:f3ba5b82-ca29-4272-a52b-bcf0712d2208",
+      "voter_name": "Hoogenraad, J."
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:713e8a46-bcf4-413a-bd02-216d3078ea80",
+      "group_name": "Partij SGP",
+      "option": "tegen",
+      "voter": "person:ibabs:gemeente:houten:c3df856d-266f-4109-9d45-c0a2b2b81fa9",
+      "voter_name": "Ooms, P."
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:713e8a46-bcf4-413a-bd02-216d3078ea80",
+      "group_name": "Partij SGP",
+      "option": "tegen",
+      "voter": "person:ibabs:gemeente:houten:76b2d7fb-6421-48e1-946a-d87576b398c5",
+      "voter_name": "Zwemer, L."
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:c54d3219-9de2-412b-b4ac-27a5a888f8fc",
+      "group_name": "Partij CDA",
+      "option": "tegen",
+      "voter": "person:ibabs:gemeente:houten:56db27c5-bea3-4794-8551-d8ccd8818b54",
+      "voter_name": "Hazenkamp, L."
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:1f4a55f8-d26e-4ca1-841e-1f13ee9e2b77",
+      "group_name": "Partij PRO",
+      "option": "tegen",
+      "voter": "person:ibabs:gemeente:houten:45b17200-63fd-4f5f-99cf-df9e272d78ee",
+      "voter_name": "Erp, S. van"
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:a93295fa-e591-47b0-9385-157d4103574d",
+      "group_name": "Partij ITH",
+      "option": "tegen",
+      "voter": "person:ibabs:gemeente:houten:8515c5a0-1585-49e8-b324-edcffea1bf9e",
+      "voter_name": "Vroon, Th.M."
+     }
+    ],
+    "tally": {
+     "against": 25,
+     "in_favour": 5
+    },
+    "agenda_item": "agenda_item:ibabs:gemeente:houten:0fdc9f16-f2ee-4888-a255-b88142d94826",
+    "attachment_id": "document:ibabs:gemeente:houten:39827025-5a76-4a5b-82c9-0a72edd858db",
+    "download_url": "https://fsn1.your-objectstorage.com/woozi-dev/documents/ibabs/gemeente/houten/39827025-5a76-4a5b-82c9-0a72edd858db/v0-unknown/034-2026 Motie Voor woningen en minder spoorgeluid.pdf",
+    "attachment_is_pdf": true
+   },
+   {
+    "id": "motion:ibabs:gemeente:houten:2ce5f73d-6084-46db-bace-65361f8fc372",
+    "name": "031-2026 Voor een veilig en gezellig oudjaar, met vuurwerk",
+    "motion_type": "Moties",
+    "status": "aangenomen",
+    "result": "aangenomen",
+    "votes": [
+     {
+      "group": "party:ibabs:gemeente:houten:a93295fa-e591-47b0-9385-157d4103574d",
+      "group_name": "Partij ITH",
+      "option": "voor",
+      "voter": "person:ibabs:gemeente:houten:4fe947d1-0416-4ac8-a643-0108becad458",
+      "voter_name": "Kasius, S."
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:1b485836-d84a-4f63-8a10-d6d6d3bab6f3",
+      "group_name": "Partij D66",
+      "option": "voor",
+      "voter": "person:ibabs:gemeente:houten:53e521c7-c6cc-4b2f-afec-01145b0c01f7",
+      "voter_name": "Beugen, B. van"
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:1f4a55f8-d26e-4ca1-841e-1f13ee9e2b77",
+      "group_name": "Partij PRO",
+      "option": "tegen",
+      "voter": "person:ibabs:gemeente:houten:d937676d-87c1-48b0-9b24-068c9bae994c",
+      "voter_name": "Biesheuvel, A."
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:c54d3219-9de2-412b-b4ac-27a5a888f8fc",
+      "group_name": "Partij CDA",
+      "option": "voor",
+      "voter": "person:ibabs:gemeente:houten:e5841a17-aac8-488b-a942-134fa2c2fcef",
+      "voter_name": "Boshuis, W."
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:1b485836-d84a-4f63-8a10-d6d6d3bab6f3",
+      "group_name": "Partij D66",
+      "option": "voor",
+      "voter": "person:ibabs:gemeente:houten:b5d4ea38-ad0c-4551-b48b-2436c9ff9b8a",
+      "voter_name": "Stroomberg, B."
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:a93295fa-e591-47b0-9385-157d4103574d",
+      "group_name": "Partij ITH",
+      "option": "voor",
+      "voter": "person:ibabs:gemeente:houten:b3b2b461-a5bb-43db-96fd-2c2f6cbe9d97",
+      "voter_name": "Bolwerk, P."
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:a93295fa-e591-47b0-9385-157d4103574d",
+      "group_name": "Partij ITH",
+      "option": "voor",
+      "voter": "person:ibabs:gemeente:houten:d3201cfd-ffdc-47df-8b2d-354287ad2823",
+      "voter_name": "Zwijsen, S.D."
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:1f4a55f8-d26e-4ca1-841e-1f13ee9e2b77",
+      "group_name": "Partij PRO",
+      "option": "tegen",
+      "voter": "person:ibabs:gemeente:houten:c578f772-5350-4415-9c33-390d6edfddd6",
+      "voter_name": "Lobbrecht, J.E."
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:7dde39e2-6290-4d86-9d24-18efa0da3322",
+      "group_name": "Partij VVD",
+      "option": "voor",
+      "voter": "person:ibabs:gemeente:houten:e2f9f45b-10ec-43b3-9bc9-4add2d3d9c8f",
+      "voter_name": "Vermeulen, D."
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:a93295fa-e591-47b0-9385-157d4103574d",
+      "group_name": "Partij ITH",
+      "option": "voor",
+      "voter": "person:ibabs:gemeente:houten:153e098f-ee21-4354-ba3d-4b37e2900a0c",
+      "voter_name": "Meij, F.G.J. van der"
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:a93295fa-e591-47b0-9385-157d4103574d",
+      "group_name": "Partij ITH",
+      "option": "voor",
+      "voter": "person:ibabs:gemeente:houten:1972ce9a-9835-48d5-b6a2-55bd3b24a83c",
+      "voter_name": "Honkoop, M."
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:a93295fa-e591-47b0-9385-157d4103574d",
+      "group_name": "Partij ITH",
+      "option": "voor",
+      "voter": "person:ibabs:gemeente:houten:8d9898f5-5d1e-4dc5-b2ca-5738b7932634",
+      "voter_name": "Kohelet, D."
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:1f4a55f8-d26e-4ca1-841e-1f13ee9e2b77",
+      "group_name": "Partij PRO",
+      "option": "tegen",
+      "voter": "person:ibabs:gemeente:houten:27f52c04-768b-46d7-ae88-61af3a6925e7",
+      "voter_name": "Saber, M."
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:bd8f19fa-071b-4442-9452-438669429d6f",
+      "group_name": "Partij NatúúrlijkHouten",
+      "option": "tegen",
+      "voter": "person:ibabs:gemeente:houten:609834fa-fd77-4b19-a091-65ca71bf70d7",
+      "voter_name": "Corporaal, T.E."
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:2311b69f-94f6-4a4e-88bc-f4ffd0c0c3ab",
+      "group_name": "Partij Volt",
+      "option": "tegen",
+      "voter": "person:ibabs:gemeente:houten:484f608e-7cf6-4931-9126-6d1874174b55",
+      "voter_name": "Hamel, J."
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:a93295fa-e591-47b0-9385-157d4103574d",
+      "group_name": "Partij ITH",
+      "option": "voor",
+      "voter": "person:ibabs:gemeente:houten:7fd99f33-5cc6-4d98-a5f1-85a3308a8f5b",
+      "voter_name": "Goes, M.H.D."
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:1f4a55f8-d26e-4ca1-841e-1f13ee9e2b77",
+      "group_name": "Partij PRO",
+      "option": "tegen",
+      "voter": "person:ibabs:gemeente:houten:3ab3b798-b10b-4023-8dc2-864502a8449e",
+      "voter_name": "Toufik, F."
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:a93295fa-e591-47b0-9385-157d4103574d",
+      "group_name": "Partij ITH",
+      "option": "voor",
+      "voter": "person:ibabs:gemeente:houten:c425c4a8-4989-4d73-81b5-897c5c2432a0",
+      "voter_name": "Rijke, W. de"
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:7dde39e2-6290-4d86-9d24-18efa0da3322",
+      "group_name": "Partij VVD",
+      "option": "voor",
+      "voter": "person:ibabs:gemeente:houten:81c0da3c-a612-45a1-ad25-8d5e46516960",
+      "voter_name": "Rentinck, D"
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:1b485836-d84a-4f63-8a10-d6d6d3bab6f3",
+      "group_name": "Partij D66",
+      "option": "voor",
+      "voter": "person:ibabs:gemeente:houten:672a5e99-18d8-446e-85d2-9276c0df7265",
+      "voter_name": "Maanen, W. van"
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:a93295fa-e591-47b0-9385-157d4103574d",
+      "group_name": "Partij ITH",
+      "option": "voor",
+      "voter": "person:ibabs:gemeente:houten:c0f9b9bf-76c9-46d4-8591-957e9e06496e",
+      "voter_name": "Oskam, N."
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:7dde39e2-6290-4d86-9d24-18efa0da3322",
+      "group_name": "Partij VVD",
+      "option": "voor",
+      "voter": "person:ibabs:gemeente:houten:f63ec463-c4c5-4927-8d9c-b5fef13995e1",
+      "voter_name": "Verbeek, B.A.R."
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:bd8f19fa-071b-4442-9452-438669429d6f",
+      "group_name": "Partij NatúúrlijkHouten",
+      "option": "voor",
+      "voter": "person:ibabs:gemeente:houten:c9125751-ee03-4d64-a318-b92a213f571a",
+      "voter_name": "Aanen, M.J."
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:05d4009c-d0f6-4516-bf65-f74f8eb194e9",
+      "group_name": "Partij ChristenUnie",
+      "option": "voor",
+      "voter": "person:ibabs:gemeente:houten:0da35b66-4f88-4f66-86da-ba3b085bf9e3",
+      "voter_name": "Blauw, D."
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:bd8f19fa-071b-4442-9452-438669429d6f",
+      "group_name": "Partij NatúúrlijkHouten",
+      "option": "voor",
+      "voter": "person:ibabs:gemeente:houten:f3ba5b82-ca29-4272-a52b-bcf0712d2208",
+      "voter_name": "Hoogenraad, J."
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:713e8a46-bcf4-413a-bd02-216d3078ea80",
+      "group_name": "Partij SGP",
+      "option": "voor",
+      "voter": "person:ibabs:gemeente:houten:c3df856d-266f-4109-9d45-c0a2b2b81fa9",
+      "voter_name": "Ooms, P."
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:713e8a46-bcf4-413a-bd02-216d3078ea80",
+      "group_name": "Partij SGP",
+      "option": "voor",
+      "voter": "person:ibabs:gemeente:houten:76b2d7fb-6421-48e1-946a-d87576b398c5",
+      "voter_name": "Zwemer, L."
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:c54d3219-9de2-412b-b4ac-27a5a888f8fc",
+      "group_name": "Partij CDA",
+      "option": "voor",
+      "voter": "person:ibabs:gemeente:houten:56db27c5-bea3-4794-8551-d8ccd8818b54",
+      "voter_name": "Hazenkamp, L."
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:1f4a55f8-d26e-4ca1-841e-1f13ee9e2b77",
+      "group_name": "Partij PRO",
+      "option": "tegen",
+      "voter": "person:ibabs:gemeente:houten:45b17200-63fd-4f5f-99cf-df9e272d78ee",
+      "voter_name": "Erp, S. van"
+     },
+     {
+      "group": "party:ibabs:gemeente:houten:a93295fa-e591-47b0-9385-157d4103574d",
+      "group_name": "Partij ITH",
+      "option": "voor",
+      "voter": "person:ibabs:gemeente:houten:8515c5a0-1585-49e8-b324-edcffea1bf9e",
+      "voter_name": "Vroon, Th.M."
+     }
+    ],
+    "tally": {
+     "against": 7,
+     "in_favour": 23
+    },
+    "agenda_item_hint": "Gemeenteraad 6-10-2026\\n7.a 031-2026 Motie Vreemd aan de orde van de dag - Voor een gezellig oudjaar!",
+    "attachment_id": "document:ibabs:gemeente:houten:045f900d-5828-4dfd-82b2-812b475fb03a",
+    "download_url": "https://fsn1.your-objectstorage.com/woozi-dev/documents/ibabs/gemeente/houten/045f900d-5828-4dfd-82b2-812b475fb03a/v0-unknown/031-2026 Gew.pdf",
+    "attachment_is_pdf": true
+   }
+  ]
+ },
+ "/api/sources?implemented=true": {
+  "sources": [
+   {
+    "key": "all_ibabs",
+    "sourceRef": "__supplier__:ibabs",
+    "label": "Alle iBabs-bronnen",
+    "supplier": "ibabs",
+    "organizationType": "verzameling",
+    "implemented": true,
+    "isAggregate": true
+   },
+   {
+    "key": "houten",
+    "sourceRef": "ibabs:gemeente:houten",
+    "label": "Houten",
+    "supplier": "ibabs",
+    "organizationType": "gemeente",
+    "implemented": true
+   },
+   {
+    "key": "provincie-utrecht",
+    "sourceRef": "gemeenteoplossingen:provincie:provincie-utrecht",
+    "label": "Provincie Utrecht",
+    "supplier": "gemeenteoplossingen",
+    "organizationType": "provincie",
+    "implemented": true
+   },
+   {
+    "key": "utrecht",
+    "sourceRef": "ibabs:gemeente:utrecht",
+    "label": "Utrecht",
+    "supplier": "ibabs",
+    "organizationType": "gemeente",
+    "implemented": true
+   }
+  ]
+ }
+}

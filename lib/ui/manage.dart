@@ -1,0 +1,825 @@
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:pdfrx/pdfrx.dart';
+
+import '../data/models.dart';
+import 'common.dart';
+import 'theme.dart';
+
+/// Making and changing meetings, agenda items and documents (the clerk's
+/// work, or a caucus planning its own meetings). Every change is one signed
+/// commit; the server decides who may write where.
+
+/// A new meeting, or [meeting] to change.
+class MeetingEditor extends StatefulWidget {
+  const MeetingEditor({super.key, this.meeting});
+  final String? meeting;
+
+  static Route<String?> route([String? meeting]) => MaterialPageRoute(
+      builder: (_) => MeetingEditor(meeting: meeting), fullscreenDialog: true);
+
+  @override
+  State<MeetingEditor> createState() => _MeetingEditorState();
+}
+
+class _MeetingEditorState extends State<MeetingEditor> {
+  final _name = TextEditingController();
+  final _location = TextEditingController();
+  String? _gremium;
+  late DateTime _day;
+  TimeOfDay _start = const TimeOfDay(hour: 20, minute: 0);
+  TimeOfDay? _end = const TimeOfDay(hour: 22, minute: 0);
+  bool _nameTouched = false;
+  bool _saving = false;
+  bool _init = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_init) return;
+    _init = true;
+    final c = context.council;
+    final m = c.meeting(widget.meeting);
+    final now = DateTime.now();
+    if (m != null) {
+      _name.text = m.name;
+      _location.text = m.location;
+      _gremium = m.gremium;
+      _day = DateTime(m.startsAt.year, m.startsAt.month, m.startsAt.day);
+      _start = TimeOfDay.fromDateTime(m.startsAt);
+      _end = m.endsAt == null ? null : TimeOfDay.fromDateTime(m.endsAt!);
+      _nameTouched = true;
+    } else {
+      _gremium =
+          (c.myGremia.isNotEmpty ? c.myGremia : c.gremia).firstOrNull?.subject;
+      _day = DateTime(now.year, now.month, now.day + 7);
+      _name.text = c.gremium(_gremium)?.name ?? '';
+    }
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _location.dispose();
+    super.dispose();
+  }
+
+  DateTime _at(TimeOfDay t) =>
+      DateTime(_day.year, _day.month, _day.day, t.hour, t.minute);
+
+  Future<void> _save() async {
+    final c = context.council;
+    final gremium = _gremium;
+    if (gremium == null) return;
+    setState(() => _saving = true);
+    final start = _at(_start);
+    var end = _end == null ? null : _at(_end!);
+    if (end != null && !end.isAfter(start)) {
+      end = end.add(const Duration(days: 1));
+    }
+    try {
+      final String subject;
+      if (widget.meeting == null) {
+        subject = await c.createMeeting(
+            gremium: gremium,
+            name: _name.text,
+            start: start,
+            end: end,
+            location: _location.text);
+      } else {
+        subject = widget.meeting!;
+        await c.updateMeeting(subject,
+            gremium: gremium,
+            name: _name.text,
+            start: start,
+            end: end,
+            location: _location.text);
+      }
+      if (mounted) Navigator.of(context).pop(subject);
+    } catch (e) {
+      if (mounted) {
+        setState(() => _saving = false);
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Opslaan lukte niet: $e')));
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.council;
+    final om = context.om;
+    final gremia = c.gremia;
+    return Scaffold(
+      appBar: AppBar(
+        title:
+            Text(widget.meeting == null ? 'Nieuwe vergadering' : 'Vergadering'),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: FilledButton(
+              onPressed: _saving || _gremium == null ? null : _save,
+              child: const Text('Bewaren'),
+            ),
+          ),
+        ],
+      ),
+      body: ListView(padding: const EdgeInsets.all(16), children: [
+        Readable(
+          width: 560,
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            DropdownButtonFormField<String>(
+              initialValue: _gremium,
+              decoration: const InputDecoration(labelText: 'Gremium'),
+              items: [
+                for (final g in gremia)
+                  DropdownMenuItem(
+                    value: g.subject,
+                    child: Row(children: [
+                      CircleAvatar(radius: 5, backgroundColor: gremiumColor(g)),
+                      const SizedBox(width: 10),
+                      Text(g.name),
+                      if (g.secret) ...[
+                        const SizedBox(width: 8),
+                        Icon(Icons.visibility_off_outlined,
+                            size: 16, color: om.muted),
+                      ],
+                    ]),
+                  ),
+              ],
+              onChanged: (g) => setState(() {
+                if (!_nameTouched) _name.text = c.gremium(g)?.name ?? '';
+                _gremium = g;
+              }),
+            ),
+            if (c.gremium(_gremium)?.secret ?? false)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                    'Geheime commissie: alleen haar leden zien deze vergadering.',
+                    style: TextStyle(color: om.muted, fontSize: 13)),
+              ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                icon: const Icon(Icons.visibility_off_outlined, size: 18),
+                label: const Text('Geheime commissie toevoegen'),
+                onPressed: () async {
+                  final g =
+                      await Navigator.of(context).push(GremiumEditor.route());
+                  if (g != null && mounted) {
+                    setState(() {
+                      _gremium = g;
+                      if (!_nameTouched) {
+                        _name.text = context.council.gremium(g)?.name ?? '';
+                      }
+                    });
+                  }
+                },
+              ),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _name,
+              onChanged: (_) => _nameTouched = true,
+              decoration: const InputDecoration(labelText: 'Naam'),
+            ),
+            const SizedBox(height: 16),
+            _PickerField(
+              icon: Icons.event,
+              label: 'Datum',
+              value: capitalize(fmtDay(_day)),
+              onTap: () async {
+                final d = await showDatePicker(
+                  context: context,
+                  initialDate: _day,
+                  firstDate: DateTime(2000),
+                  lastDate: DateTime(DateTime.now().year + 5),
+                );
+                if (d != null) setState(() => _day = d);
+              },
+            ),
+            const SizedBox(height: 16),
+            Row(children: [
+              Expanded(
+                child: _PickerField(
+                  icon: Icons.schedule,
+                  label: 'Begin',
+                  value: _start.format(context),
+                  onTap: () async {
+                    final t = await showTimePicker(
+                        context: context, initialTime: _start);
+                    if (t != null) setState(() => _start = t);
+                  },
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _PickerField(
+                  icon: Icons.schedule_outlined,
+                  label: 'Einde',
+                  value: _end?.format(context) ?? 'Geen',
+                  onClear:
+                      _end == null ? null : () => setState(() => _end = null),
+                  onTap: () async {
+                    final t = await showTimePicker(
+                        context: context,
+                        initialTime: _end ??
+                            TimeOfDay(
+                                hour: (_start.hour + 2) % 24,
+                                minute: _start.minute));
+                    if (t != null) setState(() => _end = t);
+                  },
+                ),
+              ),
+            ]),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _location,
+              decoration: const InputDecoration(
+                  labelText: 'Locatie', hintText: 'Raadzaal, of online'),
+            ),
+            const SizedBox(height: 20),
+            Text(
+                'Agendapunten en stukken voeg je daarna toe in de vergadering.',
+                style: TextStyle(color: om.muted)),
+          ]),
+        ),
+      ]),
+    );
+  }
+}
+
+class _PickerField extends StatelessWidget {
+  const _PickerField(
+      {required this.icon,
+      required this.label,
+      required this.value,
+      required this.onTap,
+      this.onClear});
+  final IconData icon;
+  final String label;
+  final String value;
+  final VoidCallback onTap;
+  final VoidCallback? onClear;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: InputDecorator(
+          decoration: InputDecoration(
+            labelText: label,
+            prefixIcon: Icon(icon),
+            suffixIcon: onClear == null
+                ? null
+                : IconButton(
+                    tooltip: 'Wissen',
+                    icon: const Icon(Icons.close),
+                    onPressed: onClear),
+          ),
+          child: Text(value),
+        ),
+      );
+}
+
+/// The menu of a meeting: change, add an item, cancel, delete.
+class MeetingMenu extends StatelessWidget {
+  const MeetingMenu({super.key, required this.meeting});
+  final Meeting meeting;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.council;
+    final cancelled = meeting.state == MeetingState.cancelled;
+    return PopupMenuButton<void Function()>(
+      tooltip: 'Vergadering beheren',
+      icon: const Icon(Icons.more_vert),
+      onSelected: (run) => run(),
+      itemBuilder: (_) => [
+        PopupMenuItem(
+          value: () =>
+              Navigator.of(context).push(MeetingEditor.route(meeting.subject)),
+          child: const ListTile(
+              leading: Icon(Icons.edit_outlined), title: Text('Bewerken')),
+        ),
+        PopupMenuItem(
+          value: () => showItemEditor(context, meeting: meeting.subject),
+          child: const ListTile(
+              leading: Icon(Icons.playlist_add),
+              title: Text('Agendapunt toevoegen')),
+        ),
+        PopupMenuItem(
+          value: () => c.setMeetingCancelled(meeting.subject, !cancelled),
+          child: ListTile(
+              leading:
+                  Icon(cancelled ? Icons.event_available : Icons.event_busy),
+              title: Text(cancelled ? 'Weer inplannen' : 'Annuleren')),
+        ),
+        PopupMenuItem(
+          value: () async {
+            if (await confirmDelete(context, 'deze vergadering',
+                    'De agenda, stukken en stemmingen gaan ook weg.') &&
+                context.mounted) {
+              final nav = Navigator.of(context);
+              await c.deleteTree(meeting.subject);
+              nav.pop();
+            }
+          },
+          child: const ListTile(
+              leading: Icon(Icons.delete_outline), title: Text('Verwijderen')),
+        ),
+      ],
+    );
+  }
+}
+
+/// The menu of an agenda item in the agenda: change, move, delete.
+class ItemMenu extends StatelessWidget {
+  const ItemMenu({super.key, required this.item, required this.meeting});
+  final AgendaItem item;
+  final String meeting;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.council;
+    return PopupMenuButton<void Function()>(
+      tooltip: 'Agendapunt beheren',
+      icon: Icon(Icons.more_vert, color: context.om.muted),
+      onSelected: (run) => run(),
+      itemBuilder: (_) => [
+        PopupMenuItem(
+          value: () =>
+              showItemEditor(context, meeting: meeting, item: item.subject),
+          child: const ListTile(
+              leading: Icon(Icons.edit_outlined), title: Text('Bewerken')),
+        ),
+        PopupMenuItem(
+          value: () => c.moveItem(item.subject, -1),
+          child: const ListTile(
+              leading: Icon(Icons.arrow_upward), title: Text('Omhoog')),
+        ),
+        PopupMenuItem(
+          value: () => c.moveItem(item.subject, 1),
+          child: const ListTile(
+              leading: Icon(Icons.arrow_downward), title: Text('Omlaag')),
+        ),
+        PopupMenuItem(
+          value: () => showDocEditor(context, item: item.subject),
+          child: const ListTile(
+              leading: Icon(Icons.note_add_outlined),
+              title: Text('Stuk toevoegen')),
+        ),
+        PopupMenuItem(
+          value: () async {
+            if (await confirmDelete(context, 'dit agendapunt',
+                    'De stukken en stemmingen eronder gaan ook weg.') &&
+                context.mounted) {
+              await c.deleteItem(item.subject);
+            }
+          },
+          child: const ListTile(
+              leading: Icon(Icons.delete_outline), title: Text('Verwijderen')),
+        ),
+      ],
+    );
+  }
+}
+
+const _itemKinds = {
+  ItemKind.bespreekpunt: 'Bespreekpunt',
+  ItemKind.hamerstuk: 'Hamerstuk',
+  ItemKind.kop: 'Kopje (zonder bespreking)',
+};
+
+/// A new agenda item on [meeting], or [item] to change.
+Future<void> showItemEditor(BuildContext context,
+    {required String meeting, String? item}) async {
+  final c = context.council;
+  final existing = c.item(item);
+  final name = TextEditingController(text: existing?.name);
+  final description = TextEditingController(text: existing?.description);
+  final decision = TextEditingController(text: existing?.decision);
+  var kind = existing?.kind ?? ItemKind.bespreekpunt;
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (context) => StatefulBuilder(
+      builder: (context, setState) => AlertDialog(
+        title: Text(existing == null ? 'Agendapunt toevoegen' : 'Agendapunt'),
+        content: SizedBox(
+          width: 480,
+          child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              TextField(
+                controller: name,
+                autofocus: existing == null,
+                decoration: const InputDecoration(labelText: 'Titel'),
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<ItemKind>(
+                initialValue: kind,
+                decoration: const InputDecoration(labelText: 'Soort'),
+                items: [
+                  for (final e in _itemKinds.entries)
+                    DropdownMenuItem(value: e.key, child: Text(e.value)),
+                ],
+                onChanged: (k) => setState(() => kind = k ?? kind),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: description,
+                minLines: 2,
+                maxLines: 6,
+                decoration: const InputDecoration(labelText: 'Toelichting'),
+              ),
+              if (existing != null) ...[
+                const SizedBox(height: 12),
+                TextField(
+                  controller: decision,
+                  minLines: 1,
+                  maxLines: 4,
+                  decoration: const InputDecoration(
+                      labelText: 'Besluit', hintText: 'Na afloop invullen'),
+                ),
+              ],
+            ]),
+          ),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Annuleren')),
+          FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Bewaren')),
+        ],
+      ),
+    ),
+  );
+  if (ok != true) return;
+  if (existing == null) {
+    await c.addItem(meeting,
+        name: name.text, kind: kind, description: description.text);
+  } else {
+    await c.updateItem(existing.subject,
+        name: name.text,
+        kind: kind,
+        description: description.text,
+        decision: decision.text);
+  }
+}
+
+/// A new document on [item]: its name, kind and its file, uploaded from this
+/// device (kept as an Atomic File under the document) or a link to it.
+/// Picking a file names the document after it, and shows what was picked.
+Future<void> showDocEditor(BuildContext context, {required String item}) async {
+  final c = context.council;
+  final name = TextEditingController();
+  final url = TextEditingController();
+  var kind = DocKind.voorstel;
+  PickedFile? file;
+  String? pickError;
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (context) => StatefulBuilder(
+      builder: (context, setState) {
+        final picked = file;
+        return AlertDialog(
+          title: const Text('Stuk toevoegen'),
+          scrollable: true,
+          content: SizedBox(
+            width: 480,
+            child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(children: [
+                    FilledButton.tonalIcon(
+                      icon: const Icon(Icons.upload_file),
+                      label: Text(
+                          picked == null ? 'Bestand kiezen' : 'Ander bestand'),
+                      onPressed: () async {
+                        FocusScope.of(context).unfocus();
+                        final result = await pickFile();
+                        if (result == null) return;
+                        setState(() {
+                          pickError = result.$2;
+                          final next = result.$1;
+                          if (next == null) return;
+                          // Name it after the file, unless a name was typed.
+                          if (name.text.trim().isEmpty ||
+                              name.text == file?.title) {
+                            name.text = next.title;
+                          }
+                          file = next;
+                        });
+                      },
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        pickError ??
+                            (picked == null
+                                ? 'PDF, Word, afbeelding of ander bestand'
+                                : '${fileKindLabel(picked.mimetype, picked.name)} · ${fmtSize(picked.bytes.length)}'),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            color: pickError != null
+                                ? Theme.of(context).colorScheme.error
+                                : context.om.muted),
+                      ),
+                    ),
+                  ]),
+                  if (picked != null) ...[
+                    const SizedBox(height: 12),
+                    PickedPreview(file: picked),
+                  ],
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: name,
+                    textCapitalization: TextCapitalization.sentences,
+                    decoration: const InputDecoration(labelText: 'Titel'),
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<DocKind>(
+                    initialValue: kind,
+                    decoration: const InputDecoration(labelText: 'Soort'),
+                    items: [
+                      for (final k in DocKind.values)
+                        DropdownMenuItem(
+                            value: k, child: Text(docKindLabel(k))),
+                    ],
+                    onChanged: (k) => setState(() => kind = k ?? kind),
+                  ),
+                  if (picked == null) ...[
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: url,
+                      keyboardType: TextInputType.url,
+                      decoration: const InputDecoration(
+                          labelText: 'Of een link naar het stuk',
+                          hintText: 'https://'),
+                    ),
+                  ],
+                ]),
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Annuleren')),
+            FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Toevoegen')),
+          ],
+        );
+      },
+    ),
+  );
+  if (ok != true || !context.mounted) return;
+  await act(
+      context,
+      () => c.addDoc(item,
+          name: name.text,
+          kind: kind,
+          url: file == null ? url.text : '',
+          file: file));
+}
+
+/// What was picked, before it is uploaded: the first page of a PDF, an
+/// image, or the file's icon and name.
+class PickedPreview extends StatelessWidget {
+  const PickedPreview({super.key, required this.file});
+  final PickedFile file;
+
+  @override
+  Widget build(BuildContext context) {
+    final om = context.om;
+    final icon = Row(children: [
+      Icon(fileIcon(file.mimetype), color: om.seal, size: 32),
+      const SizedBox(width: 12),
+      Expanded(
+          child: Text(file.name, maxLines: 2, overflow: TextOverflow.ellipsis)),
+    ]);
+    final Widget body;
+    if (file.isPdf) {
+      body = SizedBox(
+        height: 220,
+        child: PdfDocumentViewBuilder(
+          documentRef: PdfDocumentRefData(file.bytes, sourceName: file.name),
+          builder: (context, d) => d == null
+              ? const Center(child: CircularProgressIndicator())
+              : PdfPageView(
+                  document: d,
+                  pageNumber: 1,
+                  maximumDpi: 96,
+                  alignment: Alignment.center),
+          errorBuilder: (c, e, s) => icon,
+        ),
+      );
+    } else if (file.isImage) {
+      body = ConstrainedBox(
+        constraints: const BoxConstraints(maxHeight: 220),
+        child: Image.memory(file.bytes,
+            fit: BoxFit.contain, errorBuilder: (c, e, s) => icon),
+      );
+    } else {
+      body = Padding(padding: const EdgeInsets.all(12), child: icon);
+    }
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: om.paper,
+        border: Border.all(color: om.line),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: body,
+    );
+  }
+}
+
+/// Lets the person pick a file on this device. Null when they cancel; else
+/// the file, or a reason it cannot be used.
+Future<(PickedFile?, String?)?> pickFile() async {
+  final result = await FilePicker.pickFiles(withData: true);
+  final f = result?.files.singleOrNull;
+  if (f == null) return null;
+  final bytes = f.bytes;
+  if (bytes == null || bytes.isEmpty) return (null, 'Dit bestand is leeg');
+  if (bytes.length > 64 * 1024 * 1024) {
+    return (null, 'Dit bestand is groter dan 64 MB');
+  }
+  return (PickedFile(f.name, bytes), null);
+}
+
+/// Asks before deleting [what]; [detail] says what goes with it.
+Future<bool> confirmDelete(
+    BuildContext context, String what, String detail) async {
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text('Verwijder $what?'),
+      content: Text(detail),
+      actions: [
+        TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Annuleren')),
+        FilledButton(
+            style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.error),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Verwijderen')),
+      ],
+    ),
+  );
+  return ok ?? false;
+}
+
+/// A new geheim gremium, or the members of [gremium]. For a geheim gremium
+/// the members are also who can read it: only they (and the clerk managing
+/// it) see that it exists, when it meets and what is on its agenda.
+class GremiumEditor extends StatefulWidget {
+  const GremiumEditor({super.key, this.gremium});
+  final String? gremium;
+
+  static Route<String?> route([String? gremium]) => MaterialPageRoute(
+      builder: (_) => GremiumEditor(gremium: gremium), fullscreenDialog: true);
+
+  @override
+  State<GremiumEditor> createState() => _GremiumEditorState();
+}
+
+class _GremiumEditorState extends State<GremiumEditor> {
+  final _name = TextEditingController();
+  final Set<String> _members = {};
+  bool _saving = false;
+  bool _init = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_init) return;
+    _init = true;
+    final c = context.council;
+    final g = c.gremium(widget.gremium);
+    if (g != null) {
+      _name.text = g.name;
+      _members.addAll(g.members);
+    } else {
+      _members.add(c.drives.me);
+    }
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final c = context.council;
+    setState(() => _saving = true);
+    try {
+      final members = [
+        for (final m in c.members)
+          if (_members.contains(m.subject)) m.subject
+      ];
+      final String subject;
+      if (widget.gremium == null) {
+        subject = await c.createSecretGremium(_name.text, members: members);
+      } else {
+        subject = widget.gremium!;
+        await c.setGremiumMembers(subject, members);
+      }
+      if (mounted) Navigator.of(context).pop(subject);
+    } catch (e) {
+      if (mounted) {
+        setState(() => _saving = false);
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Opslaan lukte niet: $e')));
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.council;
+    final om = context.om;
+    final g = c.gremium(widget.gremium);
+    final secret = g?.secret ?? true;
+    final canSave = !_saving &&
+        _members.isNotEmpty &&
+        (widget.gremium != null || _name.text.trim().isNotEmpty);
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(g == null ? 'Geheime commissie' : 'Leden ${g.name}'),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: FilledButton(
+              onPressed: canSave ? _save : null,
+              child: const Text('Bewaren'),
+            ),
+          ),
+        ],
+      ),
+      body: ListView(padding: const EdgeInsets.all(16), children: [
+        Readable(
+          width: 560,
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (secret)
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(Icons.visibility_off_outlined, color: om.ink),
+                        const SizedBox(width: 12),
+                        const Expanded(
+                          child: Text(
+                              'Alleen de leden zien dat deze commissie bestaat, '
+                              'wanneer ze vergadert en wat er op de agenda staat. '
+                              'Alles erin is geheim, ook stukken, stemmingen en '
+                              'reacties. Jij houdt toegang om haar te beheren.'),
+                        ),
+                      ]),
+                ),
+              ),
+            const SizedBox(height: 16),
+            if (widget.gremium == null) ...[
+              TextField(
+                controller: _name,
+                autofocus: true,
+                onChanged: (_) => setState(() {}),
+                decoration: const InputDecoration(
+                    labelText: 'Naam',
+                    hintText: 'Bijvoorbeeld Commissie Stiekem'),
+              ),
+              const SizedBox(height: 16),
+            ],
+            const SectionTitle('Leden'),
+            Card(
+              clipBehavior: Clip.antiAlias,
+              child: Column(children: [
+                for (final m in c.members)
+                  CheckboxListTile(
+                    value: _members.contains(m.subject),
+                    onChanged: (on) => setState(() => on == true
+                        ? _members.add(m.subject)
+                        : _members.remove(m.subject)),
+                    title: Text(m.name),
+                    subtitle: Text([m.role, m.party]
+                        .where((s) => s.isNotEmpty)
+                        .join(', ')),
+                  ),
+              ]),
+            ),
+          ]),
+        ),
+      ]),
+    );
+  }
+}

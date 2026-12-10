@@ -1,0 +1,187 @@
+/// The URLs of the OpenMeeting ontology (`ontology/openmeeting.json`) and the
+/// Atomic ones it builds on.
+library;
+
+/// Atomic classes and properties OpenMeeting reuses.
+abstract final class AtomicNs {
+  static const meeting = 'https://atomicdata.dev/classes/Meeting';
+
+  /// The recordings of the meeting's call, written by the shared call when
+  /// someone records it: JSON `[{mediaUrl, transcriptUrl?, startedAt,
+  /// endedAt?}]` (times in Unix milliseconds).
+  static const meetingRecordings =
+      'https://atomicdata.dev/properties/meetingRecordings';
+  static const meetingEndedAt =
+      'https://atomicdata.dev/properties/meetingEndedAt';
+}
+
+/// Atomic Canvas (`atomicdata.dev/ontology/canvas`): the drawings of the data
+/// browser. A PDF page's annotations are one canvas, so the same strokes
+/// open in the web canvas.
+abstract final class CanvasNs {
+  static const canvas = 'https://atomicdata.dev/ontology/canvas/Canvas';
+
+  /// JSON array of elements: `{color, width, path: [[x, y]], kind?, text?,
+  /// size?}`; see `CanvasStroke`.
+  static const strokeData = 'https://atomicdata.dev/ontology/canvas/strokeData';
+  static const dateEdited = 'https://atomicdata.dev/ontology/canvas/dateEdited';
+}
+
+const _c = 'https://openmeeting.nl/ns/classes/';
+const _p = 'https://openmeeting.nl/ns/properties/';
+
+/// OpenMeeting classes.
+abstract final class OmClass {
+  static const gremium = '${_c}Gremium';
+  static const agendaItem = '${_c}Agendapunt';
+  static const document = '${_c}Stuk';
+  static const vote = '${_c}Stemming';
+  static const ballot = '${_c}Stem';
+  static const comment = '${_c}Opmerking';
+  static const member = '${_c}Raadslid';
+
+  /// A claim (Koppeling) under a member card: whoever opens the invite for
+  /// it lands in its `write` list, and the clerk links that agent to the
+  /// card. See join.dart.
+  static const claim = '${_c}Koppeling';
+
+  /// A video or audio registration of a meeting (ORI `Recording`), under
+  /// that meeting. The media stay at the supplier; we keep the URLs, the
+  /// chapters per agenda item and the transcript.
+  static const recording = '${_c}Opname';
+}
+
+/// OpenMeeting properties.
+abstract final class OmProp {
+  /// The identifier of the same thing in Open Raadsinformatie /
+  /// OpenBesluitvorming (`ori_identifier`), kept on import and export.
+  static const oriIdentifier = '${_p}oriIdentifier';
+
+  // Gremium
+  static const gremiumKind = '${_p}gremiumKind';
+  static const members = '${_p}members';
+  static const color = '${_p}color';
+
+  // Raadslid (a person card; agent links to the signing Agent)
+  static const agent = '${_p}agent';
+  static const party = '${_p}party';
+  static const role = '${_p}role';
+
+  /// What the person is for rights: `griffie`, `raadslid`, `college`,
+  /// `fractie` or `geen` (see `MemberAccess` in rights.dart). Without it the app
+  /// guesses from [role].
+  static const access = '${_p}access';
+
+  // Vergadering (on an Atomic Meeting)
+  static const gremium = '${_p}gremium';
+  static const startsAt = '${_p}startsAt';
+  static const endsAt = '${_p}endsAt';
+  static const location = '${_p}location';
+
+  /// Only `geannuleerd` is stored; gepland and gehouden follow from
+  /// meetingEndedAt.
+  static const meetingStatus = '${_p}meetingStatus';
+
+  // Agendapunt
+  static const itemNumber = '${_p}itemNumber';
+  static const itemKind = '${_p}itemKind';
+  static const decision = '${_p}decision';
+
+  /// ODS-like confidentiality of an agenda item or document: `openbaar`
+  /// (default), `besloten` or `geheim`. See [Secrecy].
+  static const secrecy = '${_p}secrecy';
+
+  /// On a besloten or geheim document that lives in its own drive (not
+  /// under its agenda item): the agenda item it belongs to.
+  static const agendaItem = '${_p}agendaItem';
+
+  /// On the council drive: the drive for besloten documents, read by the
+  /// clerks, the council members and the college.
+  static const confidentialDrive = '${_p}confidentialDrive';
+
+  /// On the council drive: the drives for geheim documents, one per set of
+  /// readers (each read by those readers and the clerks). Opaque ids; who
+  /// cannot read one sees nothing of it.
+  static const geheimDrives = '${_p}geheimDrives';
+
+  /// On the council drive: the folder of templates the clerk keeps (motions,
+  /// amendments), which every member reads and copies from.
+  static const templatesFolder = '${_p}templatesFolder';
+
+  /// On a geheim gremium: its own drive, readable by its members only, which
+  /// holds the gremium itself, its meetings, agendas, documents and comments.
+  static const gremiumDrive = '${_p}gremiumDrive';
+
+  /// On a member card: the drives of the geheim gremia the member is in, so
+  /// the app knows which drives to load. Only opaque drive ids; their names
+  /// and contents are in the drives themselves.
+  static const secretDrives = '${_p}secretDrives';
+
+  // Opname (ORI Recording)
+  /// `video` or `audio`.
+  static const mediaType = '${_p}mediaType';
+
+  /// The seekable stream (HLS), what a timestamp link plays.
+  static const streamUrl = '${_p}streamUrl';
+
+  /// The plain file (mp4/mp3); plays from the start in most players.
+  static const mediaUrl = '${_p}mediaUrl';
+
+  /// The supplier's own player page.
+  static const playerUrl = '${_p}playerUrl';
+  static const durationSeconds = '${_p}durationSeconds';
+
+  /// `asr` (speech recognition) or `corrected`.
+  static const transcriptKind = '${_p}transcriptKind';
+
+  /// JSON: `[{start, end?, title, item?, ori?}]`, a chapter per agenda item;
+  /// `item` is the Atomic agenda item, `ori` its ORI id.
+  static const chapters = '${_p}chapters';
+
+  /// JSON: `[{start, end, text}]`, the transcript in blocks.
+  static const segments = '${_p}segments';
+
+  /// JSON: `[{start, end?, name, member?}]`, who has the floor from when;
+  /// `member` is the person's member card. Marked by the clerk.
+  static const speakers = '${_p}speakers';
+
+  /// Subtitles as a WebVTT file, for a recording without [segments] (our own
+  /// recordings: written on the LiveKit box after the meeting).
+  static const transcriptUrl = '${_p}transcriptUrl';
+
+  // Stuk
+  static const documentUrl = '${_p}documentUrl';
+
+  /// The uploaded PDF: an Atomic `File` (a BLAKE3 blob) under the document.
+  static const file = '${_p}file';
+  static const docKind = '${_p}docKind';
+  static const pages = '${_p}pages';
+
+  // Stemming, Stem
+  static const about = '${_p}about';
+  static const openedAt = '${_p}openedAt';
+  static const closedAt = '${_p}closedAt';
+  static const voteResult = '${_p}voteResult';
+  static const cancelledAt = '${_p}cancelledAt';
+
+  /// `aangenomen`, `verworpen` or `staken`; see [VoteOutcome].
+  static const voteOutcome = '${_p}voteOutcome';
+
+  /// True for a vote the clerk entered afterwards (held by hand or on the
+  /// room's voting system), not cast in the app.
+  static const manual = '${_p}manual';
+  static const voter = '${_p}voter';
+  static const choice = '${_p}choice';
+
+  // Opmerking
+  static const body = '${_p}body';
+  static const author = '${_p}author';
+  static const postedAt = '${_p}postedAt';
+
+  // Annotaties: a Canvas with [about] (the document), [page] and [author].
+  static const page = '${_p}page';
+
+  /// On my member card: my own drive for personal annotations, which only I
+  /// can read.
+  static const notesDrive = '${_p}notesDrive';
+}

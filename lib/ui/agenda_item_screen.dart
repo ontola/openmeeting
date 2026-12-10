@@ -1,0 +1,201 @@
+import 'package:flutter/material.dart';
+
+import '../data/models.dart';
+import 'common.dart';
+import 'doc_thumb.dart';
+import 'recording.dart';
+import 'document_screen.dart';
+import 'drafts_screen.dart';
+import 'manage.dart';
+import 'remarks.dart';
+import 'role.dart';
+import 'theme.dart';
+
+class AgendaItemScreen extends StatelessWidget {
+  const AgendaItemScreen({super.key, required this.item});
+  final String item;
+
+  static Route<void> route(String item) =>
+      MaterialPageRoute(builder: (_) => AgendaItemScreen(item: item));
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.council;
+    final i = c.item(item);
+    final m = i == null ? null : c.meetingOf(i);
+    return Scaffold(
+      appBar: AppBar(title: Text(m?.name ?? 'Agendapunt'), actions: [
+        if (i != null) RemarksButton(about: i.subject, title: i.name),
+      ]),
+      body: AgendaItemPane(item: item),
+    );
+  }
+}
+
+/// One agenda item: its explanation, decision and documents.
+class AgendaItemPane extends StatelessWidget {
+  const AgendaItemPane({super.key, required this.item});
+  final String item;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.council;
+    final om = context.om;
+    final i = c.item(item);
+    if (i == null) {
+      return const Center(child: Text('Dit agendapunt bestaat niet meer.'));
+    }
+    final docs = c.docs(i.subject);
+    final drafts = c.draftsOf(i.subject);
+
+    return ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
+        children: [
+          Readable(
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(children: [
+                    Expanded(
+                      child: Text('Agendapunt ${i.number}',
+                          style: TextStyle(
+                              color: om.muted, fontWeight: FontWeight.w700)),
+                    ),
+                    SecrecyTag(c.secrecyOfItem(i)),
+                    if (context.clerk && c.secretGremiumOf(i.subject) == null)
+                      SecrecyMenu(
+                          current: i.secrecy,
+                          onPick: (s) => c.setItemSecrecy(i.subject, s)),
+                  ]),
+                  const SizedBox(height: 4),
+                  Text(i.name,
+                      style: Theme.of(context).textTheme.headlineSmall),
+                  if (c.recordingOf(i) != null) ...[
+                    const SizedBox(height: 12),
+                    WatchItemButton(item: i),
+                  ],
+                  if (i.kind == ItemKind.hamerstuk) ...[
+                    const SizedBox(height: 8),
+                    const Align(
+                        alignment: Alignment.centerLeft,
+                        child: Tag('Hamerstuk', icon: Icons.gavel)),
+                  ],
+                  if (i.description.isNotEmpty) ...[
+                    const SizedBox(height: 16),
+                    Text(i.description,
+                        style: const TextStyle(fontSize: 16, height: 1.45)),
+                  ],
+                  if (i.decision.isNotEmpty) ...[
+                    const SizedBox(height: 16),
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: om.done.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(12),
+                        border:
+                            Border.all(color: om.done.withValues(alpha: 0.3)),
+                      ),
+                      child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(Icons.task_alt, color: om.done),
+                            const SizedBox(width: 10),
+                            Expanded(
+                                child: Text(i.decision,
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.w600))),
+                          ]),
+                    ),
+                  ],
+                  const SectionTitle('Stukken'),
+                  Card(
+                    clipBehavior: Clip.antiAlias,
+                    child: Column(children: [
+                      for (final (n, d) in docs.indexed) ...[
+                        if (n > 0) const Divider(),
+                        DocRow(doc: d),
+                      ],
+                      if (docs.isEmpty && !context.clerk)
+                        ListTile(
+                            title: Text('Nog geen stukken.',
+                                style: TextStyle(color: om.muted))),
+                      if (docs.isNotEmpty && context.clerk) const Divider(),
+                      if (context.clerk)
+                        ListTile(
+                          leading:
+                              Icon(Icons.note_add_outlined, color: om.seal),
+                          title: Text('Stuk toevoegen',
+                              style: TextStyle(
+                                  color: om.seal, fontWeight: FontWeight.w700)),
+                          onTap: () => showDocEditor(context, item: i.subject),
+                        ),
+                    ]),
+                  ),
+                  const SectionTitle('Fractiedocumenten'),
+                  Card(
+                    clipBehavior: Clip.antiAlias,
+                    child: Column(children: [
+                      for (final d in drafts) ...[
+                        DraftRow(draft: d),
+                        const Divider(),
+                      ],
+                      ListTile(
+                        leading: Icon(Icons.edit_document, color: om.seal),
+                        title: Text('Motie, amendement of inbreng schrijven',
+                            style: TextStyle(
+                                color: om.seal, fontWeight: FontWeight.w700)),
+                        onTap: () => startDraft(context, item: i.subject),
+                      ),
+                    ]),
+                  ),
+                ]),
+          ),
+        ]);
+  }
+}
+
+/// A document in a list: kind, pages, and whether there is a vote or caucus
+/// talk about it.
+class DocRow extends StatelessWidget {
+  const DocRow({super.key, required this.doc});
+  final Doc doc;
+  @override
+  Widget build(BuildContext context) {
+    final c = context.council;
+    final om = context.om;
+    final votes = c.votes(doc.subject);
+    final open = votes.any((v) => v.isOpen);
+    final comments = c.remarkCount(doc.subject);
+    return ListTile(
+      leading: DocThumb(doc: doc),
+      title:
+          Text(doc.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+      subtitle: Padding(
+        padding: const EdgeInsets.only(top: 4),
+        child: Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                  '${docKindLabel(doc.kind)}${doc.pages > 0 ? ' · ${doc.pages} blz.' : ''}'),
+              if (c.secrecyOfDoc(doc) != Secrecy.openbaar)
+                SecrecyTag(c.secrecyOfDoc(doc)),
+              if (open)
+                Tag('Stemming open',
+                    icon: Icons.how_to_vote_outlined, color: om.live),
+              if (!open && votes.isNotEmpty)
+                Tag(votes.last.result.split(',').first,
+                    icon: Icons.how_to_vote_outlined,
+                    color: votes.last.result.startsWith('Aangenomen')
+                        ? om.done
+                        : om.live),
+              if (comments > 0) RemarkCount(comments),
+            ]),
+      ),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () =>
+          Navigator.of(context).push(DocumentScreen.route(doc.subject)),
+    );
+  }
+}
