@@ -7,7 +7,7 @@ Lokaal bekijken: open `index.html` in een browser, of `python3 -m http.server`
 in deze map.
 
 Kleuren komen uit de app (`lib/ui/theme.dart`). De afbeeldingen zijn
-bijgesneden versies van `docs/screenshots/` (zonder statusbalk).
+screenshots van de web-demo op tabletformaat (1366x1024, `flutter build web`).
 
 Voor livegang nog te bevestigen:
 
