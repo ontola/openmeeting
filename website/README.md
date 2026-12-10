@@ -1,0 +1,16 @@
+# Website OpenMeeting
+
+Statische landingspagina voor OpenMeeting (Nederlands, doelgroep griffies en
+raadsleden). Geen build-stap: `index.html`, `style.css` en `img/`.
+
+Lokaal bekijken: open `index.html` in een browser, of `python3 -m http.server`
+in deze map.
+
+Kleuren komen uit de app (`lib/ui/theme.dart`). De afbeeldingen zijn
+bijgesneden versies van `docs/screenshots/` (zonder statusbalk).
+
+Voor livegang nog te bevestigen:
+
+- Domein (vermoedelijk openmeeting.nl) en hosting.
+- Contactadres (nu info@ontola.io).
+- "Open source" klopt pas als de repo publiek is en een licentie heeft.
