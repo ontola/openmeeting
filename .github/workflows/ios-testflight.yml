@@ -14,7 +14,7 @@ on:
       atomic_server_ref:
         description: Atomic Server branch, tag or commit to build alongside OpenMeeting
         required: true
-        default: claude/project-thread-rri4d6
+        default: claude/project-thread-j14ke2
         type: string
 
 permissions:
@@ -31,7 +31,7 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 90
     env:
-      ATOMIC_CARGO_TARGET_DIR: ${{ github.workspace }}/atomic-server/packages/atomic_store_flutter/rust/target
+      ATOMIC_CARGO_TARGET_DIR: ${{ github.workspace }}/atomic-server/packages/atomic_sync_flutter/rust/target
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
       # file_picker 11.0.3 offers its document-only build through CocoaPods.
       FLUTTER_SWIFT_PACKAGE_MANAGER: 'false'
@@ -48,7 +48,7 @@ jobs:
         id: atomic
         with:
           repository: ontola/atomic-server
-          ref: ${{ inputs.atomic_server_ref || 'claude/project-thread-rri4d6' }}
+          ref: ${{ inputs.atomic_server_ref || 'claude/project-thread-j14ke2' }}
           path: atomic-server
           persist-credentials: false
 

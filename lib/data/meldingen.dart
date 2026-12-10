@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:atomic_store/atomic_store.dart';
+import 'package:atomic_sync/atomic_sync.dart';
 import 'package:flutter/foundation.dart';
 
 import 'council.dart';
@@ -67,7 +67,7 @@ enum Topic {
 /// A member's notifications: the Inbox of their own drive (which syncs to
 /// the server, where the notifier writes into it), what they follow and how
 /// they want to be reached. The rules and the delivery are Atomic's
-/// (`atomic_store`'s [Inbox], the server's notifier); this only says what a
+/// (`atomic_sync`'s [Inbox], the server's notifier); this only says what a
 /// council member can choose.
 class Meldingen extends ChangeNotifier {
   Meldingen(this.store, this.homeDrive, {required this.drives});

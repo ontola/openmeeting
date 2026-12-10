@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:atomic_store/atomic_store.dart' show PdfSpot;
+import 'package:atomic_sync/atomic_sync.dart' show PdfSpot;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';

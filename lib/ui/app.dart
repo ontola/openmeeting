@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
-import 'package:atomic_store/atomic_store.dart' show InboxItem;
+import 'package:atomic_sync/atomic_sync.dart' show InboxItem;
 
 import '../data/council.dart';
 import '../data/meldingen.dart';

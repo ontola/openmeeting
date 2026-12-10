@@ -1,4 +1,4 @@
-import 'package:atomic_store/atomic_store.dart' show EmailFrequency, InboxItem;
+import 'package:atomic_sync/atomic_sync.dart' show EmailFrequency, InboxItem;
 import 'package:flutter/material.dart';
 
 import '../data/meldingen.dart';

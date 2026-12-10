@@ -1,7 +1,7 @@
 // The clerk's "Leden en rollen": a council on this device only offers to go
 // on the server; once there, it offers join links instead.
-import 'package:atomic_store/atomic_store.dart';
-import 'package:atomic_store/testing.dart';
+import 'package:atomic_sync/atomic_sync.dart';
+import 'package:atomic_sync/testing.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';

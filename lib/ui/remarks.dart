@@ -1,4 +1,4 @@
-import 'package:atomic_store/atomic_store.dart' show Comment, Props;
+import 'package:atomic_sync/atomic_sync.dart' show Comment, Props;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 

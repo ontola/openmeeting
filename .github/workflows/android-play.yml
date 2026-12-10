@@ -10,7 +10,7 @@ on:
       atomic_server_ref:
         description: atomic-server commit or branch containing the Flutter packages
         type: string
-        default: claude/project-thread-rri4d6
+        default: claude/project-thread-j14ke2
   pull_request:
     paths:
       - '.github/workflows/android-play.yml'
@@ -28,7 +28,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
-      ATOMIC_CARGO_TARGET_DIR: ${{ github.workspace }}/atomic-server/packages/atomic_store_flutter/rust/target
+      ATOMIC_CARGO_TARGET_DIR: ${{ github.workspace }}/atomic-server/packages/atomic_sync_flutter/rust/target
       BUNDLE: openmeeting/build/app/outputs/bundle/release/app-release.aab
     steps:
       - name: Free hosted runner space for the NDK and Rust linker
@@ -50,7 +50,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: ontola/atomic-server
-          ref: ${{ inputs.atomic_server_ref || 'claude/project-thread-rri4d6' }}
+          ref: ${{ inputs.atomic_server_ref || 'claude/project-thread-j14ke2' }}
           path: atomic-server
           persist-credentials: false
 
@@ -102,7 +102,7 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: atomic-server/packages/atomic_store_flutter/rust
+          workspaces: atomic-server/packages/atomic_sync_flutter/rust
           key: openmeeting-android
 
       - name: Build embedded editor

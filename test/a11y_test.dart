@@ -1,8 +1,8 @@
 // Accessibility checks (WCAG 2.2 AA, as far as a widget test can see):
 // text contrast, tap target sizes and labelled tap targets, on the main
 // screens at phone and desktop width, light and dark.
-import 'package:atomic_store/atomic_store.dart';
-import 'package:atomic_store/testing.dart';
+import 'package:atomic_sync/atomic_sync.dart';
+import 'package:atomic_sync/testing.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';

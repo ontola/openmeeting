@@ -1,5 +1,5 @@
-import 'package:atomic_store/atomic_store.dart';
-import 'package:atomic_store/testing.dart';
+import 'package:atomic_sync/atomic_sync.dart';
+import 'package:atomic_sync/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openmeeting/data/council.dart';
 import 'package:openmeeting/data/join.dart';

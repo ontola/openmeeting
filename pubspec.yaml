@@ -15,13 +15,13 @@ dependencies:
     sdk: flutter
   # Atomic Data: the Store and Resource API, and the local node with sync.
   # They live in the atomic-server repository next to this one (~/dev).
-  atomic_store:
-    path: ../atomic-server/packages/atomic_store
-  atomic_store_flutter:
-    path: ../atomic-server/packages/atomic_store_flutter
+  atomic_sync:
+    path: ../atomic-server/packages/atomic_sync
+  atomic_sync_flutter:
+    path: ../atomic-server/packages/atomic_sync_flutter
   # The shared account panel and the atomic.place account client.
-  atomic_flutter:
-    path: ../atomic-server/packages/atomic_flutter
+  atomic_sync_ui:
+    path: ../atomic-server/packages/atomic_sync_ui
   # The Atomic document editor in a web view (documents written together).
   atomic_embed:
     path: ../atomic-server/packages/atomic_embed

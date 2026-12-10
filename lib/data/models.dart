@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:atomic_store/atomic_store.dart';
+import 'package:atomic_sync/atomic_sync.dart';
 
 import 'annotations.dart';
 import 'ns.dart';

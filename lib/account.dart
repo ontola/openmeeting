@@ -1,5 +1,5 @@
-import 'package:atomic_flutter/atomic_flutter.dart' show AtomicAccountClient;
-import 'package:atomic_store_flutter/atomic_store_flutter.dart';
+import 'package:atomic_sync_ui/atomic_sync_ui.dart' show AtomicAccountClient;
+import 'package:atomic_sync_flutter/atomic_sync_flutter.dart';
 
 /// The account portal people sign in with: atomic.place, which also hosts
 /// the council's Cloud Server. A test portal with

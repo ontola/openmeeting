@@ -13,13 +13,16 @@ van Atomic.
 ## Draaien
 
 De app verwacht atomic-server naast deze map (`../atomic-server`), voor de
-packages `atomic_store` en `atomic_store_flutter`.
+packages `atomic_sync`, `atomic_sync_flutter`, `atomic_sync_ui` en
+`atomic_embed`.
 
-Let op: de app gebruikt nog de pakketnamen van voor de hernoeming in
-atomic-server (`atomic_store` heet daar op `develop` nu `atomic_sync`) en code
-uit twee open pull requests ([#2438](https://github.com/ontola/atomic-server/pull/2438)
-en [#2626](https://github.com/ontola/atomic-server/pull/2626)). Bouwen tegen
-`develop` lukt dus nog niet; dat wordt de volgende stap.
+Let op: `atomic_embed` (de documenteditor en het gesprek in een web view),
+reacties, lijsten met undo en het LiveKit-token via het account staan nog niet
+op `develop` van atomic-server, maar op de branch
+`claude/project-thread-j14ke2` (develop met
+[#2438](https://github.com/ontola/atomic-server/pull/2438) en
+[#2626](https://github.com/ontola/atomic-server/pull/2626) erin). Check die
+branch uit in `../atomic-server` tot hij op `develop` staat.
 
 ```sh
 flutter run -d <telefoon>                                      # lokale Atomic-node
@@ -35,7 +38,7 @@ Op telefoon, tablet en desktop draait de app op een lokale Atomic-node
 (`lib/boot_node.dart`): een database op het toestel en een agent die elke
 wijziging ondertekent. Inloggen, uitloggen, workspaces, apparaten en de server
 gaan via de gedeelde Atomic-accountknop (`AtomicAccountButton` uit
-`atomic_store_flutter`), rechtsboven op de telefoon en onderaan de zijbalk op
+`atomic_sync_flutter`), rechtsboven op de telefoon en onderaan de zijbalk op
 de tablet. De eerste keer per agent komt de demogemeente in echte drives op
 het toestel. Op het web draait de demo in het geheugen (`lib/boot_demo.dart`).
 
@@ -96,7 +99,7 @@ zijn latere stappen.
 
 ## Opbouw
 
-- `lib/data/` werkt alleen op `atomic_store` en is zonder Rust te testen met
+- `lib/data/` werkt alleen op `atomic_sync` en is zonder Rust te testen met
   `InMemoryBackend`.
   - `council.dart`: alles wat een raadslid ziet, live, en elke handeling als
     één ondertekende commit.

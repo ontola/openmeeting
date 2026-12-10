@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:atomic_store_flutter/atomic_store_flutter.dart';
+import 'package:atomic_sync_flutter/atomic_sync_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:openmeeting/boot_node.dart' show fetchObv;

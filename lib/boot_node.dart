@@ -2,8 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:atomic_store/atomic_store.dart';
-import 'package:atomic_store_flutter/atomic_store_flutter.dart';
+import 'package:atomic_sync/atomic_sync.dart';
+import 'package:atomic_sync_flutter/atomic_sync_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 

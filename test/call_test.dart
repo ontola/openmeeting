@@ -1,6 +1,6 @@
 import 'package:atomic_embed/atomic_embed.dart';
-import 'package:atomic_store/atomic_store.dart';
-import 'package:atomic_store/testing.dart';
+import 'package:atomic_sync/atomic_sync.dart';
+import 'package:atomic_sync/testing.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';

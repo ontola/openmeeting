@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:atomic_store/atomic_store.dart';
+import 'package:atomic_sync/atomic_sync.dart';
 import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
 
@@ -2147,7 +2147,7 @@ class SearchQuery {
 }
 
 /// Makes and edits documents written together: the Atomic node's own store
-/// (`AtomicStore.createDocument` and `embedCall` of `atomic_store_flutter`).
+/// (`AtomicStore.createDocument` and `embedCall` of `atomic_sync_flutter`).
 abstract interface class CoWriting {
   /// A document called [name] under [parent], its body written from the
   /// Markdown [text]. Returns its subject.

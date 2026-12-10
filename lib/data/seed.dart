@@ -1,4 +1,4 @@
-import 'package:atomic_store/atomic_store.dart';
+import 'package:atomic_sync/atomic_sync.dart';
 
 import 'models.dart';
 import 'council.dart';
