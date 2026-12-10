@@ -13,4 +13,3 @@ Voor livegang nog te bevestigen:
 
 - Domein (vermoedelijk openmeeting.nl). Hosting: Netlify, ingesteld in `../netlify.toml`.
 - Contactadres (nu info@ontola.io).
-- "Open source" klopt pas als de repo publiek is en een licentie heeft.
