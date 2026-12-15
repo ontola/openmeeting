@@ -14,7 +14,7 @@ on:
       atomic_server_ref:
         description: Atomic Server branch, tag or commit to build alongside OpenMeeting
         required: true
-        default: claude/project-thread-j14ke2
+        default: a38deb49f532facea9cbade6d9123665c4309374
         type: string
 
 permissions:
@@ -48,7 +48,7 @@ jobs:
         id: atomic
         with:
           repository: ontola/atomic-server
-          ref: ${{ inputs.atomic_server_ref || 'claude/project-thread-j14ke2' }}
+          ref: ${{ inputs.atomic_server_ref || 'a38deb49f532facea9cbade6d9123665c4309374' }}
           path: atomic-server
           persist-credentials: false
 
@@ -60,7 +60,7 @@ jobs:
           TESTFLIGHT: >-
             ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
                 inputs.ref == 'main' && steps.app.outputs.commit == github.sha &&
-                steps.atomic.outputs.commit == 'b2d31d30f76d72433d8126f55c3a6f79684f2e55' &&
+                steps.atomic.outputs.commit == 'a38deb49f532facea9cbade6d9123665c4309374' &&
                 secrets.APP_STORE_CONNECT_KEY_ID != '' && secrets.APP_STORE_CONNECT_ISSUER_ID != '' &&
                 secrets.APP_STORE_CONNECT_PRIVATE_KEY != '' }}
         run: |
@@ -149,8 +149,11 @@ jobs:
         working-directory: openmeeting
         env:
           BUILD_NUMBER: ${{ steps.build.outputs.number }}
+          MOBILE_SENTRY_DSN: ${{ vars.MOBILE_SENTRY_DSN }}
         run: |
           flutter build ipa --release --build-number="$BUILD_NUMBER" \
+            --dart-define="MOBILE_BUILD=$BUILD_NUMBER" \
+            --dart-define="MOBILE_SENTRY_DSN=$MOBILE_SENTRY_DSN" \
             --export-options-plist="$RUNNER_TEMP/ios-signing/ExportOptions.plist"
           plutil -lint build/ios/archive/Runner.xcarchive/Products/Applications/Runner.app/PrivacyInfo.xcprivacy
 

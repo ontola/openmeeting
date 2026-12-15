@@ -52,3 +52,11 @@ flutter:
     # The document editor's page, built by scripts/build_embed.sh.
     - assets/embed/
     - assets/embed/assets/
+
+# webcrypto 0.6.2 compiles BoringSSL in a Dart native asset hook, outside
+# Gradle. Use the same 16 KB capable NDK even on hosts with an older default.
+hooks:
+  user_defines:
+    webcrypto:
+      android:
+        ndk_version: "28.2.13676358"

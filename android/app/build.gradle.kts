@@ -14,7 +14,7 @@ val uploadProperties = rootProject.file("key.properties").takeIf { it.isFile }?.
 android {
     namespace = "io.ontola.openmeeting"
     compileSdk = flutter.compileSdkVersion
-    ndkVersion = "27.0.12077973"
+    ndkVersion = "28.2.13676358"
 
     compileOptions {
         // flutter_local_notifications needs java.time on older Android.

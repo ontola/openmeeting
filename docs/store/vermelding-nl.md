@@ -4,6 +4,10 @@
 
 OpenMeeting
 
+## Ondertitel voor de App Store
+
+Je raadstukken bij de hand
+
 ## Korte beschrijving voor Google Play
 
 Bereid je raadsvergadering voor met agenda's, stukken en fractieopmerkingen.
@@ -32,3 +36,16 @@ gemeenteraad,vergadering,agenda,raadsstukken,motie,amendement,griffie,fractie
 OpenMeeting is een raadsinformatie-app met een Nederlandstalige interface. Kies **Demogemeente Eemdal (offline)** om de vergaderingen, voorbeeld-PDF's en documenteditor zonder organisatieaccount te bekijken. Deelnemen aan een gezamenlijk gesprek of werken in de omgeving van een gemeente vergt een bereikbare verbinding en, voor afgeschermde inhoud, toegang tot die omgeving.
 
 Voor een latere externe review verzorgt de beheerder zo nodig een uitnodiging of testaccount op een afzonderlijke server met fictieve stukken. Vul de actuele toegang alleen in het beveiligde reviewformulier in.
+
+## Interne builds via GitHub
+
+Gebruik [Android](https://github.com/ontola/openmeeting/actions/workflows/android-play.yml)
+of [TestFlight](https://github.com/ontola/openmeeting/actions/workflows/ios-testflight.yml)
+op `main` met de standaardversie van Atomic Server. De app-ID op beide platforms
+is `io.ontola.openmeeting`. Alleen de vastgelegde dependency en de bijbehorende
+hoofdbranch kunnen naar de interne test. Controleer bij een groene build of
+de uploadstap is uitgevoerd. Een ongetekende build of debug-AAB volstaat niet.
+
+Bij aanpassingen aan Atomic Server moeten de standaardversie en de controle op
+de commit in beide workflows samen worden bijgewerkt. Controleer eerst of de
+lokale paden uit `pubspec.yaml` nog bestaan en test de nieuwe combinatie.
