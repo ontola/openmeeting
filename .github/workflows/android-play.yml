@@ -10,7 +10,7 @@ on:
       atomic_server_ref:
         description: atomic-server commit or branch containing the Flutter packages
         type: string
-        default: claude/project-thread-j14ke2
+        default: a38deb49f532facea9cbade6d9123665c4309374
   pull_request:
     paths:
       - '.github/workflows/android-play.yml'
@@ -50,7 +50,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: ontola/atomic-server
-          ref: ${{ inputs.atomic_server_ref || 'claude/project-thread-j14ke2' }}
+          ref: ${{ inputs.atomic_server_ref || 'a38deb49f532facea9cbade6d9123665c4309374' }}
           path: atomic-server
           persist-credentials: false
 
@@ -58,7 +58,7 @@ jobs:
       - name: Select signing and delivery
         id: delivery
         env:
-          TRUSTED: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && steps.app.outputs.commit == github.sha && steps.atomic.outputs.commit == 'b2d31d30f76d72433d8126f55c3a6f79684f2e55' }}
+          TRUSTED: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && steps.app.outputs.commit == github.sha && steps.atomic.outputs.commit == 'a38deb49f532facea9cbade6d9123665c4309374' }}
           HAS_KEY: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && secrets.ANDROID_KEYSTORE_PASSWORD != '' && secrets.ANDROID_KEY_ALIAS != '' }}
           HAS_PLAY: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON != '' }}
         run: |
@@ -120,7 +120,9 @@ jobs:
 
       - name: Get Flutter packages
         working-directory: openmeeting
-        run: flutter pub get
+        run: |
+          flutter pub get
+          flutter test test/mobile_sentry_test.dart
 
       - name: Configure OpenMeeting upload key
         if: steps.delivery.outputs.signing == 'upload-key'
@@ -158,11 +160,12 @@ jobs:
         working-directory: openmeeting
         env:
           SIGNING: ${{ steps.delivery.outputs.signing }}
+          MOBILE_SENTRY_DSN: ${{ vars.MOBILE_SENTRY_DSN }}
           BUILD_NUMBER: ${{ steps.build.outputs.number }}
         run: |
           args=(--release --target-platform android-arm64 "--build-number=$BUILD_NUMBER")
           if [[ "$SIGNING" == upload-key ]]; then
-            args+=(-Popenmeeting.storeRelease=true)
+            args+=(-Popenmeeting.storeRelease=true "--dart-define=MOBILE_BUILD=$BUILD_NUMBER" "--dart-define=MOBILE_SENTRY_DSN=$MOBILE_SENTRY_DSN")
           fi
           flutter build appbundle "${args[@]}"
 
