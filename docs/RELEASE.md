@@ -25,14 +25,14 @@ Voer de overige waarden via GitHub Actions secrets of via de verborgen invoer va
 Start in GitHub **Actions** de workflow voor TestFlight of Google Play via **Run workflow** op `main`. Het veld `ref` kiest de OpenMeeting-broncode, `atomic_server_ref` kiest het naastgelegen Atomic-project. Voorbeeld met de gecontroleerde commit van de gedeelde code:
 
 ```sh
-atomic_ref=b2d31d30f76d72433d8126f55c3a6f79684f2e55
+atomic_ref=a38deb49f532facea9cbade6d9123665c4309374
 gh workflow run ios-testflight.yml -R ontola/openmeeting --ref main \
   -f ref=main -f atomic_server_ref="$atomic_ref"
 gh workflow run android-play.yml -R ontola/openmeeting --ref main \
   -f ref=main -f atomic_server_ref="$atomic_ref"
 ```
 
-De standaard voor `atomic_server_ref` is `claude/project-thread-j14ke2`: `develop` met de nog niet opgenomen pull requests waar de app op leunt (onder meer `packages/atomic_embed`), en met de pakketnamen van `develop` (`atomic_sync`, `atomic_sync_flutter`, `atomic_sync_ui`). De workflows geven ondertekengegevens alleen vrij bij een handmatige run van de actuele `main` met de gecontroleerde Atomic-commit. De commit in de controle is nog die van de oude branch met de oude pakketnamen, dus een ondertekende build vraagt eerst een beoordeelde SHA van de nieuwe branch in beide workflows. Zet het standaardveld op `develop` zodra die pull requests daar zijn opgenomen en verifieer de nieuwe broncombinatie.
+Beide workflows gebruiken dezelfde vaste Atomic-commit uit `claude/project-thread-j14ke2`. Deze bevat `atomic_embed`, `atomic_sync`, `atomic_sync_flutter` en `atomic_sync_ui`. Alleen een handmatige run van de actuele `main` met die exacte Atomic-commit kan ondertekenen. Controleer bij een update de afhankelijkheden en wijzig de standaardwaarde, de checkout en de controle op de commit in beide workflows tegelijk. Test Android en iOS opnieuw voordat je de wijziging samenvoegt.
 
 | Resultaat in de samenvatting van de run | Vervolg |
 | --- | --- |
@@ -46,7 +46,7 @@ In beide workflows is het buildnummer het aantal minuten sinds de Unix-epoch. Ki
 
 ## Lokaal bouwen op een Mac
 
-Gebruik Flutter 3.44.7, Node 22, pnpm 11.10.0, Rust en voor iOS Xcode 27.2 en CocoaPods. Android gebruikt JDK 17 en NDK 27.0.12077973. Maak aparte worktrees onder dezelfde tijdelijke map, zodat het app-project de drie Flutter-pakketten via `../atomic-server` vindt. De bestaande checkout van de ontwikkelaar blijft buiten deze build.
+Gebruik Flutter 3.44.7, Node 22, pnpm 11.10.0, Rust en voor iOS Xcode 27.2 en CocoaPods. Android gebruikt JDK 17 en NDK 28.2.13676358. Installeer deze versie vóór de build. De Dart-hook voor `webcrypto` bouwt zelfstandig een native bibliotheek en kiest deze NDK via `pubspec.yaml`. Houd die instelling gelijk aan Gradle en de workflow. `android/verify_bundle.py` controleert de 16 kB-uitlijning van de uiteindelijke bibliotheken. Maak aparte worktrees onder dezelfde tijdelijke map, zodat het app-project de drie Flutter-pakketten via `../atomic-server` vindt. De bestaande checkout van de ontwikkelaar blijft buiten deze build.
 
 ```sh
 beta=$(mktemp -d)
@@ -54,7 +54,7 @@ gh repo clone ontola/openmeeting "$beta/openmeeting.git" -- --bare
 git clone --bare https://github.com/ontola/atomic-server.git "$beta/atomic-server.git"
 git -C "$beta/openmeeting.git" worktree add --detach "$beta/openmeeting" main
 git -C "$beta/atomic-server.git" worktree add --detach "$beta/atomic-server" \
-  b2d31d30f76d72433d8126f55c3a6f79684f2e55
+  a38deb49f532facea9cbade6d9123665c4309374
 cd "$beta/openmeeting"
 export FLUTTER_SWIFT_PACKAGE_MANAGER=false
 rustup target add aarch64-apple-ios aarch64-linux-android

@@ -97,7 +97,7 @@ jobs:
         run: |
           rustup target add aarch64-linux-android
           # permission_handler_android compiles against API 37; install it before Gradle resolves its tasks.
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'ndk;27.0.12077973' \
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'ndk;28.2.13676358' \
             'platforms;android-36' 'platforms;android-37.0' 'build-tools;36.0.0'
 
       - uses: Swatinem/rust-cache@v2
