@@ -37,7 +37,6 @@ Future<void> runReporting(Future<void> Function() app) async {
       o.environment = sentryEnvironment;
       o.sendDefaultPii = false;
       o.attachScreenshot = false;
-      o.attachViewHierarchy = false;
       o.enableAutoPerformanceTracing = false;
       o.maxBreadcrumbs = 30;
       o.beforeBreadcrumb = keepBreadcrumb;
