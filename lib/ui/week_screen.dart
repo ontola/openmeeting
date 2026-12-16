@@ -4,6 +4,7 @@ import '../data/models.dart';
 import 'app.dart';
 import 'calendar_view.dart';
 import 'common.dart';
+import 'feedback.dart';
 import 'role.dart';
 import 'theme.dart';
 import 'manage.dart';
@@ -82,6 +83,8 @@ class _WeekScreenState extends State<WeekScreen> {
             Expanded(
                 child: Text('Vergaderingen',
                     style: Theme.of(context).textTheme.headlineMedium)),
+            // On a tablet the side rail has it, on every tab.
+            if (!wide) const FeedbackButton(screen: 'Vergaderingen'),
             const _SourceMenu(),
             if (!wide && AppConfig.of(context).account != null)
               AppConfig.of(context).account!,
