@@ -118,6 +118,23 @@ zijn latere stappen.
 | Gemeente | raadsleden | gremia, vergaderingen, agenda, stukken, stemmingen | papier |
 | Fractie | alleen de fractie | opmerkingen bij stukken | groen, slotje |
 
+## Fouten en feedback
+
+- **Feedback geven** staat bovenaan bij Vergaderingen (telefoon) en onderaan
+  de zijbalk (tablet). Een vrij bericht en optioneel een e-mailadres; het
+  formulier toont wat meegaat (scherm, appversie, platform). Het gaat als
+  Sentry-feedback naar het project `ontola/openmeeting`.
+- **Fouten** gaan met de Sentry-SDK naar hetzelfde project: foutmelding,
+  stacktrace, release, toestel en OS. Geen URL's, tikken, logregels,
+  schermafbeeldingen of gebruiker (`lib/reporting.dart`).
+- Alleen builds met `--dart-define=SENTRY_DSN=...` rapporteren; de
+  TestFlight- en Play-workflows zetten die, met `SENTRY_ENVIRONMENT`
+  `testflight` of `play-internal`. Een debugbuild is altijd `development`.
+- Openbare fouten en ideeën: [GitHub-issues](https://github.com/ontola/openmeeting/issues).
+  Vertrouwelijke of beveiligingsmeldingen: info@ontola.io.
+- Wat de app verwerkt staat op [de privacypagina](website/privacy.html)
+  en in [de conceptantwoorden voor de winkels](docs/store/privacy-nl.md).
+
 ## Nog niet af
 
 - **Ontologie op de server.** `ontology/openmeeting.json` moet als defaults of

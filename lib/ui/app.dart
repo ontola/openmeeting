@@ -11,6 +11,7 @@ import '../data/meldingen.dart';
 import 'call/call.dart';
 import 'common.dart';
 import 'drafts_screen.dart';
+import 'feedback.dart';
 import 'focus_ring.dart';
 import 'role.dart';
 import 'remarks.dart';
@@ -328,17 +329,24 @@ class _HomeShellState extends State<HomeShell> {
                         onDestinationSelected: _select,
                         labelType: NavigationRailLabelType.all,
                         backgroundColor: context.om.card,
-                        trailing: AppConfig.of(context).account == null
-                            ? null
-                            : Expanded(
-                                child: Align(
-                                  alignment: Alignment.bottomCenter,
-                                  child: Padding(
-                                    padding: const EdgeInsets.only(bottom: 16),
-                                    child: AppConfig.of(context).account,
-                                  ),
-                                ),
-                              ),
+                        trailing: Expanded(
+                          child: Align(
+                            alignment: Alignment.bottomCenter,
+                            child: Padding(
+                              padding: const EdgeInsets.only(bottom: 16),
+                              child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    FeedbackButton(screen: tabs[_tab].label),
+                                    if (AppConfig.of(context).account
+                                        case final account?) ...[
+                                      const SizedBox(height: 8),
+                                      account,
+                                    ],
+                                  ]),
+                            ),
+                          ),
+                        ),
                         leading: const Padding(
                             padding: EdgeInsets.symmetric(vertical: 16),
                             child: OmMark()),
