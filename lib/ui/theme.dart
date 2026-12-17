@@ -135,6 +135,14 @@ ThemeData omTheme(Brightness brightness) {
     dialogTheme: DialogThemeData(
         backgroundColor: c.card, surfaceTintColor: Colors.transparent),
     dividerTheme: DividerThemeData(color: c.line, space: 1, thickness: 1),
+    // Rounded hover and press highlights, like the cards and buttons.
+    listTileTheme: ListTileThemeData(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+    expansionTileTheme: ExpansionTileThemeData(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      collapsedShape:
+          RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    ),
     // Menus and dropdowns on the card colour (white), not Material's tinted
     // surface.
     menuTheme: MenuThemeData(style: menuStyle),

@@ -140,6 +140,20 @@ void main() {
                 (w) => w is EditableText && w.focusNode.hasPrimaryFocus),
             matching: find.byType(TextField)),
         findsOneWidget);
+    // The field shows focus with its own border, not a second ring.
+    expect(find.byKey(FocusRing.ring), findsNothing);
+    expect(
+        tester
+            .widget<InputDecorator>(find.ancestor(
+                of: find.byWidgetPredicate(
+                    (w) => w is EditableText && w.focusNode.hasPrimaryFocus),
+                matching: find.byType(InputDecorator)))
+            .isFocused,
+        isTrue);
+    // A button inside the field does get the ring.
+    await tester.enterText(find.byType(TextField), 'raad');
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle(const Duration(milliseconds: 100));
     expect(find.byKey(FocusRing.ring), findsOneWidget);
   });
 

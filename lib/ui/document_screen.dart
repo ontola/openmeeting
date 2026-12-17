@@ -176,7 +176,8 @@ class _DocDetails extends StatelessWidget {
                       data: Theme.of(context)
                           .copyWith(dividerColor: Colors.transparent),
                       child: ExpansionTile(
-                        tilePadding: EdgeInsets.zero,
+                        // Room inside the rounded hover.
+                        tilePadding: const EdgeInsets.symmetric(horizontal: 12),
                         title: const Text('Tekst van het stuk',
                             style: TextStyle(fontWeight: FontWeight.w700)),
                         children: [text],
