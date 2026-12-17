@@ -39,7 +39,7 @@ nav a:hover { color: var(--seal); }
 .btn.small { padding: 8px 16px; font-size: .95rem; border-radius: 10px; color: #fff; }
 .btn.ghost { background: transparent; color: var(--ink); border-color: var(--ink); }
 .btn.ghost:hover { background: var(--ink); color: #fff; }
-.demo-note { color: var(--muted); font-size: .95rem; margin: 12px 0 0; }
+.demo-note { color: var(--muted); font-size: .95rem; margin: 14px 0 24px; max-width: 46ch; }
 .btn.light { background: #fff; color: var(--seal-dark); border-color: #fff; }
 .btn.light:hover { background: var(--paper); }
 
