@@ -64,3 +64,7 @@ pubspec_overrides.yaml
 /ios/Flutter/Signing.xcconfig
 /android/app/google-services.json
 /ios/Runner/GoogleService-Info.plist
+
+# Web-demo, gebouwd door website/build-demo.sh
+/website/demo/
+/.demo-build/
