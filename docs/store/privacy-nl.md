@@ -32,3 +32,19 @@ Een app die uitsluitend in de interne testtrack actief is, is vrijgesteld van he
 ## Bij een wijziging van de bèta
 
 Herzie deze antwoorden bij een wijziging van de app of de gedeelde Atomic-code. Bij pushmeldingen (PR #3) horen onder meer de registratie-ID, meldingsinhoud en diensten van Firebase, APNs of UnifiedPush die de uitgebrachte configuratie gebruikt. Controleer bij accountintegratie en LiveKit (PR's #1, #4 en #5) welke organisatie account-, gespreks- en verbindingsgegevens kan lezen en bewaren.
+
+## Optionele diagnostiek in ondertekende builds
+
+Laat de Actions-variabele `MOBILE_SENTRY_DSN` leeg totdat de privacyverklaring
+en de antwoorden over diagnostische gegevens zijn bijgewerkt. Gebruik de
+publieke HTTPS-DSN van een eigen Sentry-project voor OpenMeeting. Controleer
+IP-verwerking, bewaartermijn en meldingen bij nieuwe of terugkerende fouten.
+
+De app verstuurt het fouttype, maximaal twaalf bronlocaties binnen de app,
+tijdstip, platform, app-ID en buildnummer. Sentry ziet het IP-adres van de
+verbinding. De rapportage neemt geen foutbericht, vergaderstuk, naam, stem,
+uitnodigingslink, schermafbeelding of bijlage over. De integratie betreft
+Flutter- en Dart-fouten op de voorgrond. Native crashes vallen erbuiten.
+
+Controleer op een testtoestel met een kunstmatige fout of de melding bij
+`io.ontola.openmeeting@<buildnummer>` in de omgeving `internal` aankomt.
