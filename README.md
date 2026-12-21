@@ -1,5 +1,62 @@
 # OpenMeeting
 
+**Open source raadsinformatie voor de tablet van elk raadslid.** Vergaderingen,
+agenda's, stukken en stemmingen op één plek, ook zonder netwerk. Voor griffies
+die af willen van lock-in en voor raadsleden die hun stukken willen lezen,
+annoteren en bespreken met de fractie. De data staat in open standaarden (ORI
+en ODS), en een gemeente kan beginnen naast het raadsinformatiesysteem dat ze
+nu heeft.
+
+Website: **[openmeeting.eu](https://openmeeting.eu)** · Demo aanvragen: [info@ontola.io](mailto:info@ontola.io?subject=Demo%20OpenMeeting)
+
+![Een raadsvoorstel als PDF op de tablet, met een gemarkeerd beslispunt, een onderstreept bedrag en een notitie op die plek. Rechts de reacties van de fractie.](website/img/tablet-pdf.webp)
+
+![Een commissievergadering op de tablet: links de agenda, rechts het gekozen agendapunt met de stukken.](website/img/tablet-vergadering.webp)
+
+## Wat het doet
+
+- **Agenda en stukken** per vergadering, met bijlagen, ook offline.
+- **Aantekeningen in de PDF**: markeren, onderstrepen, schrijven met de pen en
+  een notitie op een plek in het stuk, voor uzelf of voor de fractie.
+- **Stemmen** op voorstellen en moties, elke stem digitaal ondertekend.
+- **Fractieoverleg** bij elk stuk, alleen zichtbaar voor de eigen fractie.
+- **Zoeken** door vergaderingen, agendapunten, stukken en opmerkingen.
+- **Elke gemeente openen**: de app laadt de echte vergaderingen van ruim 330
+  gemeenten, provincies en waterschappen via
+  [openbesluitvorming.nl](https://openbesluitvorming.nl).
+
+## Proberen
+
+OpenMeeting is in **bèta**. De app staat nog niet publiek in de App Store of
+Google Play, alleen in interne testkanalen (TestFlight en Play intern). Wilt u
+hem proberen voor uw raad, vraag dan een demo aan via
+[info@ontola.io](mailto:info@ontola.io?subject=Demo%20OpenMeeting). Zelf
+bouwen kan met de stappen onder [Ontwikkelen](#ontwikkelen).
+
+## Alternatieven
+
+De meeste gemeenten gebruiken een van deze systemen:
+
+- **[iBabs](https://www.ibabs.com)** en **[NotuBiz](https://www.notubiz.nl)**
+  (met de app NotuBox): de twee grote leveranciers, compleet met webcast,
+  publieksportaal en jarenlange ervaring bij gemeenten. Geschikt als u één
+  leverancier voor alles zoekt.
+- **[Parlaeus](https://www.parlaeus.nl)**: raadsinformatie met een app om
+  stukken online en offline te lezen en te annoteren.
+
+OpenMeeting verschilt doordat de broncode open is (EUPL-1.2), de data in open
+standaarden staat en altijd exporteerbaar is, en u kunt beginnen met één
+fractie of commissie naast uw huidige systeem. Webcast, een publieksportaal en
+een volledig griffieproces zijn nog niet af; zie [Nog niet af](#nog-niet-af).
+
+## Feedback
+
+Bugs en ideeën kunnen in de [GitHub-issues](https://github.com/ontola/openmeeting/issues).
+Beveiligingsproblemen of iets vertrouwelijks graag niet in een issue, maar naar
+[info@ontola.io](mailto:info@ontola.io).
+
+## Ontwikkelen
+
 Een raadsinformatie-app voor raadsleden, als dunne Flutter-schil om
 [Atomic Server](https://github.com/ontola/atomic-server). Alle data
 (vergaderingen, agenda's, stukken, stemmen en fractie-opmerkingen)
@@ -10,7 +67,7 @@ van Atomic.
 - Toegankelijkheid (WCAG 2.2 AA): [docs/TOEGANKELIJKHEID.md](docs/TOEGANKELIJKHEID.md)
 - Ontologie (klassen en eigenschappen): [ontology/openmeeting.json](ontology/openmeeting.json)
 
-## Draaien
+### Draaien
 
 De app verwacht atomic-server naast deze map (`../atomic-server`), voor de
 packages `atomic_sync`, `atomic_sync_flutter`, `atomic_sync_ui` en
@@ -42,7 +99,7 @@ gaan via de gedeelde Atomic-accountknop (`AtomicAccountButton` uit
 de tablet. De eerste keer per agent komt de demogemeente in echte drives op
 het toestel. Op het web draait de demo in het geheugen (`lib/boot_demo.dart`).
 
-## Een gemeente op een server
+### Een gemeente op een server
 
 De server van een gemeente is een atomic.place Cloud Server. Zo komt een
 gemeente erop:
@@ -65,7 +122,7 @@ Een ander accountportaal (een testomgeving) kies je met
 keychain; andere onderdelen van de app halen haar op met `omAccountClient()`
 uit `lib/account.dart`.
 
-## Gemeente kiezen
+### Gemeente kiezen
 
 Bij de eerste start (en later via het gemeente-icoon bij Vergaderingen) kies je
 **Demogemeente Eemdal (offline)** of een van de ruim 330 gemeenten, provincies
@@ -85,19 +142,7 @@ De demo is de fictieve Gemeente Eemdal, gezien door raadslid Sanne de Vries.
 Bij een stuk staat in de demo **Openen (griffie)** en **Sluiten (griffie)**:
 daarmee speel je de griffie die een stemming opent en sluit.
 
-## Wat de app doet (bewust minimaal)
-
-1. **Vergaderingen** met agendapunten en stukken.
-2. **Stemmen** op stukken: voor, tegen of onthouden, elke stem een ondertekende
-   commit; wijzigen kan tot de stemming sluit.
-3. **Zoeken** in vergaderingen, agendapunten, stukken en opmerkingen.
-4. **Opmerkingen** bij stukken, alleen voor de eigen fractie (in de
-   fractie-drive).
-
-Moties opstellen, de zaal-modus, spreekverzoeken, toezeggingen en eigen notities
-zijn latere stappen.
-
-## Opbouw
+### Opbouw
 
 - `lib/data/` werkt alleen op `atomic_sync` en is zonder Rust te testen met
   `InMemoryBackend`.
@@ -111,19 +156,20 @@ zijn latere stappen.
 - `lib/ui/`: de schermen. Vergaderingen, Vergadering (op tablet met het
   agendapunt ernaast), Agendapunt, Stuk (met stemming en opmerkingen), Zoeken.
 
-## Twee drives
+### Twee drives
 
 | Drive | Wie leest | Wat erin staat | Kleur in de app |
 |---|---|---|---|
 | Gemeente | raadsleden | gremia, vergaderingen, agenda, stukken, stemmingen | papier |
 | Fractie | alleen de fractie | opmerkingen bij stukken | groen, slotje |
 
-## Nog niet af
+### Nog niet af
 
 - **Ontologie op de server.** `ontology/openmeeting.json` moet als defaults of
   plugin in Atomic Server geladen worden voordat de lokale node met
   OpenMeeting-eigenschappen naar een server synct.
-- PDF-weergave, meldingen, griffie-rol met eigen rechten.
+- Webcast, een publieksportaal en het volledige werkproces van de griffie
+  (agenda opstellen, besluitenlijst).
 
 ## Licentie
 
