@@ -36,6 +36,15 @@
     "https://atomicdata.dev/properties/shortname": "color"
   },
   {
+    "@id": "https://openmeeting.nl/ns/properties/standardAgenda",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/string",
+    "https://atomicdata.dev/properties/description": "JSON: de agendapunten waarmee een nieuwe vergadering van dit gremium begint.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "standard-agenda"
+  },
+  {
     "@id": "https://openmeeting.nl/ns/properties/agent",
     "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/atomicURL",
     "https://atomicdata.dev/properties/description": "De Atomic Agent die als deze persoon tekent.",
@@ -254,7 +263,8 @@
       "https://openmeeting.nl/ns/properties/members"
     ],
     "https://atomicdata.dev/properties/recommends": [
-      "https://openmeeting.nl/ns/properties/color"
+      "https://openmeeting.nl/ns/properties/color",
+      "https://openmeeting.nl/ns/properties/standardAgenda"
     ],
     "https://atomicdata.dev/properties/shortname": "gremium"
   },

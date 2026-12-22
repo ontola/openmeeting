@@ -93,6 +93,10 @@ abstract final class OmProp {
   static const members = '${_p}members';
   static const color = '${_p}color';
 
+  /// JSON: `[{name, kind, description?, items?: [...]}]`, the agenda a new
+  /// meeting of this gremium starts with.
+  static const standardAgenda = '${_p}standardAgenda';
+
   // Raadslid (a person card; agent links to the signing Agent)
   static const agent = '${_p}agent';
   static const party = '${_p}party';

@@ -56,8 +56,81 @@ class Gremium extends View {
   bool get secret => secrecy == Secrecy.geheim;
   String? get drive => link(OmProp.gremiumDrive);
 
+  /// The agenda a new meeting starts with. Empty: none.
+  List<StandardItem> get standardAgenda =>
+      StandardItem.listFromJson(r.getJson(OmProp.standardAgenda));
+
   /// The gremium's colour as 0xRRGGBB, for its chip and stripe.
   int get color => int.tryParse(text(OmProp.color), radix: 16) ?? 0x6B6B6B;
+}
+
+/// An item of a gremium's standard agenda, with its sub-items.
+class StandardItem {
+  const StandardItem(this.name,
+      {this.kind = ItemKind.bespreekpunt,
+      this.description = '',
+      this.items = const []});
+  final String name;
+  final ItemKind kind;
+  final String description;
+  final List<StandardItem> items;
+
+  static List<StandardItem> listFromJson(Object? json) => [
+        if (json is List)
+          for (final e in json)
+            if (e is Map && e['name'] is String)
+              StandardItem(e['name'] as String,
+                  kind: ItemKind.values.firstWhere((k) => k.name == e['kind'],
+                      orElse: () => ItemKind.bespreekpunt),
+                  description: '${e['description'] ?? ''}',
+                  items: listFromJson(e['items'])),
+      ];
+
+  Map<String, Object?> toJson() => {
+        'name': name,
+        'kind': kind.name,
+        if (description.isNotEmpty) 'description': description,
+        if (items.isNotEmpty) 'items': [for (final i in items) i.toJson()],
+      };
+}
+
+/// How often a new meeting repeats.
+enum Repeat {
+  none('Niet'),
+  weekly('Elke week'),
+  biweekly('Elke twee weken'),
+  monthly('Elke maand');
+
+  const Repeat(this.label);
+  final String label;
+
+  /// The first [count] dates from [start], at the same time of day. Monthly
+  /// keeps the weekday: the second Tuesday stays the second Tuesday, the
+  /// fifth becomes the last.
+  List<DateTime> dates(DateTime start, int count) {
+    DateTime day(int y, int m, int d) =>
+        DateTime(y, m, d, start.hour, start.minute);
+    if (this == none) return [start];
+    if (this != monthly) {
+      final step = this == weekly ? 7 : 14;
+      return [
+        for (var i = 0; i < count; i++)
+          day(start.year, start.month, start.day + i * step)
+      ];
+    }
+    final nth = (start.day - 1) ~/ 7;
+    return [
+      for (var i = 0; i < count; i++)
+        () {
+          final first = DateTime(start.year, start.month + i);
+          final offset = (start.weekday - first.weekday) % 7;
+          final last = DateTime(first.year, first.month + 1, 0).day;
+          var d = 1 + offset + nth * 7;
+          if (d > last) d -= 7;
+          return day(first.year, first.month, d);
+        }()
+    ];
+  }
 }
 
 /// A person: a council member, alderman or clerk. [agent] is the Atomic

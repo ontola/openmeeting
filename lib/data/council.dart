@@ -1623,6 +1623,7 @@ class Council extends ChangeNotifier {
       {required String name,
       DocKind kind = DocKind.bijlage,
       String url = '',
+      Secrecy secrecy = Secrecy.openbaar,
       PickedFile? file}) async {
     final count = docs(item).length;
     final title = name.trim().isNotEmpty
@@ -1633,7 +1634,7 @@ class Council extends ChangeNotifier {
     // On a besloten item it is made in the besloten drive straight away:
     // under the item everyone could read it.
     final on = this.item(item);
-    final level = on == null ? Secrecy.openbaar : secrecyOfItem(on);
+    final level = on == null ? secrecy : stricter(secrecy, secrecyOfItem(on));
     final apart = level != Secrecy.openbaar &&
         secretGremiumOf(item) == null &&
         !isConcept(item);
@@ -1645,6 +1646,7 @@ class Council extends ChangeNotifier {
     final r = await _create(home, OmClass.document, {
       Props.name: title,
       if (apart) OmProp.agendaItem: LinkValue(item),
+      if (secrecy != Secrecy.openbaar) OmProp.secrecy: secrecy.name,
       OmProp.docKind: kind.name,
       if (url.trim().isNotEmpty) OmProp.documentUrl: url.trim(),
       Props.sortOrder: count,

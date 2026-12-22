@@ -16,6 +16,7 @@ import 'package:openmeeting/data/models.dart';
 import 'package:openmeeting/data/ns.dart';
 import 'package:openmeeting/data/seed.dart';
 import 'package:openmeeting/ui/agenda_item_screen.dart';
+import 'package:openmeeting/ui/agenda_tools.dart';
 import 'package:openmeeting/ui/app.dart';
 import 'package:openmeeting/ui/decisions_screen.dart';
 import 'package:openmeeting/ui/doc_thumb.dart';
@@ -260,6 +261,27 @@ void screenTests({required bool fits}) {
     },
     'Stuk toevoegen': (t) async {
       showDocEditor(top(t), item: voted.agendaItem!).ignore();
+      await t.pumpAndSettle(_step);
+    },
+    'Vergaderreeks': (t) async {
+      final m = c.meeting(await concept(t))!;
+      await t
+          .runAsync(() => c.setStandardAgenda(m.gremium!, c.agenda(m.subject)));
+      await push(t, MeetingEditor.route());
+      await tap(t, find.text('Niet'));
+      await tap(t, find.text('Elke maand').last);
+    },
+    'Overnemen uit': (t) async {
+      showCopyItems(top(t), await concept(t)).ignore();
+      await t.pumpAndSettle(_step);
+    },
+    'Agendapunten overnemen': (t) async {
+      showCopyItems(top(t), await concept(t)).ignore();
+      await t.pumpAndSettle(_step);
+      await tap(t, find.text('Raadsvergadering over de begroting').last);
+    },
+    'Standaardagenda': (t) async {
+      showStandardAgenda(top(t), c.meeting(await concept(t))!).ignore();
       await t.pumpAndSettle(_step);
     },
     'Deelnemers kiezen': (t) async {

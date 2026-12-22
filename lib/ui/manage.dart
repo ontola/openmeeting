@@ -4,6 +4,7 @@ import 'package:pdfrx/pdfrx.dart';
 
 import '../data/council.dart';
 import '../data/models.dart';
+import 'agenda_tools.dart';
 import 'common.dart';
 import 'decisions_screen.dart';
 import 'participants.dart';
@@ -37,6 +38,13 @@ class _MeetingEditorState extends State<MeetingEditor> {
   late DateTime _day;
   TimeOfDay _start = const TimeOfDay(hour: 20, minute: 0);
   TimeOfDay? _end = const TimeOfDay(hour: 22, minute: 0);
+
+  /// For a new meeting: start with the gremium's standard agenda, and plan
+  /// more of them.
+  bool _standard = true;
+  Repeat _repeat = Repeat.none;
+  int _times = 6;
+
   bool _nameTouched = false;
   bool _saving = false;
   bool _init = false;
@@ -97,14 +105,21 @@ class _MeetingEditorState extends State<MeetingEditor> {
     try {
       final String subject;
       if (widget.meeting == null) {
-        subject = await c.createMeeting(
-            gremium: gremium,
-            name: _name.text,
-            start: start,
-            end: end,
-            location: _location.text,
-            participants: _participants,
-            concept: concept);
+        final length = end?.difference(start);
+        String? first;
+        for (final at in _repeat.dates(start, _times)) {
+          final made = await c.createMeeting(
+              gremium: gremium,
+              name: _name.text,
+              start: at,
+              end: length == null ? null : at.add(length),
+              location: _location.text,
+              participants: _participants,
+              concept: concept);
+          if (_standard) await c.addStandardAgenda(made);
+          first ??= made;
+        }
+        subject = first!;
       } else {
         subject = widget.meeting!;
         await c.updateMeeting(subject,
@@ -274,6 +289,47 @@ class _MeetingEditorState extends State<MeetingEditor> {
                 if (picked != null) setState(() => _participants = picked);
               },
             ),
+            if (widget.meeting == null) ...[
+              const SizedBox(height: 16),
+              DropdownButtonFormField<Repeat>(
+                isExpanded: true,
+                initialValue: _repeat,
+                decoration: const InputDecoration(labelText: 'Herhalen'),
+                items: [
+                  for (final r in Repeat.values)
+                    DropdownMenuItem(value: r, child: Text(r.label)),
+                ],
+                onChanged: (r) => setState(() => _repeat = r ?? _repeat),
+              ),
+              if (_repeat != Repeat.none) ...[
+                const SizedBox(height: 16),
+                DropdownButtonFormField<int>(
+                  isExpanded: true,
+                  initialValue: _times,
+                  decoration:
+                      const InputDecoration(labelText: 'Aantal vergaderingen'),
+                  items: [
+                    for (var n = 2; n <= 26; n++)
+                      DropdownMenuItem(value: n, child: Text('$n')),
+                  ],
+                  onChanged: (n) => setState(() => _times = n ?? _times),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                    'De laatste is op ${fmtDay(_repeat.dates(_at(_start), _times).last)}. '
+                    'Daarna pas je elke vergadering apart aan.',
+                    style: TextStyle(color: om.muted, fontSize: 13)),
+              ],
+              if (c.gremium(_gremium)?.standardAgenda case final s?
+                  when s.isNotEmpty)
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Standaardagenda gebruiken'),
+                  subtitle: Text(s.map((i) => i.name).join(', ')),
+                  value: _standard,
+                  onChanged: (on) => setState(() => _standard = on),
+                ),
+            ],
             const SizedBox(height: 20),
             Text(
                 _asConcept(context)
@@ -372,6 +428,20 @@ class MeetingMenu extends StatelessWidget {
               leading: Icon(Icons.playlist_add),
               title: Text('Agendapunt toevoegen')),
         ),
+        if (!ended)
+          PopupMenuItem(
+            value: () => showCopyItems(context, meeting.subject),
+            child: const ListTile(
+                leading: Icon(Icons.copy_all_outlined),
+                title: Text('Agendapunten overnemen')),
+          ),
+        if (c.agenda(meeting.subject).isNotEmpty)
+          PopupMenuItem(
+            value: () => showStandardAgenda(context, meeting),
+            child: const ListTile(
+                leading: Icon(Icons.bookmark_add_outlined),
+                title: Text('Bewaren als standaardagenda')),
+          ),
         if (concept)
           PopupMenuItem(
             value: () => showPublish(context, meeting.subject),

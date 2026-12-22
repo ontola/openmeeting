@@ -148,4 +148,136 @@ extension AgendaWork on Council {
     _notify();
     await _renumber(m.subject);
   }
+
+  /// Keeps [items] of an agenda as the standard agenda of [gremium], with
+  /// their name, kind and explanation; an empty list removes it. The council
+  /// can read a gremium, so nothing besloten or geheim goes in.
+  Future<void> setStandardAgenda(String gremium, List<AgendaItem> items) async {
+    final g = this.gremium(gremium);
+    if (g == null) return;
+    final chosen = {
+      for (final i in items)
+        if (g.secret || i.secrecy == Secrecy.openbaar) i.subject: i
+    };
+    List<StandardItem> under(bool Function(AgendaItem) at) => [
+          for (final i in chosen.values.where(at))
+            StandardItem(i.name,
+                kind: i.kind,
+                description: i.description,
+                items: under((s) => s.parent == i.subject)),
+        ];
+    final list = under((i) => !chosen.containsKey(i.parent));
+    list.isEmpty
+        ? g.r.remove(OmProp.standardAgenda)
+        : g.r.set(OmProp.standardAgenda,
+            JsonValue.encode([for (final i in list) i.toJson()]));
+    await _save(g.r);
+  }
+
+  /// Adds the standard agenda of its gremium to [meeting].
+  Future<void> addStandardAgenda(String meeting) async {
+    final items = gremium(this.meeting(meeting)?.gremium)?.standardAgenda;
+    if (items == null || items.isEmpty) return;
+    Future<void> add(String parent, List<StandardItem> items) async {
+      for (final i in items) {
+        final made = await _addItemUnder(parent,
+            name: i.name, kind: i.kind, description: i.description);
+        await add(made, i.items);
+      }
+    }
+
+    await add(meeting, items);
+    await _renumber(meeting);
+  }
+
+  Future<String> _addItemUnder(String parent,
+      {required String name,
+      required ItemKind kind,
+      required String description,
+      Secrecy secrecy = Secrecy.openbaar}) async {
+    final order = _of(OmClass.agendaItem)
+        .where((r) => r.getLink(Props.parent) == parent)
+        .fold(0, (n, r) => math.max(n, AgendaItem(r).sortOrder + 1));
+    final r = await _create(parent, OmClass.agendaItem, {
+      Props.name: name,
+      OmProp.itemKind: kind.name,
+      OmProp.itemNumber: '${order + 1}',
+      Props.sortOrder: order,
+      if (description.isNotEmpty) Props.description: description,
+      if (secrecy != Secrecy.openbaar) OmProp.secrecy: secrecy.name,
+    });
+    return r.subject;
+  }
+
+  /// The meetings whose items [meeting] can take over, latest first: with an
+  /// agenda, and none of another gremium that meets behind closed doors: a
+  /// geheim one or a fractie.
+  List<Meeting> copySources(String meeting) {
+    final g = this.meeting(meeting)?.gremium;
+    bool closed(Gremium? g) =>
+        g != null && (g.secret || g.kind == GremiumKind.fractie);
+    return [
+      for (final m in _meetings.reversed)
+        if (m.subject != meeting &&
+            (m.gremium == g || !closed(gremium(m.gremium))) &&
+            agenda(m.subject).any(canCopy))
+          m
+    ];
+  }
+
+  /// Not what is geheim: its readers were chosen for that one meeting.
+  bool canCopy(AgendaItem item) => item.secrecy != Secrecy.geheim;
+
+  /// Adds copies of [items] of another meeting to the end of [meeting]'s
+  /// agenda, with their explanation, sub-items among [items] and documents.
+  /// Files are copied, so neither meeting depends on the other. Decisions,
+  /// votes and comments stay where they were made. Returns the names of the
+  /// documents that were left out or came without their file.
+  Future<List<String>> copyItems(List<String> items, String meeting) async {
+    final target = this.meeting(meeting);
+    final from = [
+      for (final s in items)
+        if (item(s) case final i?) i
+    ];
+    if (target == null ||
+        from.any((i) =>
+            !canCopy(i) ||
+            !copySources(meeting)
+                .any((m) => m.subject == meetingOf(i)?.subject))) {
+      throw StateError('Deze agendapunten kunnen niet worden overgenomen');
+    }
+    final missing = <String>[];
+    final made = <String, String>{};
+    for (final i in from) {
+      final copy = made[i.subject] = await _addItemUnder(
+          made[i.parent] ?? meeting,
+          name: i.name,
+          kind: i.kind,
+          description: i.description,
+          secrecy: i.secrecy);
+      for (final d in docs(i.subject)) {
+        final secrecy = secrecyOf(d);
+        // One written in the app has its text in the document itself.
+        if (secrecy == Secrecy.geheim || d.r.isA(Classes.documentV2)) {
+          missing.add(d.name);
+          continue;
+        }
+        final info = fileOf(d);
+        final bytes = d.file == null ? null : await fileBytes(d.file!);
+        if (d.file != null && (info == null || bytes == null)) {
+          missing.add(d.name);
+        }
+        await addDoc(copy,
+            name: d.name,
+            kind: d.kind,
+            url: d.url,
+            secrecy: secrecy,
+            file: info == null || bytes == null
+                ? null
+                : PickedFile(info.filename, bytes, mimetype: info.mimetype));
+      }
+    }
+    await _renumber(meeting);
+    return missing;
+  }
 }

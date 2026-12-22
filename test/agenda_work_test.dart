@@ -1,4 +1,6 @@
 // Preparing a meeting: who takes part, and merging agenda items.
+import 'dart:typed_data';
+
 import 'package:atomic_sync/atomic_sync.dart';
 import 'package:atomic_sync/testing.dart';
 import 'package:flutter/material.dart';
@@ -10,6 +12,7 @@ import 'package:openmeeting/data/ns.dart';
 import 'package:openmeeting/data/seed.dart';
 import 'package:openmeeting/ui/app.dart';
 import 'package:openmeeting/ui/doc_thumb.dart';
+import 'package:openmeeting/ui/manage.dart';
 import 'package:openmeeting/ui/meeting_screen.dart';
 import 'package:openmeeting/ui/role.dart';
 
@@ -220,6 +223,136 @@ void main() {
     });
   });
 
+  group('repeating', () {
+    test('keeps the time and the weekday', () {
+      final start = DateTime(2027, 3, 9, 19, 30); // second Tuesday
+      expect(Repeat.none.dates(start, 5), [start]);
+      expect(Repeat.biweekly.dates(start, 3), [
+        start,
+        DateTime(2027, 3, 23, 19, 30),
+        DateTime(2027, 4, 6, 19, 30), // over the clock change
+      ]);
+      expect(Repeat.monthly.dates(start, 3), [
+        start,
+        DateTime(2027, 4, 13, 19, 30),
+        DateTime(2027, 5, 11, 19, 30),
+      ]);
+    });
+
+    test('a fifth weekday becomes the last, also over a new year', () {
+      expect(Repeat.monthly.dates(DateTime(2026, 12, 29, 20), 4), [
+        DateTime(2026, 12, 29, 20),
+        DateTime(2027, 1, 26, 20),
+        DateTime(2027, 2, 23, 20),
+        DateTime(2027, 3, 30, 20),
+      ]);
+    });
+  });
+
+  group('the standard agenda', () {
+    test('starts a new meeting, without documents or what is besloten',
+        () async {
+      final raad = gremium('Gemeenteraad').subject;
+      final m = await meeting(concept: true);
+      await c.addItem(m, name: 'Opening', kind: ItemKind.kop);
+      final b = await c.addItem(m, name: 'Ingekomen', description: 'Lijst');
+      await c.addDoc(b, name: 'Lijst');
+      final sub = store.newResource(parent: b, isA: [
+        OmClass.agendaItem
+      ], props: {
+        Props.name: 'Brieven',
+        OmProp.itemNumber: '2a',
+      });
+      await sub.save();
+      final d = await c.addItem(m, name: 'Grondaankoop');
+      await c.setItemSecrecy(d, Secrecy.besloten);
+      await c.load();
+      await c.setStandardAgenda(raad, c.agenda(m));
+
+      final next = await meeting(concept: true);
+      await c.addStandardAgenda(next);
+      expect(c.agenda(next).map((i) => '${i.number} ${i.name}'),
+          ['1 Opening', '2 Ingekomen', '2a Brieven']);
+      expect(c.agenda(next).first.kind, ItemKind.kop);
+      expect(c.agenda(next)[1].description, 'Lijst');
+      expect(c.docs(c.agenda(next)[1].subject), isEmpty);
+
+      await c.setStandardAgenda(raad, []);
+      expect(c.gremium(raad)!.standardAgenda, isEmpty);
+    });
+  });
+
+  group('taking over items', () {
+    final bytes = Uint8List.fromList('Tekst van het voorstel'.codeUnits);
+
+    test('copies documents with their file, not decisions or votes', () async {
+      final a = await meeting();
+      final i = await c.addItem(a, name: 'Zwembad', description: 'Uitleg');
+      final doc = await c.addDoc(i,
+          name: 'Voorstel',
+          kind: DocKind.voorstel,
+          file: PickedFile('voorstel.txt', bytes));
+      await c.openVote(doc);
+      await c.setDecisions({i: 'Aangehouden'});
+      final b = await meeting(concept: true);
+      await c.addItem(b, name: 'Opening');
+      expect(await c.copyItems([i], b), isEmpty);
+
+      final copy = c.agenda(b).last;
+      expect(copy.number, '2');
+      expect((copy.name, copy.description, copy.decision),
+          ('Zwembad', 'Uitleg', ''));
+      final d = c.docs(copy.subject).single;
+      expect(d.kind, DocKind.voorstel);
+      expect(c.votes(d.subject), isEmpty);
+      expect(d.file, isNot(c.doc(doc)!.file));
+      expect(await c.fileBytes(d.file!), bytes);
+      // Neither depends on the other.
+      await c.deleteTree(a);
+      expect(await c.fileBytes(d.file!), bytes);
+    });
+
+    test('besloten stays besloten from the start, geheim stays behind',
+        () async {
+      final a = await meeting();
+      final i = await c.addItem(a, name: 'Grond');
+      final besloten =
+          await c.addDoc(i, name: 'Taxatie', file: PickedFile('t.txt', bytes));
+      final geheim =
+          await c.addDoc(i, name: 'Bod', file: PickedFile('b.txt', bytes));
+      await c.setDocSecrecy(besloten, Secrecy.besloten);
+      await c.setDocSecrecy(geheim, Secrecy.geheim);
+      final drive = c.driveOf(besloten);
+      final b = await meeting();
+      expect(await c.copyItems([i], b), ['Bod']);
+      final d = c.docs(c.agenda(b).single.subject).single;
+      expect(d.name, 'Taxatie');
+      expect(c.secrecyOfDoc(d), Secrecy.besloten);
+      expect(c.driveOf(d.subject), drive);
+      expect(c.driveOf(d.file), drive);
+
+      await c.setItemSecrecy(i, Secrecy.geheim);
+      expect(c.canCopy(c.item(i)!), isFalse);
+      await expectLater(c.copyItems([i], b), throwsStateError);
+    });
+
+    test('nothing of a geheime commissie goes to another gremium', () async {
+      final g = gremium('Commissie Stiekem');
+      final secret = c.meetings.firstWhere((m) => m.gremium == g.subject);
+      final b = await meeting(concept: true);
+      expect(c.copySources(b).map((m) => m.subject),
+          isNot(contains(secret.subject)));
+      expect(c.copySources(b).map((m) => c.gremium(m.gremium)?.kind),
+          isNot(contains(GremiumKind.fractie)));
+      await expectLater(c.copyItems([c.agenda(secret.subject).last.subject], b),
+          throwsStateError);
+      expect(c.agenda(b), isEmpty);
+      final own = await meeting(concept: true, of: g.subject);
+      expect(
+          c.copySources(own).map((m) => m.subject), contains(secret.subject));
+    });
+  });
+
   group('on screen', () {
     Future<void> open(WidgetTester tester, String m) async {
       tester.view.physicalSize = const Size(1280, 1400);
@@ -252,6 +385,31 @@ void main() {
       await tester.pumpAndSettle();
       expect(c.agenda(m).single.name, 'Sport');
       expect(c.docs(a), hasLength(1));
+    });
+
+    testWidgets('a series is planned with the standard agenda', (tester) async {
+      viewAsClerk.value = true;
+      final m = await meeting(concept: true);
+      await c.addItem(m, name: 'Opening', kind: ItemKind.kop);
+      await c.setStandardAgenda(gremium('Gemeenteraad').subject, c.agenda(m));
+      await open(tester, m);
+      tester
+          .state<NavigatorState>(find.byType(Navigator).last)
+          .push(MeetingEditor.route());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Niet'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Elke maand').last);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('De laatste is op'), findsOneWidget);
+      expect(find.text('Standaardagenda gebruiken'), findsOneWidget);
+      await tester.tap(find.text('Bewaren'));
+      await tester.pumpAndSettle();
+      final made = c.concepts.where((x) => x.subject != m).toList();
+      expect(made, hasLength(6));
+      for (final x in made) {
+        expect(c.agenda(x.subject).single.name, 'Opening');
+      }
     });
 
     testWidgets('the clerk adds a person, a member sees who takes part',

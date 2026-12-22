@@ -23,7 +23,8 @@ Website: **[openmeeting.eu](https://openmeeting.eu)** · Demo aanvragen: [info@o
 - **Agenda voorbereiden** (griffie): een vergadering begint als concept dat
   alleen de griffie ziet. Meerdere stukken tegelijk toevoegen, agendapunten
   verslepen en samenvoegen, deelnemers kiezen, zien wat nog ontbreekt en dan
-  publiceren.
+  publiceren. Met vergaderreeksen, een standaardagenda per gremium en punten
+  overnemen uit een andere vergadering, met kopieën van de stukken.
 - **Besluitenlijst**: na afloop per agendapunt het besluit, met de uitslag van
   de stemmingen.
 - **Zoeken** door vergaderingen, agendapunten, stukken en opmerkingen, ook in
