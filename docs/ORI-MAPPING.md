@@ -20,6 +20,12 @@ dezelfde ids, 12 stemmen waarvan 9 voor).
 4. **Wat van de fractie is, gaat nooit mee.** Opmerkingen staan in de
    fractie-drive en hebben geen ORI-tegenhanger.
 
+5. **Een dossier verwijst, het kopieert niet.** Een `Dossieronderdeel` wijst met
+   `about` naar een Meeting, Agendapunt of Stuk. Opnieuw importeren werkt die
+   resources bij onder hetzelfde subject, dus het dossier blijft kloppen.
+   Van een besloten stuk staat alleen het id in het dossier; geheime stukken en
+   vergaderingen van een fractie kunnen er niet in.
+
 ## Entiteiten
 
 | OpenMeeting (Atomic) | ORI / OpenBesluitvorming | ODS v2 |
@@ -32,6 +38,7 @@ dezelfde ids, 12 stemmen waarvan 9 voor).
 | `Gremium` | `Committee` / `Organization` | `Gremium`, `Fractie` (kind fractie) |
 | `Raadslid` | `Person` | `NatuurlijkPersoon`, `AanwezigeDeelnemer` |
 | `Opmerking` | geen | geen |
+| `Dossier`, `Dossieronderdeel` | geen | nog niet gekoppeld (zie Nog open) |
 
 ## Velden
 
@@ -59,6 +66,7 @@ dezelfde ids, 12 stemmen waarvan 9 voor).
 
 ## Nog open
 
+- Export van themadossiers, zodra de velden daarvoor in ODS vaststaan.
 - Import van stemmen (export bestaat).
 - Upsert op `oriIdentifier`, zodat herhaald importeren niet dubbelt.
 - `Fractie` als eigen resource in plaats van tekst op het Raadslid.

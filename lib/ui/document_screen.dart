@@ -8,6 +8,7 @@ import '../data/ori.dart';
 import 'agenda_item_screen.dart';
 import 'app.dart';
 import 'common.dart';
+import 'dossiers.dart';
 import 'drafts_screen.dart';
 import 'manage.dart';
 import 'meldingen_screen.dart';
@@ -41,7 +42,7 @@ class DocumentScreen extends StatelessWidget {
           body: Center(child: Text('Dit stuk bestaat niet meer.')));
     }
     final actions = [
-      if (context.clerk)
+      if (context.clerk && !c.isConcept(d.subject))
         IconButton(
           key: const ValueKey('attenderen'),
           tooltip: 'Attendering sturen',
@@ -163,6 +164,7 @@ class _DocDetails extends StatelessWidget {
                         if (d.pages > 0) '${d.pages} pagina\'s',
                       ].join(' · '),
                       style: TextStyle(color: om.muted)),
+                  DossierLinks(about: d.subject),
                   if (d.file != null && withText) ...[
                     const SizedBox(height: 16),
                     FileCard(doc: d),
@@ -327,7 +329,7 @@ class _Votes extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.council;
     final votes = c.votes(doc);
-    final demo = context.clerk;
+    final demo = context.clerk && !c.isConcept(doc);
     final open = votes.where((v) => v.isOpen).firstOrNull;
     if (votes.isEmpty && !demo) return const SizedBox.shrink();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

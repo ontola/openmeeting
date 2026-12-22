@@ -4,6 +4,9 @@ import 'package:pdfrx/pdfrx.dart';
 
 import '../data/models.dart';
 import 'common.dart';
+import 'decisions_screen.dart';
+import 'publish.dart';
+import 'role.dart';
 import 'theme.dart';
 
 /// Making and changing meetings, agenda items and documents (the clerk's
@@ -64,6 +67,13 @@ class _MeetingEditorState extends State<MeetingEditor> {
     super.dispose();
   }
 
+  /// The clerk's new meetings start as a concept. A fractie plans its own
+  /// meetings, which need no publishing.
+  bool _asConcept(BuildContext context) =>
+      widget.meeting == null &&
+      context.clerk &&
+      context.council.gremium(_gremium)?.kind != GremiumKind.fractie;
+
   DateTime _at(TimeOfDay t) =>
       DateTime(_day.year, _day.month, _day.day, t.hour, t.minute);
 
@@ -71,6 +81,7 @@ class _MeetingEditorState extends State<MeetingEditor> {
     final c = context.council;
     final gremium = _gremium;
     if (gremium == null) return;
+    final concept = _asConcept(context);
     setState(() => _saving = true);
     final start = _at(_start);
     var end = _end == null ? null : _at(_end!);
@@ -85,7 +96,8 @@ class _MeetingEditorState extends State<MeetingEditor> {
             name: _name.text,
             start: start,
             end: end,
-            location: _location.text);
+            location: _location.text,
+            concept: concept);
       } else {
         subject = widget.meeting!;
         await c.updateMeeting(subject,
@@ -239,7 +251,11 @@ class _MeetingEditorState extends State<MeetingEditor> {
             ),
             const SizedBox(height: 20),
             Text(
-                'Agendapunten en stukken voeg je daarna toe in de vergadering.',
+                _asConcept(context)
+                    ? 'De vergadering begint als concept, dat alleen de griffie '
+                        'ziet. Je voegt daarna agendapunten en stukken toe en '
+                        'publiceert als alles klaar is.'
+                    : 'Agendapunten en stukken voeg je daarna toe in de vergadering.',
                 style: TextStyle(color: om.muted)),
           ]),
         ),
@@ -312,6 +328,8 @@ class MeetingMenu extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.council;
     final cancelled = meeting.state == MeetingState.cancelled;
+    final ended = meeting.state == MeetingState.ended;
+    final concept = c.isConcept(meeting.subject);
     return PopupMenuButton<void Function()>(
       tooltip: 'Vergadering beheren',
       icon: const Icon(Icons.more_vert),
@@ -329,13 +347,45 @@ class MeetingMenu extends StatelessWidget {
               leading: Icon(Icons.playlist_add),
               title: Text('Agendapunt toevoegen')),
         ),
-        PopupMenuItem(
-          value: () => c.setMeetingCancelled(meeting.subject, !cancelled),
-          child: ListTile(
-              leading:
-                  Icon(cancelled ? Icons.event_available : Icons.event_busy),
-              title: Text(cancelled ? 'Weer inplannen' : 'Annuleren')),
-        ),
+        if (concept)
+          PopupMenuItem(
+            value: () => showPublish(context, meeting.subject),
+            child: const ListTile(
+                leading: Icon(Icons.publish_outlined),
+                title: Text('Publiceren')),
+          )
+        else ...[
+          PopupMenuItem(
+            value: () => Navigator.of(context)
+                .push(DecisionsScreen.route(meeting.subject)),
+            child: const ListTile(
+                leading: Icon(Icons.task_alt),
+                title: Text('Besluiten vastleggen')),
+          ),
+          if (ended)
+            PopupMenuItem(
+              value: () =>
+                  act(context, () => c.setMeetingEnded(meeting.subject, false)),
+              child: const ListTile(
+                  leading: Icon(Icons.lock_open_outlined),
+                  title: Text('Vergadering heropenen')),
+            )
+          else ...[
+            PopupMenuItem(
+              value: () => takeBack(context, meeting.subject),
+              child: const ListTile(
+                  leading: Icon(Icons.unpublished_outlined),
+                  title: Text('Terug naar concept')),
+            ),
+            PopupMenuItem(
+              value: () => c.setMeetingCancelled(meeting.subject, !cancelled),
+              child: ListTile(
+                  leading: Icon(
+                      cancelled ? Icons.event_available : Icons.event_busy),
+                  title: Text(cancelled ? 'Weer inplannen' : 'Annuleren')),
+            ),
+          ],
+        ],
         PopupMenuItem(
           value: () async {
             if (await confirmDelete(context, 'deze vergadering',
@@ -490,14 +540,18 @@ Future<void> showItemEditor(BuildContext context,
   }
 }
 
-/// A new document on [item]: its name, kind and its file, uploaded from this
-/// device (kept as an Atomic File under the document) or a link to it.
-/// Picking a file names the document after it, and shows what was picked.
-Future<void> showDocEditor(BuildContext context, {required String item}) async {
+/// A new document on [item], or [doc] to change: its name, kind and its
+/// file, uploaded from this device (kept as an Atomic File under the
+/// document) or a link to it. Picking a file names the document after it, and
+/// shows what was picked. Without a file or link the document is announced:
+/// the clerk adds the file when it comes in.
+Future<void> showDocEditor(BuildContext context,
+    {required String item, Doc? doc}) async {
   final c = context.council;
-  final name = TextEditingController();
-  final url = TextEditingController();
-  var kind = DocKind.voorstel;
+  final name = TextEditingController(text: doc?.name);
+  final url = TextEditingController(text: doc?.url);
+  final had = doc == null ? null : c.fileOf(doc);
+  var kind = doc?.kind ?? DocKind.voorstel;
   PickedFile? file;
   String? pickError;
   final ok = await showDialog<bool>(
@@ -506,7 +560,7 @@ Future<void> showDocEditor(BuildContext context, {required String item}) async {
       builder: (context, setState) {
         final picked = file;
         return AlertDialog(
-          title: const Text('Stuk toevoegen'),
+          title: Text(doc == null ? 'Stuk toevoegen' : 'Stuk bewerken'),
           scrollable: true,
           content: SizedBox(
             width: 480,
@@ -521,7 +575,7 @@ Future<void> showDocEditor(BuildContext context, {required String item}) async {
                       children: [
                         FilledButton.tonalIcon(
                           icon: const Icon(Icons.upload_file),
-                          label: Text(picked == null
+                          label: Text(picked == null && had == null
                               ? 'Bestand kiezen'
                               : 'Ander bestand'),
                           onPressed: () async {
@@ -548,7 +602,8 @@ Future<void> showDocEditor(BuildContext context, {required String item}) async {
                           child: Text(
                             pickError ??
                                 (picked == null
-                                    ? 'PDF, Word, afbeelding of ander bestand'
+                                    ? had?.filename ??
+                                        'PDF, Word, afbeelding of ander bestand'
                                     : '${fileKindLabel(picked.mimetype, picked.name)} · ${fmtSize(picked.bytes.length)}'),
                             style: TextStyle(
                                 color: pickError != null
@@ -579,7 +634,7 @@ Future<void> showDocEditor(BuildContext context, {required String item}) async {
                     ],
                     onChanged: (k) => setState(() => kind = k ?? kind),
                   ),
-                  if (picked == null) ...[
+                  if (picked == null && had == null) ...[
                     const SizedBox(height: 12),
                     TextField(
                       controller: url,
@@ -596,7 +651,7 @@ Future<void> showDocEditor(BuildContext context, {required String item}) async {
                 child: const Text('Annuleren')),
             FilledButton(
                 onPressed: () => Navigator.pop(context, true),
-                child: const Text('Toevoegen')),
+                child: Text(doc == null ? 'Toevoegen' : 'Bewaren')),
           ],
         );
       },
@@ -605,11 +660,82 @@ Future<void> showDocEditor(BuildContext context, {required String item}) async {
   if (ok != true || !context.mounted) return;
   await act(
       context,
-      () => c.addDoc(item,
-          name: name.text,
-          kind: kind,
-          url: file == null ? url.text : '',
-          file: file));
+      () => doc == null
+          ? c.addDoc(item,
+              name: name.text,
+              kind: kind,
+              url: file == null ? url.text : '',
+              file: file)
+          : c.updateDoc(doc.subject,
+              name: name.text,
+              kind: kind,
+              url: file == null ? url.text : '',
+              file: file));
+}
+
+/// Picks several files at once and adds each as a document on [item], in the
+/// order they were picked.
+Future<void> addManyDocs(BuildContext context, {required String item}) async {
+  final c = context.council;
+  final messenger = ScaffoldMessenger.of(context);
+  final result =
+      await FilePicker.pickFiles(withData: true, allowMultiple: true);
+  if (result == null || !context.mounted) return;
+  final files = <PickedFile>[], refused = <String>[];
+  for (final f in result.files) {
+    final (file, problem) = _checked(f);
+    file == null ? refused.add('${f.name}: $problem') : files.add(file);
+  }
+  await act(context, () => c.addDocs(item, files));
+  if (refused.isNotEmpty) {
+    messenger.showSnackBar(
+        SnackBar(content: Text('Niet toegevoegd: ${refused.join('; ')}')));
+  }
+}
+
+/// The clerk's menu on a document in the list of its agenda item.
+class DocMenu extends StatelessWidget {
+  const DocMenu({super.key, required this.doc});
+  final Doc doc;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.council;
+    return PopupMenuButton<void Function()>(
+      tooltip: 'Stuk beheren',
+      icon: Icon(Icons.more_vert, color: context.om.muted),
+      onSelected: (run) => run(),
+      itemBuilder: (_) => [
+        PopupMenuItem(
+          value: () =>
+              showDocEditor(context, item: doc.agendaItem ?? '', doc: doc),
+          child: const ListTile(
+              leading: Icon(Icons.edit_outlined), title: Text('Bewerken')),
+        ),
+        PopupMenuItem(
+          value: () => act(context, () => c.moveDoc(doc.subject, -1)),
+          child: const ListTile(
+              leading: Icon(Icons.arrow_upward), title: Text('Omhoog')),
+        ),
+        PopupMenuItem(
+          value: () => act(context, () => c.moveDoc(doc.subject, 1)),
+          child: const ListTile(
+              leading: Icon(Icons.arrow_downward), title: Text('Omlaag')),
+        ),
+        PopupMenuItem(
+          value: () async {
+            if (await confirmDelete(context, 'dit stuk',
+                    'Stemmingen, opmerkingen en annotaties erop gaan ook weg.') &&
+                context.mounted) {
+              await act(context, () => c.deleteTree(doc.subject));
+            }
+          },
+          child: const ListTile(
+              leading: Icon(Icons.delete_outline), title: Text('Verwijderen')),
+        ),
+      ],
+    );
+  }
 }
 
 /// What was picked, before it is uploaded: the first page of a PDF, an
@@ -669,7 +795,11 @@ class PickedPreview extends StatelessWidget {
 Future<(PickedFile?, String?)?> pickFile() async {
   final result = await FilePicker.pickFiles(withData: true);
   final f = result?.files.singleOrNull;
-  if (f == null) return null;
+  return f == null ? null : _checked(f);
+}
+
+/// [f] as a file to upload, or why it cannot be.
+(PickedFile?, String?) _checked(PlatformFile f) {
   final bytes = f.bytes;
   if (bytes == null || bytes.isEmpty) return (null, 'Dit bestand is leeg');
   if (bytes.length > 64 * 1024 * 1024) {

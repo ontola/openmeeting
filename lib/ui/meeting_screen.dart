@@ -4,9 +4,12 @@ import '../data/models.dart';
 import '../data/ns.dart';
 import 'agenda_item_screen.dart';
 import 'common.dart';
+import 'decisions_screen.dart';
 import 'doc_thumb.dart';
+import 'dossiers.dart';
 import 'manage.dart';
 import 'meldingen_screen.dart';
+import 'publish.dart';
 import 'recording.dart';
 import 'remarks.dart';
 import 'role.dart';
@@ -71,7 +74,7 @@ class _MeetingScreenState extends State<MeetingScreen> {
             label: const Text('Deelnemen'),
           ),
         RemarksButton(about: m.subject, title: m.name),
-        if (context.clerk)
+        if (context.clerk && !c.isConcept(m.subject))
           IconButton(
             key: const ValueKey('attenderen'),
             tooltip: 'Attendering sturen',
@@ -114,6 +117,26 @@ class _AgendaList extends StatelessWidget {
     final c = context.council;
     final om = context.om;
     final g = c.gremium(meeting.gremium);
+    // Each main item with its sub-items.
+    final groups = <List<AgendaItem>>[];
+    for (final i in items) {
+      i.parent == meeting.subject || groups.isEmpty
+          ? groups.add([i])
+          : groups.last.add(i);
+    }
+    Widget row(AgendaItem i, {int? drag}) => AgendaRow(
+          item: i,
+          menu: editing ? ItemMenu(item: i, meeting: meeting.subject) : null,
+          drag: drag,
+          selected: selected == i.subject,
+          // The clerk opens a heading too, to add documents to it.
+          onTap: !editing &&
+                  i.kind == ItemKind.kop &&
+                  c.docs(i.subject).isEmpty &&
+                  i.description.isEmpty
+              ? null
+              : () => onOpen(i),
+        );
     return ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
         children: [
@@ -144,11 +167,14 @@ class _AgendaList extends StatelessWidget {
                   ]),
             ),
             const SizedBox(width: 8),
-            switch (meeting.state) {
-              MeetingState.ended => Tag('Afgelopen', color: om.muted),
-              MeetingState.cancelled => Tag('Geannuleerd', color: om.live),
-              MeetingState.planned => Tag('Gepland', color: om.seal),
-            },
+            if (c.isConcept(meeting.subject))
+              Tag('Concept', icon: Icons.edit_note, color: om.mineInk)
+            else
+              switch (meeting.state) {
+                MeetingState.ended => Tag('Afgelopen', color: om.muted),
+                MeetingState.cancelled => Tag('Geannuleerd', color: om.live),
+                MeetingState.planned => Tag('Gepland', color: om.seal),
+              },
           ]),
           const SizedBox(height: 8),
           Text(
@@ -157,6 +183,7 @@ class _AgendaList extends StatelessWidget {
               style: Theme.of(context).textTheme.titleMedium),
           if (meeting.location.isNotEmpty)
             Text(meeting.location, style: TextStyle(color: om.muted)),
+          DossierLinks(about: meeting.subject),
           if (g != null && g.secret)
             Padding(
               padding: const EdgeInsets.only(top: 8),
@@ -173,6 +200,23 @@ class _AgendaList extends StatelessWidget {
                 ),
               ]),
             ),
+          if (editing && c.isConcept(meeting.subject)) ...[
+            const SizedBox(height: 12),
+            ConceptCard(meeting: meeting),
+          ],
+          if (meeting.state == MeetingState.ended ||
+              items.any((i) => i.decision.isNotEmpty)) ...[
+            const SizedBox(height: 12),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton.icon(
+                icon: const Icon(Icons.task_alt, size: 18),
+                label: const Text('Besluitenlijst'),
+                onPressed: () => Navigator.of(context)
+                    .push(DecisionsScreen.route(meeting.subject)),
+              ),
+            ),
+          ],
           for (final r in c.recordings(meeting.subject)) ...[
             const SizedBox(height: 12),
             RecordingCard(recording: r),
@@ -181,21 +225,31 @@ class _AgendaList extends StatelessWidget {
           Card(
             clipBehavior: Clip.antiAlias,
             child: Column(children: [
-              for (final (n, i) in items.indexed) ...[
-                if (n > 0) const Divider(),
-                AgendaRow(
-                  item: i,
-                  menu: editing
-                      ? ItemMenu(item: i, meeting: meeting.subject)
-                      : null,
-                  selected: selected == i.subject,
-                  onTap: i.kind == ItemKind.kop &&
-                          c.docs(i.subject).isEmpty &&
-                          i.description.isEmpty
-                      ? null
-                      : () => onOpen(i),
-                ),
-              ],
+              if (editing)
+                // The clerk drags an item to its place; its sub-items go
+                // along. The menu has up and down for who cannot drag.
+                ReorderableListView(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  buildDefaultDragHandles: false,
+                  onReorderItem: (from, to) => act(context,
+                      () => c.moveItem(groups[from].first.subject, to - from)),
+                  children: [
+                    for (final (n, group) in groups.indexed)
+                      Column(key: ValueKey(group.first.subject), children: [
+                        if (n > 0) const Divider(),
+                        for (final (k, i) in group.indexed) ...[
+                          if (k > 0) const Divider(),
+                          row(i, drag: k == 0 ? n : null),
+                        ],
+                      ]),
+                  ],
+                )
+              else
+                for (final (n, i) in items.indexed) ...[
+                  if (n > 0) const Divider(),
+                  row(i),
+                ],
               if (editing || items.isEmpty) ...[
                 if (items.isNotEmpty) const Divider(),
                 ListTile(
@@ -221,8 +275,13 @@ class AgendaRow extends StatelessWidget {
       required this.item,
       this.selected = false,
       this.onTap,
-      this.menu});
+      this.menu,
+      this.drag});
   final AgendaItem item;
+
+  /// Its place in the list to drag from, with a handle instead of the
+  /// chevron.
+  final int? drag;
 
   /// Management actions, shown before the chevron.
   final Widget? menu;
@@ -323,7 +382,17 @@ class AgendaRow extends StatelessWidget {
                       width: 48,
                       height: 24,
                       child: OverflowBox(maxHeight: 48, child: menu)),
-                if (onTap != null) Icon(Icons.chevron_right, color: om.muted),
+                if (drag != null)
+                  ReorderableDragStartListener(
+                    index: drag!,
+                    child: MouseRegion(
+                      cursor: SystemMouseCursors.grab,
+                      // No label: a screen reader moves items with the menu.
+                      child: Icon(Icons.drag_indicator, color: om.muted),
+                    ),
+                  )
+                else if (onTap != null)
+                  Icon(Icons.chevron_right, color: om.muted),
               ]),
             ),
           )),

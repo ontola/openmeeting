@@ -13,6 +13,10 @@ abstract final class AtomicNs {
       'https://atomicdata.dev/properties/meetingRecordings';
   static const meetingEndedAt =
       'https://atomicdata.dev/properties/meetingEndedAt';
+
+  /// The drive a resource is in, stamped on it by Atomic. The server derives
+  /// it from the parent whenever a commit touches `parent` or `drive`.
+  static const drive = 'https://atomicdata.dev/properties/drive';
 }
 
 /// Atomic Canvas (`atomicdata.dev/ontology/canvas`): the drawings of the data
@@ -49,6 +53,16 @@ abstract final class OmClass {
   /// that meeting. The media stay at the supplier; we keep the URLs, the
   /// chapters per agenda item and the transcript.
   static const recording = '${_c}Opname';
+
+  /// A themadossier: what the council did on one subject, across meetings and
+  /// years. Its parts are [dossierEntry] resources under it; a Dossier under
+  /// a Dossier is a sub-theme.
+  static const dossier = '${_c}Dossier';
+
+  /// One part of a dossier: a link ([OmProp.about]) to a meeting, agenda item
+  /// or document, or an event of its own with a date and perhaps a web
+  /// address.
+  static const dossierEntry = '${_c}Dossieronderdeel';
 }
 
 /// OpenMeeting properties.
@@ -82,6 +96,10 @@ abstract final class OmProp {
   /// meetingEndedAt.
   static const meetingStatus = '${_p}meetingStatus';
 
+  /// When the clerk published the agenda. A meeting is a concept while it is
+  /// in the [conceptDrive]; this only says since when it is not.
+  static const publishedAt = '${_p}publishedAt';
+
   // Agendapunt
   static const itemNumber = '${_p}itemNumber';
   static const itemKind = '${_p}itemKind';
@@ -98,6 +116,10 @@ abstract final class OmProp {
   /// On the council drive: the drive for besloten documents, read by the
   /// clerks, the council members and the college.
   static const confidentialDrive = '${_p}confidentialDrive';
+
+  /// On the council drive: the drive with the meetings the clerks prepare,
+  /// read by the clerks only. Publishing moves a meeting out of it.
+  static const conceptDrive = '${_p}conceptDrive';
 
   /// On the council drive: the drives for geheim documents, one per set of
   /// readers (each read by those readers and the clerks). Opaque ids; who
@@ -184,4 +206,12 @@ abstract final class OmProp {
   /// On my member card: my own drive for personal annotations, which only I
   /// can read.
   static const notesDrive = '${_p}notesDrive';
+
+  // Dossier
+  /// The words ([SearchQuery] syntax) the app suggests new parts with; without
+  /// them it uses the dossier's name.
+  static const searchTerms = '${_p}searchTerms';
+
+  /// When an event in a dossier took place.
+  static const eventDate = '${_p}eventDate';
 }

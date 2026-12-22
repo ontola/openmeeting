@@ -33,10 +33,17 @@ Future<void> act(BuildContext context, Future<void> Function() run) async {
 
 final _dayFmt = DateFormat('EEEE d MMMM', 'nl');
 final _shortDay = DateFormat('EEE d MMM', 'nl');
+final _dateFmt = DateFormat('d MMM y', 'nl');
 final _timeFmt = DateFormat('HH:mm', 'nl');
 
 String fmtTime(DateTime t) => _timeFmt.format(t);
 String fmtShortDay(DateTime t) => _shortDay.format(t);
+
+/// "donderdag 5 november 2026", also for today: for text that is kept.
+String fmtFullDate(DateTime t) => DateFormat('EEEE d MMMM y', 'nl').format(t);
+
+/// "5 nov 2026": with the year, for what spans years.
+String fmtDate(DateTime t) => _dateFmt.format(t);
 
 /// "vandaag", "morgen", "donderdag 5 november".
 String fmtDay(DateTime t, {DateTime? now}) {
@@ -155,6 +162,7 @@ class Tag extends StatelessWidget {
           Icon(icon, size: 13, color: fg),
           const SizedBox(width: 4)
         ],
+        // Wraps where large text (200%) leaves too little room.
         Flexible(
           child: Text(label,
               style: TextStyle(

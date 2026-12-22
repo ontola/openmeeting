@@ -261,6 +261,7 @@ class _Block extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.council;
     final color = gremiumColor(c.gremium(meeting.gremium));
+    final concept = context.council.isConcept(meeting.subject);
     return Material(
       color: color.withValues(alpha: 0.16),
       borderRadius: BorderRadius.circular(6),
@@ -272,7 +273,7 @@ class _Block extends StatelessWidget {
             button: true,
             // The day and the time stand on the axes, and cancelled shows as
             // a line through the name: a screen reader gets it in words.
-            label: meetingLabel(meeting),
+            label: meetingLabel(meeting, concept: concept),
             excludeSemantics: true,
             onTap: () => _open(context),
             child: InkWell(
@@ -280,9 +281,10 @@ class _Block extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
                 child: Text(
-                  compact
-                      ? meeting.name
-                      : '${fmtTime(meeting.startsAt)} ${meeting.name}${meeting.location.isEmpty ? '' : ', ${meeting.location}'}',
+                  (concept ? 'Concept: ' : '') +
+                      (compact
+                          ? meeting.name
+                          : '${fmtTime(meeting.startsAt)} ${meeting.name}${meeting.location.isEmpty ? '' : ', ${meeting.location}'}'),
                   maxLines: context.lines(compact ? 4 : 3),
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -305,7 +307,8 @@ class _Block extends StatelessWidget {
 }
 
 /// A meeting in words, for a screen reader on the calendar.
-String meetingLabel(Meeting m) => [
+String meetingLabel(Meeting m, {bool concept = false}) => [
+      if (concept) 'Concept',
       m.name,
       fmtDay(m.startsAt),
       m.endsAt == null

@@ -8,6 +8,7 @@ import 'agenda_item_screen.dart';
 import 'document_screen.dart';
 import 'common.dart';
 import 'doc_thumb.dart';
+import 'dossiers.dart';
 import 'recording.dart';
 import 'meeting_screen.dart';
 import 'remarks.dart';
@@ -161,6 +162,7 @@ class _SearchScreenState extends State<SearchScreen> {
                       Wrap(spacing: 8, runSpacing: 8, children: filters),
                     ],
                     const SizedBox(height: 12),
+                    if (!searching) const DossierList(),
                     if (searching &&
                         hits.isEmpty &&
                         remarks.isEmpty &&
@@ -218,6 +220,7 @@ class _SearchScreenState extends State<SearchScreen> {
     (SearchType.vergadering, 'Vergaderingen'),
     (SearchType.agendapunt, 'Agendapunten'),
     (SearchType.stuk, 'Stukken'),
+    (SearchType.dossier, 'Dossiers'),
     (SearchType.opmerking, 'Reacties'),
     (SearchType.gesproken, 'Gesproken'),
   ];
@@ -273,6 +276,7 @@ class _Hit extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.council;
     final name = r.getString(Props.name) ?? '';
+    if (r.isA(OmClass.dossier)) return DossierTile(dossier: Dossier(r));
     final (icon, kind, open) = switch (r) {
       _ when r.isA(AtomicNs.meeting) => (
           Icons.event_outlined,
