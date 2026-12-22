@@ -35,7 +35,8 @@ class RemarksButton extends StatelessWidget {
         borderRadius: BorderRadius.circular(8),
         onTap: () =>
             showRemarks(context, about: about, title: title, onSpot: onSpot),
-        child: Padding(
+        child: Container(
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
           child: n == 0
               ? Padding(

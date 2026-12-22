@@ -38,6 +38,9 @@ final _timeFmt = DateFormat('HH:mm', 'nl');
 String fmtTime(DateTime t) => _timeFmt.format(t);
 String fmtShortDay(DateTime t) => _shortDay.format(t);
 
+/// "donderdag 5 november 2026", also for today: for text that is kept.
+String fmtDate(DateTime t) => DateFormat('EEEE d MMMM y', 'nl').format(t);
+
 /// "vandaag", "morgen", "donderdag 5 november".
 String fmtDay(DateTime t, {DateTime? now}) {
   final n = now ?? DateTime.now();
@@ -77,12 +80,14 @@ class Tag extends StatelessWidget {
           Icon(icon, size: 13, color: fg),
           const SizedBox(width: 4)
         ],
-        Text(label,
-            style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: fg,
-                height: 1.2)),
+        Flexible(
+          child: Text(label,
+              style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: fg,
+                  height: 1.2)),
+        ),
       ]),
     );
   }

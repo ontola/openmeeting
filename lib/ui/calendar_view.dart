@@ -252,6 +252,7 @@ class _Block extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.council;
     final color = gremiumColor(c.gremium(meeting.gremium));
+    final concept = context.council.isConcept(meeting.subject);
     return Material(
       color: color.withValues(alpha: 0.16),
       borderRadius: BorderRadius.circular(6),
@@ -264,9 +265,10 @@ class _Block extends StatelessWidget {
               border: Border(left: BorderSide(color: color, width: 3))),
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
           child: Text(
-            compact
-                ? meeting.name
-                : '${fmtTime(meeting.startsAt)} ${meeting.name}${meeting.location.isEmpty ? '' : ', ${meeting.location}'}',
+            (concept ? 'Concept: ' : '') +
+                (compact
+                    ? meeting.name
+                    : '${fmtTime(meeting.startsAt)} ${meeting.name}${meeting.location.isEmpty ? '' : ', ${meeting.location}'}'),
             maxLines: compact ? 4 : 3,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(

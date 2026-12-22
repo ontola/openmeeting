@@ -1,0 +1,245 @@
+// The clerk's work: a meeting is prepared as a concept only the clerks can
+// read, checked, published to its audience, and closed with its decisions.
+import 'dart:typed_data';
+
+import 'package:atomic_sync/atomic_sync.dart';
+import 'package:atomic_sync/testing.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:openmeeting/data/council.dart';
+import 'package:openmeeting/data/models.dart';
+import 'package:openmeeting/data/ns.dart';
+import 'package:openmeeting/data/rights.dart';
+import 'package:openmeeting/data/seed.dart';
+
+void main() {
+  late InMemoryBackend backend;
+  late Store store;
+  late CouncilDrives drives;
+  late Council c;
+  final open = <Council>[];
+
+  /// The app of another member on the same store.
+  Future<Council> as(String name) async {
+    final card = c.members.firstWhere((m) => m.name == name);
+    final other = Council(Store(backend: backend),
+        CouncilDrives(council: drives.council, caucus: '', me: card.subject));
+    open.add(other);
+    await other.load();
+    return other;
+  }
+
+  setUp(() async {
+    backend = InMemoryBackend();
+    store = Store(backend: backend);
+    drives = await seedDemo(store, now: DateTime(2026, 10, 30, 15));
+    backend.agent = drives.me;
+    c = Council(store, drives);
+    await c.load();
+    // The clerk signed in once, so there is an agent on the card.
+    final esther = c.members.firstWhere((m) => m.name == 'Esther Kok');
+    esther.r.set(OmProp.agent, const LinkValue('did:ad:agent:esther'));
+    await esther.r.save();
+    await c.setAccess(drives.me, MemberAccess.griffie);
+  });
+
+  tearDown(() {
+    for (final o in open) {
+      o.dispose();
+    }
+    open.clear();
+    c.dispose();
+    backend.dispose();
+  });
+
+  String raad() => c.gremia.firstWhere((g) => g.name == 'Gemeenteraad').subject;
+
+  Future<String> concept({String location = 'Raadzaal'}) => c.createMeeting(
+      gremium: raad(),
+      name: 'Raad van december',
+      start: DateTime(2026, 12, 17, 20),
+      location: location,
+      concept: true);
+
+  PickedFile pdf(String name) =>
+      PickedFile(name, Uint8List.fromList('%PDF-1.4 $name'.codeUnits));
+
+  /// Every resource at or below [subject].
+  Future<List<Resource>> tree(String subject) async => [
+        await store.getResource(subject),
+        for (final s in await store.backend.childSubjects(subject))
+          ...await tree(s),
+      ];
+
+  test('a concept is with the clerks only, in every list', () async {
+    final m = await concept();
+    final i = await c.addItem(m, name: 'Kwartelplein');
+    await c.addDocs(i, [pdf('Voorstel.pdf')]);
+    expect(c.isConcept(m), isTrue);
+    expect(c.concepts.map((m) => m.name), ['Raad van december']);
+    expect(c.meetings.map((x) => x.subject), isNot(contains(m)));
+    expect(c.search('Kwartelplein'), isEmpty);
+    expect(c.callable(c.meeting(m)!), isFalse);
+    expect(c.isPublic(c.item(i)!.r), isFalse);
+    expect(c.channelsFor(i), [Channel.prive]);
+
+    final drive = await store.getResource(c.driveOf(m)!, fresh: true);
+    final esther = c.members.firstWhere((m) => m.name == 'Esther Kok');
+    expect(drive.getLinks(Props.read).toSet(), {drives.me, esther.agent});
+    expect(drive.getLinks(Props.write).toSet(), {drives.me, esther.agent});
+
+    final griffier = await as('Esther Kok');
+    expect(griffier.concepts, hasLength(1));
+    final raadslid = await as('Pieter de Graaf');
+    expect(raadslid.meeting(m), isNull);
+    expect(raadslid.concepts, isEmpty);
+    expect(raadslid.item(i), isNull);
+  });
+
+  test('publishing brings the whole agenda, and restamps what moved along',
+      () async {
+    final m = await concept();
+    final i = await c.addItem(m, name: 'Kwartelplein');
+    await c.addDocs(i, [pdf('Voorstel.pdf'), pdf('Kaart.pdf')]);
+    await c.publish(m);
+
+    expect(c.isConcept(m), isFalse);
+    expect(c.concepts, isEmpty);
+    expect(c.driveOf(m), drives.council);
+    expect(c.meeting(m)!.time(OmProp.publishedAt), isNotNull);
+    final below = (await tree(m)).skip(1).toList();
+    expect(below, hasLength(5)); // item, 2 documents, 2 files
+    expect(
+        below.map((r) => r.getLink(AtomicNs.drive)).toSet(), {drives.council});
+
+    final raadslid = await as('Pieter de Graaf');
+    expect(raadslid.meeting(m), isNotNull);
+    expect(raadslid.docs(i).map((d) => d.name), ['Voorstel', 'Kaart']);
+  });
+
+  test('a besloten document waits for publishing, then goes to its own drive',
+      () async {
+    final m = await concept();
+    final i = await c.addItem(m, name: 'Grondaankoop');
+    await c.addDocs(i, [pdf('Voorstel.pdf'), pdf('Taxatie.pdf')]);
+    final taxatie = c.docs(i).last;
+    await c.setDocSecrecy(taxatie.subject, Secrecy.besloten);
+    expect(c.isConcept(taxatie.subject), isTrue);
+
+    await c.publish(m);
+    final council = c.resource(drives.council)!;
+    final besloten = council.getLink(OmProp.confidentialDrive);
+    expect(besloten, isNotNull);
+    expect(c.driveOf(taxatie.subject), besloten);
+    // Its file too, or it would stay readable where it was.
+    for (final r in (await tree(taxatie.subject)).skip(1)) {
+      expect(r.getLink(AtomicNs.drive), besloten);
+    }
+    expect(c.docs(i).map((d) => d.name), ['Voorstel', 'Taxatie']);
+  });
+
+  test('a published meeting can go back, with its besloten documents',
+      () async {
+    final m = await concept();
+    final i = await c.addItem(m, name: 'Grondaankoop');
+    await c.addDocs(i, [pdf('Taxatie.pdf')]);
+    await c.setItemSecrecy(i, Secrecy.besloten);
+    await c.publish(m);
+    final raadslid = await as('Pieter de Graaf');
+    expect(raadslid.meeting(m), isNotNull);
+
+    await c.unpublish(m);
+    expect(c.isConcept(m), isTrue);
+    expect(c.isConcept(c.docs(i).single.subject), isTrue);
+    expect(c.meeting(m)!.time(OmProp.publishedAt), isNull);
+    // It also leaves the app of a member who had it open.
+    await pumpEventQueue();
+    expect(raadslid.meeting(m), isNull);
+    expect(raadslid.item(i), isNull);
+  });
+
+  test('after a vote, or once held, it cannot go back', () async {
+    final m = await concept();
+    final i = await c.addItem(m, name: 'Motie');
+    await c.addDocs(i, [pdf('Motie.pdf')]);
+    final d = c.docs(i).single.subject;
+    expect(() => c.openVote(d), throwsStateError);
+    await c.publish(m);
+    expect(c.unpublishBlocked(m), isNull);
+    await c.recordVote(d, {drives.me: Choice.voor});
+    expect(c.unpublishBlocked(m), contains('gestemd'));
+    expect(() => c.unpublish(m), throwsStateError);
+
+    final other = await concept();
+    await c.publish(other);
+    await c.setMeetingEnded(other, true);
+    expect(c.unpublishBlocked(other), contains('gehouden'));
+  });
+
+  test('a concept of a geheime commissie goes to its own drive', () async {
+    final g = c.gremia.firstWhere((g) => g.secret);
+    final m = await c.createMeeting(
+        gremium: g.subject,
+        name: 'Stiekem',
+        start: DateTime(2026, 12, 1, 19),
+        concept: true);
+    final i = await c.addItem(m, name: 'Integriteit');
+    await c.addDocs(i, [pdf('Rapport.pdf')]);
+    await c.setItemSecrecy(i, Secrecy.besloten);
+    await c.publish(m);
+    for (final r in await tree(m)) {
+      expect(c.driveOf(r.subject), g.drive);
+    }
+    expect((await as('Pieter de Graaf')).meeting(m), isNull);
+  });
+
+  test('the check says what is still missing', () async {
+    final m = await concept(location: '');
+    expect(c.gaps(m).map((g) => g.kind), [GapKind.location, GapKind.agenda]);
+    await c.addItem(m, name: 'Opening', kind: ItemKind.kop);
+    final i = await c.addItem(m, name: 'Begroting');
+    expect(c.gaps(m).map((g) => g.kind), [GapKind.location, GapKind.documents]);
+    // Announced, the file is still to come.
+    final d = await c.addDoc(i, name: 'Raadsvoorstel');
+    expect(c.gaps(m).map((g) => g.kind), [GapKind.location, GapKind.file]);
+    await c.updateDoc(d,
+        name: 'Raadsvoorstel begroting',
+        kind: DocKind.voorstel,
+        file: pdf('begroting.pdf'));
+    expect(c.doc(d)!.name, 'Raadsvoorstel begroting');
+    expect(c.gaps(m).map((g) => g.kind), [GapKind.location]);
+  });
+
+  test('a document added to a besloten item is never in the open drive',
+      () async {
+    final m = await concept();
+    final i = await c.addItem(m, name: 'Grondaankoop');
+    await c.setItemSecrecy(i, Secrecy.besloten);
+    await c.publish(m);
+    final d = await c.addDoc(i, name: 'Nagekomen', file: pdf('x.pdf'));
+    expect(c.driveOf(d),
+        c.resource(drives.council)!.getLink(OmProp.confidentialDrive));
+    expect(c.docs(i).map((x) => x.subject), [d]);
+  });
+
+  test('documents keep the order they were picked in, and can be moved',
+      () async {
+    final i = await c.addItem(await concept(), name: 'Begroting');
+    await c.addDocs(i, [pdf('A.pdf'), pdf('B.pdf'), pdf('C.pdf')]);
+    expect(c.docs(i).map((d) => d.name), ['A', 'B', 'C']);
+    await c.moveDoc(c.docs(i).last.subject, -1);
+    expect(c.docs(i).map((d) => d.name), ['A', 'C', 'B']);
+    await c.moveDoc(c.docs(i).first.subject, -1);
+    expect(c.docs(i).map((d) => d.name), ['A', 'C', 'B']);
+  });
+
+  test('decisions are written where they changed', () async {
+    final m = await concept();
+    final a = await c.addItem(m, name: 'A');
+    final b = await c.addItem(m, name: 'B');
+    await c.setDecisions({a: 'Conform besloten ', b: ''});
+    expect(c.item(a)!.decision, 'Conform besloten');
+    expect(c.item(b)!.decision, isEmpty);
+    await c.setDecisions({a: ''});
+    expect(c.item(a)!.decision, isEmpty);
+  });
+}

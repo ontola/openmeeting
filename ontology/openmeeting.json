@@ -434,5 +434,23 @@
       "https://atomicdata.dev/classes/Property"
     ],
     "https://atomicdata.dev/properties/shortname": "templates-folder"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/publishedAt",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/timestamp",
+    "https://atomicdata.dev/properties/description": "Wanneer de griffie de agenda publiceerde.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "published-at"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/conceptDrive",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/atomicURL",
+    "https://atomicdata.dev/properties/description": "Op de gemeente-drive: de drive met vergaderingen die nog niet gepubliceerd zijn, alleen leesbaar voor de griffie.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "concept-drive"
   }
 ]

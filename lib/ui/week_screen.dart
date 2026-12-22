@@ -32,9 +32,13 @@ class _WeekScreenState extends State<WeekScreen> {
     final wide = MediaQuery.sizeOf(context).width >= 900;
     final now = DateTime.now();
     final startOfToday = DateTime(now.year, now.month, now.day);
-    final all = c.myMeetings
-        .where((m) => _gremium == null || m.gremium == _gremium)
-        .toList();
+    // The clerk works for every gremium, and sees the concepts too.
+    final mine = context.clerk
+        ? ([...c.meetings, ...c.concepts]
+          ..sort((a, b) => a.startsAt.compareTo(b.startsAt)))
+        : c.myMeetings;
+    final all =
+        mine.where((m) => _gremium == null || m.gremium == _gremium).toList();
     final coming =
         all.where((m) => !m.startsAt.isBefore(startOfToday)).toList();
     final past = all.where((m) => !coming.contains(m)).toList();
@@ -95,7 +99,7 @@ class _WeekScreenState extends State<WeekScreen> {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               _GremiumMenu(
-                gremia: c.myGremia,
+                gremia: context.clerk ? c.gremia : c.myGremia,
                 selected: _gremium,
                 onChanged: (g) => setState(() => _gremium = g),
               ),
@@ -243,6 +247,10 @@ class MeetingTile extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(color: om.muted, fontSize: 13)),
+              if (c.isConcept(meeting.subject)) ...[
+                const SizedBox(height: 4),
+                Tag('Concept', icon: Icons.edit_note, color: om.mineInk),
+              ],
               if (meeting.state == MeetingState.cancelled)
                 Text('Geannuleerd',
                     style:

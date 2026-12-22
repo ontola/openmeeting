@@ -11,6 +11,7 @@
 /// |-------------------------------|-------------------------------|--------------|
 /// | gemeente (openbaar)           | everyone with a role          | griffie      |
 /// | besloten                      | griffie, raadsleden, college  | griffie      |
+/// | concept (not published yet)   | griffie                       | griffie      |
 /// | geheim, one per set of readers| griffie + those readers       | griffie      |
 /// | geheim gremium                | griffie + its members         | griffie      |
 /// | fractie                       | its members                   | its members  |
@@ -92,6 +93,7 @@ class RightsInput {
     required this.council,
     required this.members,
     this.besloten,
+    this.concept,
     this.geheim = const {},
     this.secretGremia = const [],
     this.fracties = const {},
@@ -106,6 +108,9 @@ class RightsInput {
 
   /// The besloten drive, if there is one yet.
   final String? besloten;
+
+  /// The drive with meetings that are not published, if there is one yet.
+  final String? concept;
 
   /// The geheim drives and the agents who read each (besides the clerks).
   final Map<String, Set<String>> geheim;
@@ -143,6 +148,7 @@ List<Grant> plan(RightsInput i) {
               a == MemberAccess.raadslid ||
               a == MemberAccess.college),
           write: clerks),
+    if (i.concept != null) Grant(i.concept!, read: clerks, write: clerks),
     for (final e in i.geheim.entries)
       Grant(e.key, read: {...clerks, ...e.value}, write: clerks),
     for (final g in i.secretGremia)

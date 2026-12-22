@@ -129,25 +129,37 @@ class AgendaItemPane extends StatelessWidget {
                                   color: om.seal, fontWeight: FontWeight.w700)),
                           onTap: () => showDocEditor(context, item: i.subject),
                         ),
+                      if (context.clerk)
+                        ListTile(
+                          leading:
+                              Icon(Icons.library_add_outlined, color: om.seal),
+                          title: Text('Meer bestanden tegelijk',
+                              style: TextStyle(
+                                  color: om.seal, fontWeight: FontWeight.w700)),
+                          onTap: () => addManyDocs(context, item: i.subject),
+                        ),
                     ]),
                   ),
-                  const SectionTitle('Fractiedocumenten'),
-                  Card(
-                    clipBehavior: Clip.antiAlias,
-                    child: Column(children: [
-                      for (final d in drafts) ...[
-                        DraftRow(draft: d),
-                        const Divider(),
-                      ],
-                      ListTile(
-                        leading: Icon(Icons.edit_document, color: om.seal),
-                        title: Text('Motie, amendement of inbreng schrijven',
-                            style: TextStyle(
-                                color: om.seal, fontWeight: FontWeight.w700)),
-                        onTap: () => startDraft(context, item: i.subject),
-                      ),
-                    ]),
-                  ),
+                  // The fractie cannot write on what it cannot see yet.
+                  if (!c.isConcept(i.subject)) ...[
+                    const SectionTitle('Fractiedocumenten'),
+                    Card(
+                      clipBehavior: Clip.antiAlias,
+                      child: Column(children: [
+                        for (final d in drafts) ...[
+                          DraftRow(draft: d),
+                          const Divider(),
+                        ],
+                        ListTile(
+                          leading: Icon(Icons.edit_document, color: om.seal),
+                          title: Text('Motie, amendement of inbreng schrijven',
+                              style: TextStyle(
+                                  color: om.seal, fontWeight: FontWeight.w700)),
+                          onTap: () => startDraft(context, item: i.subject),
+                        ),
+                      ]),
+                    ),
+                  ],
                 ]),
           ),
         ]);
@@ -181,6 +193,9 @@ class DocRow extends StatelessWidget {
                   '${docKindLabel(doc.kind)}${doc.pages > 0 ? ' · ${doc.pages} blz.' : ''}'),
               if (c.secrecyOfDoc(doc) != Secrecy.openbaar)
                 SecrecyTag(c.secrecyOfDoc(doc)),
+              if (context.clerk && !c.hasContent(doc))
+                Tag('Nog geen bestand',
+                    icon: Icons.hourglass_empty, color: om.mineInk),
               if (open)
                 Tag('Stemming open',
                     icon: Icons.how_to_vote_outlined, color: om.live),
@@ -193,7 +208,8 @@ class DocRow extends StatelessWidget {
               if (comments > 0) RemarkCount(comments),
             ]),
       ),
-      trailing: const Icon(Icons.chevron_right),
+      trailing:
+          context.clerk ? DocMenu(doc: doc) : const Icon(Icons.chevron_right),
       onTap: () =>
           Navigator.of(context).push(DocumentScreen.route(doc.subject)),
     );

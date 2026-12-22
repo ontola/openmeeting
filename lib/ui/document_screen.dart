@@ -41,7 +41,7 @@ class DocumentScreen extends StatelessWidget {
           body: Center(child: Text('Dit stuk bestaat niet meer.')));
     }
     final actions = [
-      if (context.clerk)
+      if (context.clerk && !c.isConcept(d.subject))
         IconButton(
           key: const ValueKey('attenderen'),
           tooltip: 'Attendering sturen',
@@ -329,7 +329,7 @@ class _Votes extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.council;
     final votes = c.votes(doc);
-    final demo = context.clerk;
+    final demo = context.clerk && !c.isConcept(doc);
     final open = votes.where((v) => v.isOpen).firstOrNull;
     if (votes.isEmpty && !demo) return const SizedBox.shrink();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

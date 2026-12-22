@@ -20,6 +20,11 @@ Website: **[openmeeting.eu](https://openmeeting.eu)** · Demo aanvragen: [info@o
   een notitie op een plek in het stuk, voor uzelf of voor de fractie.
 - **Stemmen** op voorstellen en moties, elke stem digitaal ondertekend.
 - **Fractieoverleg** bij elk stuk, alleen zichtbaar voor de eigen fractie.
+- **Agenda voorbereiden** (griffie): een vergadering begint als concept dat
+  alleen de griffie ziet. Meerdere stukken tegelijk toevoegen, agendapunten
+  verslepen, zien wat nog ontbreekt en dan publiceren.
+- **Besluitenlijst**: na afloop per agendapunt het besluit, met de uitslag van
+  de stemmingen.
 - **Zoeken** door vergaderingen, agendapunten, stukken en opmerkingen.
 - **Elke gemeente openen**: de app laadt de echte vergaderingen van ruim 330
   gemeenten, provincies en waterschappen via
@@ -156,11 +161,12 @@ daarmee speel je de griffie die een stemming opent en sluit.
 - `lib/ui/`: de schermen. Vergaderingen, Vergadering (op tablet met het
   agendapunt ernaast), Agendapunt, Stuk (met stemming en opmerkingen), Zoeken.
 
-### Twee drives
+### Drives
 
 | Drive | Wie leest | Wat erin staat | Kleur in de app |
 |---|---|---|---|
 | Gemeente | raadsleden | gremia, vergaderingen, agenda, stukken, stemmingen | papier |
+| Concept | alleen de griffie | vergaderingen die nog niet gepubliceerd zijn | geel |
 | Fractie | alleen de fractie | opmerkingen bij stukken | groen, slotje |
 
 ### Nog niet af
@@ -168,8 +174,9 @@ daarmee speel je de griffie die een stemming opent en sluit.
 - **Ontologie op de server.** `ontology/openmeeting.json` moet als defaults of
   plugin in Atomic Server geladen worden voordat de lokale node met
   OpenMeeting-eigenschappen naar een server synct.
-- Webcast, een publieksportaal en het volledige werkproces van de griffie
-  (agenda opstellen, besluitenlijst).
+- Webcast en een publieksportaal.
+- Griffie: standaardagenda's, vergaderreeksen en agendapunten overnemen uit een
+  andere vergadering.
 
 ## Licentie
 
