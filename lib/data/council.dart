@@ -1637,6 +1637,11 @@ class Council extends ChangeNotifier {
     if (r == null || !isConcept(meeting)) return;
     r.set(OmProp.publishedAt, DateTime.now());
     await _rehome(r, await _homeOfMeeting(Meeting(r)));
+    await _filePlanned([
+      meeting,
+      for (final i in agenda(meeting)) i.subject,
+      for (final d in meetingDocs(meeting, linked: false)) d.subject,
+    ]);
   }
 
   /// Why [meeting] cannot be taken back, or null when it can. What was voted
@@ -1696,6 +1701,7 @@ class Council extends ChangeNotifier {
     held ? r.set(OmProp.heldBack, true) : r.remove(OmProp.heldBack);
     // Saved with the move, so it never lists before it can be read.
     if (!await _place(Doc(r))) await _save(r);
+    if (!held && !isConcept(doc)) await _filePlanned([doc]);
   }
 
   /// Puts [doc] on [target], an agenda item or a meeting: a document that

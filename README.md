@@ -35,7 +35,7 @@ Website: **[openmeeting.eu](https://openmeeting.eu)** · Demo aanvragen: [info@o
 - **Besluitenlijst**: na afloop per agendapunt het besluit, met de uitslag van
   de stemmingen.
 - **Zoeken** door vergaderingen, agendapunten, stukken en opmerkingen, ook in
-  de tekst van geüploade PDF- en Word-bestanden. Je vindt alleen wat je mag
+  de tekst van geüploade PDF-, Word-, Excel- en PowerPoint-bestanden. Je vindt alleen wat je mag
   lezen. Scans zonder tekstlaag worden niet gelezen.
 - **Wie is wie**: raadsleden en fracties met hun stemgedrag en wat ze
   indienden.

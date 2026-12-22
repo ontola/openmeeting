@@ -84,6 +84,21 @@ void main() {
           contains('welstandscommissie\nKleur & materiaal passen'));
     });
 
+    test('a spreadsheet: its sheets, texts and numbers', () async {
+      final t = (await readFileText(fixture('begroting.xlsx')))!;
+      expect(t, contains('Meerjarenraming'));
+      expect(t, contains('Jeugd & zorg 1250000 inclusief wachtlijstaanpak'));
+      expect(t, contains('Egalisatiereserve 42.5'));
+    });
+
+    test('a presentation: each slide a page, without the notes', () async {
+      final pages =
+          (await readFileText(fixture('presentatie.pptx')))!.split('\f');
+      expect(pages, hasLength(2));
+      expect(pages[1], contains('Start aanleg in de Bloemenbuurt'));
+      expect(pages.join(), isNot(contains('niet voor de zaal')));
+    });
+
     test('nothing in an image, and an unreadable file throws', () async {
       expect(await readFileText(text('x', 'foto.png')), isNull);
       await expectLater(

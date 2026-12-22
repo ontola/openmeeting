@@ -288,6 +288,10 @@ abstract final class OmProp {
   /// them it uses the dossier's name.
   static const searchTerms = '${_p}searchTerms';
 
+  /// On what is still a concept: the dossier it goes in once published. The
+  /// dossier itself is for the whole council, so it says nothing before that.
+  static const plannedDossier = '${_p}plannedDossier';
+
   /// When an event in a dossier took place.
   static const eventDate = '${_p}eventDate';
 

@@ -192,6 +192,43 @@ extension Dossiers on Council {
         dossier, OmClass.dossierEntry, {OmProp.about: LinkValue(about)});
   }
 
+  /// Files [about], just made, in [dossier]: now, or for a concept when it is
+  /// published. Null takes back what was planned for a concept.
+  Future<void> fileInDossier(String about, String? dossier) async {
+    final r = _all[about];
+    if (r == null) return;
+    if (!isConcept(about)) {
+      if (dossier != null) await addToDossier(dossier, about);
+      return;
+    }
+    if (r.getLink(OmProp.plannedDossier) == dossier) return;
+    dossier == null
+        ? r.remove(OmProp.plannedDossier)
+        : r.set(OmProp.plannedDossier, LinkValue(dossier));
+    await _save(r);
+  }
+
+  /// Whether [about] can go in a dossier, now or once it is published.
+  bool canPlanDossier(String about) =>
+      isConcept(about) || canBeInDossier(about);
+
+  /// The dossier the concept [about] goes in when it is published.
+  String? plannedDossier(String? about) =>
+      dossier(resource(about)?.getLink(OmProp.plannedDossier))?.subject;
+
+  /// Puts what was just published in the dossiers planned for it.
+  Future<void> _filePlanned(Iterable<String> published) async {
+    for (final s in published.toList()) {
+      final r = _all[s];
+      final to = plannedDossier(s);
+      // What is geheim now keeps its plan: the council reads the dossier.
+      if (r == null || to == null || !canBeInDossier(s)) continue;
+      await addToDossier(to, s);
+      r.remove(OmProp.plannedDossier);
+      await _save(r);
+    }
+  }
+
   Future<void> removeFromDossier(String dossier, String about) async {
     for (final e in _entries(dossier).toList()) {
       if (e.about == about) await deleteTree(e.subject);

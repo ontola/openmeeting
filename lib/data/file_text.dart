@@ -17,13 +17,16 @@ const _maxUnpacked = 50 * 1024 * 1024;
 typedef FileTextReader = Future<String?> Function(PickedFile file);
 
 /// The plain text of [file], to search in: a PDF (its pages apart by a form
-/// feed), a Word document (.docx) or a text file. Null for any other kind,
+/// feed), a Word document (.docx), a spreadsheet (.xlsx), a presentation
+/// (.pptx, its slides as pages) or a text file. Null for any other kind,
 /// and empty when there is no text in it, such as a scan. Throws when the
 /// file cannot be read.
 Future<String?> readFileText(PickedFile file) async {
   final text = switch (file.mimetype) {
     'application/pdf' => await _pdf(file),
     _docx => await compute(docxText, file.bytes),
+    _xlsx => await compute(xlsxText, file.bytes),
+    _pptx => await compute(pptxText, file.bytes),
     'text/plain' ||
     'text/markdown' ||
     'text/csv' =>
@@ -35,6 +38,11 @@ Future<String?> readFileText(PickedFile file) async {
 
 const _docx =
     'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+
+const _xlsx =
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const _pptx =
+    'application/vnd.openxmlformats-officedocument.presentationml.presentation';
 
 Future<String> _pdf(PickedFile file) async {
   await pdfrxFlutterInitialize();
@@ -56,9 +64,7 @@ Future<String> _pdf(PickedFile file) async {
 
 /// The paragraphs of a Word document.
 String docxText(Uint8List bytes) {
-  final entry = ZipDecoder().decodeBytes(bytes).findFile('word/document.xml');
-  if (entry == null || entry.size > _maxUnpacked) return '';
-  final xml = utf8.decode(entry.readBytes() ?? const [], allowMalformed: true);
+  final xml = _part(ZipDecoder().decodeBytes(bytes), 'word/document.xml');
   final out = StringBuffer();
   for (final m in _word.allMatches(xml)) {
     final text = m.group(1);
@@ -72,6 +78,78 @@ String docxText(Uint8List bytes) {
 }
 
 final _word = RegExp(r'<w:t(?:\s[^>]*)?>([^<]*)</w:t>|<w:(?:tab|br)\b|</w:p>');
+
+/// The XML of one part of an Office file; empty when it is not there.
+String _part(Archive zip, String name) {
+  final entry = zip.findFile(name);
+  if (entry == null || entry.size > _maxUnpacked) return '';
+  return utf8.decode(entry.readBytes() ?? const [], allowMalformed: true);
+}
+
+/// The parts of [zip] called [prefix], a number and `.xml`, in that order.
+List<String> _numbered(Archive zip, String prefix) {
+  final name = RegExp('^${RegExp.escape(prefix)}(\\d+)\\.xml\$');
+  final found = <(int, String)>[
+    for (final f in zip.files)
+      if (name.firstMatch(f.name) case final m?) (int.parse(m[1]!), f.name),
+  ]..sort((a, b) => a.$1.compareTo(b.$1));
+  return [for (final f in found) f.$2];
+}
+
+/// The cells of a spreadsheet, a row on each line: texts and numbers as they
+/// are stored, so a date is only found as the number Excel keeps for it.
+String xlsxText(Uint8List bytes) {
+  final zip = ZipDecoder().decodeBytes(bytes);
+  final shared = [
+    for (final m in _shared.allMatches(_part(zip, 'xl/sharedStrings.xml')))
+      _texts(m[1]!),
+  ];
+  final out = StringBuffer();
+  for (final m in _sheet.allMatches(_part(zip, 'xl/workbook.xml'))) {
+    out.writeln(_unescape(m[1]!));
+  }
+  for (final sheet in _numbered(zip, 'xl/worksheets/sheet')) {
+    for (final m in _cell.allMatches(_part(zip, sheet))) {
+      if (m[2] == null) {
+        out.writeln();
+        continue;
+      }
+      final value = _value.firstMatch(m[2]!)?[1];
+      final text = value == null
+          ? _texts(m[2]!)
+          : (m[1] ?? '').contains('t="s"')
+              ? shared.elementAtOrNull(int.tryParse(value) ?? -1) ?? ''
+              : _unescape(value);
+      if (text.isNotEmpty) out.write('$text ');
+      if (out.length > maxFileText) return '$out';
+    }
+    out.writeln();
+  }
+  return '$out';
+}
+
+final _shared = RegExp(r'<si>(.*?)</si>', dotAll: true);
+final _sheet = RegExp(r'<sheet\s[^>]*?name="([^"]*)"');
+final _cell = RegExp(r'<c\b([^>]*[^/>])?>(.*?)</c>|</row>', dotAll: true);
+final _value = RegExp(r'<v>([^<]*)</v>');
+final _run = RegExp(r'<t(?:\s[^>]*)?>([^<]*)</t>');
+String _texts(String xml) =>
+    [for (final m in _run.allMatches(xml)) _unescape(m[1]!)].join();
+
+/// The slides of a presentation, each a page, with the speaker's notes left
+/// out: those are often not meant for the reader.
+String pptxText(Uint8List bytes) {
+  final zip = ZipDecoder().decodeBytes(bytes);
+  return [
+    for (final slide in _numbered(zip, 'ppt/slides/slide'))
+      [
+        for (final m in _slide.allMatches(_part(zip, slide)))
+          m[1] == null ? '\n' : _unescape(m[1]!),
+      ].join(),
+  ].join('\f');
+}
+
+final _slide = RegExp(r'<a:t(?:\s[^>]*)?>([^<]*)</a:t>|</a:p>|<a:br\b');
 
 String _unescape(String s) => s
     .replaceAll('&lt;', '<')

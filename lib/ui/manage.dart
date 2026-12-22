@@ -40,6 +40,7 @@ class _MeetingEditorState extends State<MeetingEditor> {
   CalendarKind _kind = CalendarKind.vergadering;
   final _text = TextEditingController();
   bool _signUp = false;
+  String? _dossier;
   late DateTime _day;
   TimeOfDay _start = const TimeOfDay(hour: 20, minute: 0);
   TimeOfDay? _end = const TimeOfDay(hour: 22, minute: 0);
@@ -70,6 +71,7 @@ class _MeetingEditorState extends State<MeetingEditor> {
       _kind = m.kind;
       _text.text = m.description;
       _signUp = m.signUp;
+      _dossier = c.plannedDossier(m.subject);
       _participants = m.participants.isEmpty ? null : m.participants;
       _day = DateTime(m.startsAt.year, m.startsAt.month, m.startsAt.day);
       _start = TimeOfDay.fromDateTime(m.startsAt);
@@ -143,6 +145,9 @@ class _MeetingEditorState extends State<MeetingEditor> {
           if (_standard && _kind == CalendarKind.vergadering) {
             await c.addStandardAgenda(made);
           }
+          if (_dossier != null && c.canPlanDossier(made)) {
+            await c.fileInDossier(made, _dossier);
+          }
           first ??= made;
         }
         subject = first!;
@@ -159,6 +164,7 @@ class _MeetingEditorState extends State<MeetingEditor> {
             kind: _kind,
             text: _text.text,
             signUp: _signUp);
+        if (c.isConcept(subject)) await c.fileInDossier(subject, _dossier);
       }
       if (mounted) Navigator.of(context).pop(subject);
     } catch (e) {
@@ -330,6 +336,9 @@ class _MeetingEditorState extends State<MeetingEditor> {
               textCapitalization: TextCapitalization.sentences,
               decoration: const InputDecoration(labelText: 'Toelichting'),
             ),
+            if (_choosesSecrecy(context) &&
+                (widget.meeting == null || c.isConcept(widget.meeting)))
+              DossierField(value: _dossier, onChanged: (d) => _dossier = d),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('Leden kunnen zich aanmelden'),
@@ -755,6 +764,9 @@ Future<void> showItemEditor(BuildContext context,
   final description = TextEditingController(text: existing?.description);
   final decision = TextEditingController(text: existing?.decision);
   var kind = existing?.kind ?? ItemKind.bespreekpunt;
+  final files = context.clerk &&
+      (item == null ? c.canPlanDossier(meeting) : c.isConcept(item));
+  var dossier = c.plannedDossier(item);
   final ok = await showDialog<bool>(
     context: context,
     builder: (context) => StatefulBuilder(
@@ -787,6 +799,8 @@ Future<void> showItemEditor(BuildContext context,
                 maxLines: 6,
                 decoration: const InputDecoration(labelText: 'Toelichting'),
               ),
+              if (files)
+                DossierField(value: dossier, onChanged: (d) => dossier = d),
               if (existing != null) ...[
                 const SizedBox(height: 12),
                 TextField(
@@ -813,9 +827,11 @@ Future<void> showItemEditor(BuildContext context,
   );
   if (ok != true) return;
   if (existing == null) {
-    await c.addItem(meeting,
+    final made = await c.addItem(meeting,
         name: name.text, kind: kind, description: description.text);
+    if (dossier != null) await c.fileInDossier(made, dossier);
   } else {
+    if (files) await c.fileInDossier(existing.subject, dossier);
     await c.updateItem(existing.subject,
         name: name.text,
         kind: kind,
@@ -838,6 +854,9 @@ Future<void> showDocEditor(BuildContext context,
   var kind = doc?.kind ?? DocKind.voorstel;
   var held = doc?.heldBack ?? false;
   final onConcept = c.isConcept(item);
+  final files = context.clerk &&
+      (doc == null ? c.canPlanDossier(item) : c.isConcept(doc.subject));
+  var dossier = c.plannedDossier(doc?.subject);
   PickedFile? file;
   String? pickError;
   final ok = await showDialog<bool>(
@@ -929,6 +948,8 @@ Future<void> showDocEditor(BuildContext context,
                           labelText: 'Of een link', hintText: 'https://'),
                     ),
                   ],
+                  if (files)
+                    DossierField(value: dossier, onChanged: (d) => dossier = d),
                   if (doc == null) ...[
                     const SizedBox(height: 8),
                     SwitchListTile(
@@ -956,20 +977,57 @@ Future<void> showDocEditor(BuildContext context,
     ),
   );
   if (ok != true || !context.mounted) return;
-  await act(
-      context,
-      () => doc == null
-          ? c.addDoc(item,
-              name: name.text,
-              kind: kind,
-              url: file == null ? url.text : '',
-              heldBack: held,
-              file: file)
-          : c.updateDoc(doc.subject,
-              name: name.text,
-              kind: kind,
-              url: file == null ? url.text : '',
-              file: file));
+  await act(context, () async {
+    if (doc == null) {
+      final made = await c.addDoc(item,
+          name: name.text,
+          kind: kind,
+          url: file == null ? url.text : '',
+          heldBack: held,
+          file: file);
+      if (dossier != null) await c.fileInDossier(made, dossier);
+    } else {
+      await c.updateDoc(doc.subject,
+          name: name.text,
+          kind: kind,
+          url: file == null ? url.text : '',
+          file: file);
+      if (files) await c.fileInDossier(doc.subject, dossier);
+    }
+  });
+}
+
+/// Chooses the dossier a new meeting, agenda item or document goes in. One
+/// that is a concept goes in when it is published. Absent without dossiers.
+class DossierField extends StatelessWidget {
+  const DossierField({super.key, required this.value, required this.onChanged});
+  final String? value;
+  final ValueChanged<String?> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.council;
+    final main = c.dossiers();
+    if (main.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: DropdownButtonFormField<String?>(
+        isExpanded: true,
+        initialValue: value,
+        decoration: const InputDecoration(labelText: 'Dossier'),
+        items: [
+          const DropdownMenuItem(child: Text('Geen')),
+          for (final d in main) ...[
+            DropdownMenuItem(value: d.subject, child: Text(d.name)),
+            for (final s in c.dossiers(parent: d.subject))
+              DropdownMenuItem(
+                  value: s.subject, child: Text('${d.name}: ${s.name}')),
+          ],
+        ],
+        onChanged: onChanged,
+      ),
+    );
+  }
 }
 
 /// Picks several files at once and adds each as a document on [item], in the

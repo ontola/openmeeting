@@ -9,6 +9,7 @@ import 'package:openmeeting/data/ns.dart';
 import 'package:openmeeting/data/seed.dart';
 import 'package:openmeeting/ui/app.dart';
 import 'package:openmeeting/ui/doc_thumb.dart';
+import 'package:openmeeting/ui/manage.dart';
 import 'package:openmeeting/ui/role.dart';
 
 void main() {
@@ -51,6 +52,34 @@ void main() {
         'Motie: speeltuin Eemdorp blijft',
         'Inloopavond met bewoners',
       ]);
+    });
+
+    test('a concept goes in its dossier when it is published', () async {
+      final d = dossier('Jeugdzorg').subject;
+      final raad = c.gremia.firstWhere((g) => g.kind == GremiumKind.raad);
+      final m = await c.createMeeting(
+          gremium: raad.subject,
+          name: 'Raad',
+          start: DateTime(2026, 11, 20),
+          concept: true);
+      final i = await c.addItem(m, name: 'Wachtlijsten');
+      final doc = await c.addDoc(i, name: 'Notitie', url: 'https://x.nl/a');
+      final later = await c.addDoc(i, name: 'Bijlage', heldBack: true);
+      final closed = await c.addDoc(i, name: 'Casus', secrecy: Secrecy.geheim);
+      for (final s in [i, doc, later, closed]) {
+        await c.fileInDossier(s, d);
+      }
+      expect(c.plannedDossier(doc), d);
+      expect(c.dossiersOf(doc), isEmpty);
+      await c.publish(m);
+      expect(c.dossiersOf(i).single.subject, d);
+      expect(c.dossiersOf(doc).single.subject, d);
+      expect(c.plannedDossier(doc), isNull);
+      expect(c.dossiersOf(later), isEmpty);
+      expect(c.dossiersOf(closed), isEmpty);
+      await c.setHeldBack(later, false);
+      expect(c.dossiersOf(later).single.subject, d);
+      expect(c.dossiersOf(m), isEmpty);
     });
 
     test('sub-themes are under their dossier, not in the list', () {
@@ -246,6 +275,32 @@ void main() {
       await settle(t);
       expect(find.text('Motie: speeltuin Eemdorp blijft'), findsNothing);
       expect(find.text('Inloopavond met bewoners'), findsOneWidget);
+    });
+
+    testWidgets('the clerk picks a dossier for a new document', (t) async {
+      viewAsClerk.value = true;
+      final item = c
+          .agenda(c.meetings
+              .firstWhere((m) =>
+                  c.gremium(m.gremium)?.kind == GremiumKind.raad &&
+                  c.agenda(m.subject).isNotEmpty)
+              .subject)
+          .first;
+      await t.pumpWidget(OpenMeetingApp(council: c));
+      await t.pumpAndSettle();
+      showDocEditor(t.element(find.byType(Scaffold).first), item: item.subject)
+          .ignore();
+      await t.pumpAndSettle();
+      await t.enterText(find.widgetWithText(TextField, 'Titel'), 'Memo');
+      await t.ensureVisible(find.byType(DossierField));
+      await t.tap(find.byType(DossierField));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Jeugdzorg').last);
+      await t.pumpAndSettle();
+      await t.tap(find.text('Toevoegen'));
+      await t.pumpAndSettle();
+      final made = c.docs(item.subject).firstWhere((d) => d.name == 'Memo');
+      expect(c.dossiersOf(made.subject).single.name, 'Jeugdzorg');
     });
 
     testWidgets('the clerk makes a dossier and fills it', (t) async {
