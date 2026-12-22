@@ -18,6 +18,7 @@ part 'agenda.dart';
 part 'dossiers.dart';
 part 'follow_ups.dart';
 part 'file_search.dart';
+part 'my_notes.dart';
 part 'planning.dart';
 
 /// Where a council's data lives: two drives with their own rights.

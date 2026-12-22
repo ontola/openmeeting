@@ -195,4 +195,31 @@ void main() {
     expect(await c.editStrokes(d.subject, 1, shared: false, add: [pen]),
         isNotNull);
   });
+
+  test('my notes: what I annotated, the latest first, not that of others',
+      () async {
+    final d = voorstel();
+    final other = c.all
+        .where((r) => r.isA(OmClass.document) && r.subject != d.subject)
+        .first;
+    final before = c.myNotes.map((n) => n.about.subject).toSet();
+    expect(before, isNot(contains(d.subject)));
+    await c.setStrokes(d.subject, 3, [pen, marker], shared: false);
+    await c.setStrokes(d.subject, 1, [pen], shared: true);
+    await c.setStrokes(other.subject, 1, [], shared: false);
+    final n = c.myNotes.first;
+    expect(n.about.subject, d.subject);
+    expect(n.strokes, 3);
+    expect(n.pages, [1, 3]);
+    await c.postRemark(d.subject, 'Kijk', channel: Channel.prive);
+    expect(
+        c.myNotes.firstWhere((n) => n.about.subject == d.subject).remarks, 1);
+
+    // Erased again: gone from the list, but for the comment.
+    await c.setStrokes(d.subject, 3, [], shared: false);
+    await c.setStrokes(d.subject, 1, [], shared: true);
+    final left = c.myNotes.firstWhere((n) => n.about.subject == d.subject);
+    expect((left.strokes, left.remarks), (0, 1));
+    expect(left.pages, isEmpty);
+  });
 }

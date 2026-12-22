@@ -27,6 +27,7 @@ import 'package:openmeeting/ui/follow_ups.dart';
 import 'package:openmeeting/ui/manage.dart';
 import 'package:openmeeting/ui/meeting_screen.dart';
 import 'package:openmeeting/ui/meldingen_screen.dart';
+import 'package:openmeeting/ui/my_notes.dart';
 import 'package:openmeeting/ui/participants.dart';
 import 'package:openmeeting/ui/people_screen.dart';
 import 'package:openmeeting/ui/planning.dart';
@@ -207,6 +208,11 @@ void screenTests({required bool fits}) {
           c.postRemark(pdf, 'Kijk hier nog naar', channel: Channel.prive));
       await push(t, DocumentScreen.route(pdf));
       await tap(t, find.byTooltip('Opslaan als PDF'));
+    },
+    'Mijn aantekeningen': (t) async {
+      await t.runAsync(() =>
+          c.postRemark(pdf, 'Kijk hier nog naar', channel: Channel.prive));
+      await push(t, MyNotesScreen.route());
     },
     'PDF pen': (t) async {
       await push(t, DocumentScreen.route(pdf));

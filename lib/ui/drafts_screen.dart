@@ -6,6 +6,7 @@ import 'agenda_item_screen.dart';
 import 'common.dart';
 import 'editor/doc_editor.dart';
 import 'manage.dart';
+import 'my_notes.dart';
 import 'remarks.dart';
 import 'role.dart';
 import 'theme.dart';
@@ -25,7 +26,13 @@ class DraftsScreen extends StatelessWidget {
     final clerk = context.clerk;
     final templates = c.councilTemplates;
     return Scaffold(
-      appBar: AppBar(title: const Text('Documenten')),
+      appBar: AppBar(title: const Text('Documenten'), actions: [
+        IconButton(
+          tooltip: 'Mijn aantekeningen',
+          icon: const Icon(Icons.border_color_outlined),
+          onPressed: () => Navigator.of(context).push(MyNotesScreen.route()),
+        ),
+      ]),
       floatingActionButton: FloatingActionButton.extended(
         // Another tab has its own button in the same IndexedStack.
         heroTag: 'new-draft',
