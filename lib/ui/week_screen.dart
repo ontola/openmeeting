@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/models.dart';
 import 'app.dart';
+import 'calendar_item.dart';
 import 'calendar_view.dart';
 import 'common.dart';
 import 'role.dart';
@@ -23,7 +24,7 @@ class _WeekScreenState extends State<WeekScreen> {
   final _todayKey = UniqueKey();
 
   /// Null: the list; otherwise a calendar.
-  CalendarMode? _view;
+  CalendarMode? get _view => calendarMode.value.value;
 
   @override
   Widget build(BuildContext context) {
@@ -105,7 +106,7 @@ class _WeekScreenState extends State<WeekScreen> {
               ),
               _ViewMenu(
                 view: _view,
-                onChanged: (v) => setState(() => _view = v),
+                onChanged: (v) => setState(() => calendarMode.value.set(v)),
               ),
             ],
           ),
@@ -256,7 +257,9 @@ class MeetingTile extends StatelessWidget {
                       const SizedBox(height: 2),
                       Text(
                           [
-                            meeting.location,
+                            if (meeting.kind != CalendarKind.vergadering)
+                              calendarKindLabel(meeting.kind),
+                            if (meeting.location.isNotEmpty) meeting.location,
                             if (docs > 0)
                               '$docs ${docs == 1 ? 'stuk' : 'stukken'}'
                           ].join(' · '),

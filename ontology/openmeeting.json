@@ -462,6 +462,33 @@
     "https://atomicdata.dev/properties/shortname": "published-at"
   },
   {
+    "@id": "https://openmeeting.nl/ns/properties/calendarKind",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/string",
+    "https://atomicdata.dev/properties/description": "Wat het op de kalender is: aankondiging of evenement. Zonder waarde een vergadering.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "calendar-kind"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/signUp",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/boolean",
+    "https://atomicdata.dev/properties/description": "Of leden zich kunnen aanmelden.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "sign-up"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/attends",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/resourceArray",
+    "https://atomicdata.dev/properties/description": "Waarvoor een lid zich heeft aangemeld.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "attends"
+  },
+  {
     "@id": "https://openmeeting.nl/ns/properties/participants",
     "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/resourceArray",
     "https://atomicdata.dev/properties/description": "De deelnemers van een vergadering, als dat niet de leden van het gremium zijn.",

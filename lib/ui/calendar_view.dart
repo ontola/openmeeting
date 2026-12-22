@@ -2,12 +2,30 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../data/models.dart';
+import 'calendar_item.dart';
 import 'common.dart';
 import 'meeting_screen.dart';
 import 'theme.dart';
 import 'week_screen.dart';
 
 enum CalendarMode { dag, week, maand }
+
+/// How somebody looks at the calendar; null is the list.
+class CalendarChoice {
+  CalendarChoice([this.value, this._save]);
+  CalendarMode? value;
+
+  /// Keeps it for the next start; without it, it lasts until the app closes.
+  final void Function(CalendarMode? mode)? _save;
+
+  void set(CalendarMode? mode) {
+    value = mode;
+    _save?.call(mode);
+  }
+}
+
+/// The choice of who is signed in.
+final calendarMode = ValueNotifier(CalendarChoice());
 
 /// Meetings on a calendar: a day or week as a timeline (meetings at the same
 /// time side by side), or a month as a grid. Arrows page, "Vandaag" returns.
@@ -40,6 +58,15 @@ class _CalendarViewState extends State<CalendarView> {
           CalendarMode.maand => DateTime(_anchor.year, _anchor.month + step, 1),
         };
       });
+
+  Future<void> _pick() async {
+    final d = await showDatePicker(
+        context: context,
+        initialDate: _anchor,
+        firstDate: DateTime(1990),
+        lastDate: DateTime(DateTime.now().year + 10));
+    if (d != null) setState(() => _anchor = d);
+  }
 
   String get _title {
     switch (widget.mode) {
@@ -75,11 +102,21 @@ class _CalendarViewState extends State<CalendarView> {
           // Said when the arrows page (WCAG 4.1.3).
           child: Semantics(
             container: true,
-            header: true,
             liveRegion: true,
-            child: Text(_title,
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontWeight: FontWeight.w700)),
+            child: TextButton(
+              onPressed: _pick,
+              style: TextButton.styleFrom(foregroundColor: om.ink),
+              child:
+                  Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                Flexible(
+                  child: Text(_title,
+                      semanticsLabel: '$_title, andere datum kiezen',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontWeight: FontWeight.w700)),
+                ),
+                const Icon(Icons.arrow_drop_down, size: 20),
+              ]),
+            ),
           ),
         ),
         IconButton(
@@ -309,6 +346,7 @@ class _Block extends StatelessWidget {
 /// A meeting in words, for a screen reader on the calendar.
 String meetingLabel(Meeting m, {bool concept = false}) => [
       if (concept) 'Concept',
+      if (m.kind != CalendarKind.vergadering) calendarKindLabel(m.kind),
       m.name,
       fmtDay(m.startsAt),
       m.endsAt == null

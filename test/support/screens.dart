@@ -28,6 +28,7 @@ import 'package:openmeeting/ui/follow_ups.dart';
 import 'package:openmeeting/ui/manage.dart';
 import 'package:openmeeting/ui/meeting_screen.dart';
 import 'package:openmeeting/ui/meldingen_screen.dart';
+import 'package:openmeeting/ui/calendar_view.dart';
 import 'package:openmeeting/ui/documents_list.dart';
 import 'package:openmeeting/ui/my_notes.dart';
 import 'package:openmeeting/ui/secrecy_register.dart';
@@ -106,6 +107,7 @@ void screenTests({required bool fits}) {
 
   tearDown(() {
     viewAsClerk.value = false;
+    calendarMode.value = CalendarChoice();
     c.dispose();
     backend.dispose();
   });
@@ -158,6 +160,20 @@ void screenTests({required bool fits}) {
   Future<void> openRecording(WidgetTester tester, [String? pane]) async {
     await push(tester, RecordingScreen.route(recording().subject, at: 100));
     if (pane != null) await tap(tester, find.textContaining(pane));
+  }
+
+  /// An event I signed up for.
+  Future<String> event() async {
+    final m = await c.createMeeting(
+        gremium: c.gremia.firstWhere((g) => g.name == 'Gemeenteraad').subject,
+        name: 'Werkbezoek zonnepark',
+        start: DateTime.now().add(const Duration(days: 3)),
+        location: 'Eemweg 12',
+        kind: CalendarKind.evenement,
+        text: 'We vertrekken met de bus vanaf het gemeentehuis.',
+        signUp: true);
+    await c.signUp(m, true);
+    return m;
   }
 
   /// A geheim document with a term that passed, on an item with another.
@@ -304,6 +320,15 @@ void screenTests({required bool fits}) {
       await t.pumpAndSettle(_step);
     },
     'Stukken per soort': (t) => push(t, DocumentsListScreen.route()),
+    'Evenement': (t) async {
+      final m = (await t.runAsync(event))!;
+      await push(t, MeetingScreen.route(m));
+    },
+    'Evenement bewerken': (t) async {
+      viewAsClerk.value = true;
+      final m = (await t.runAsync(event))!;
+      await push(t, MeetingEditor.route(m));
+    },
     'Wie is wie': (t) => push(t, WhoScreen.route()),
     'Profiel': (t) => push(t, ProfileScreen.ofMember(c.drives.me)),
     'Stemgedrag fractie': (t) => push(t, ProfileScreen.ofParty(c.me.party)),
@@ -502,6 +527,7 @@ void screenTests({required bool fits}) {
             await open(tester);
             before = cutOff();
             await tester.pumpWidget(const SizedBox());
+            calendarMode.value = CalendarChoice();
             viewAsClerk.value = false;
           }
           await pumpApp(tester, size, textScale: scale);

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/models.dart';
 import '../data/ns.dart';
 import 'agenda_item_screen.dart';
+import 'calendar_item.dart';
 import 'common.dart';
 import 'decisions_screen.dart';
 import 'doc_thumb.dart';
@@ -41,7 +42,8 @@ class _MeetingScreenState extends State<MeetingScreen> {
       return const Scaffold(
           body: Center(child: Text('Deze vergadering bestaat niet meer.')));
     }
-    final wide = MediaQuery.sizeOf(context).width >= 900;
+    final event = m.kind != CalendarKind.vergadering;
+    final wide = !event && MediaQuery.sizeOf(context).width >= 900;
     final items = c.agenda(m.subject);
     final selected = _selected ??
         (wide
@@ -95,7 +97,9 @@ class _MeetingScreenState extends State<MeetingScreen> {
                     : AgendaItemPane(key: ValueKey(selected), item: selected),
               ),
             ])
-          : list,
+          : event
+              ? Readable(child: list)
+              : list,
     );
   }
 }
@@ -165,6 +169,9 @@ class _AgendaList extends StatelessWidget {
                     Text(g?.name ?? '',
                         style: TextStyle(
                             fontWeight: FontWeight.w700, color: om.muted)),
+                    if (meeting.kind != CalendarKind.vergadering)
+                      Tag(calendarKindLabel(meeting.kind),
+                          icon: Icons.event_outlined, color: om.ink),
                     if (g?.kind == GremiumKind.fractie)
                       Tag('Besloten',
                           icon: Icons.lock_outline,
@@ -194,6 +201,11 @@ class _AgendaList extends StatelessWidget {
           if (meeting.location.isNotEmpty)
             Text(meeting.location, style: TextStyle(color: om.muted)),
           ParticipantsButton(meeting: meeting),
+          if (meeting.description.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(meeting.description, style: const TextStyle(height: 1.45)),
+          ],
+          CalendarActions(meeting: meeting),
           DossierLinks(about: meeting.subject),
           if (g != null && g.secret)
             Padding(
@@ -232,50 +244,56 @@ class _AgendaList extends StatelessWidget {
             const SizedBox(height: 12),
             RecordingCard(recording: r),
           ],
-          const SectionTitle('Agenda'),
-          Card(
-            clipBehavior: Clip.antiAlias,
-            child: Column(children: [
-              if (editing)
-                // The clerk drags an item to its place; its sub-items go
-                // along. The menu has up and down for who cannot drag.
-                ReorderableListView(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  buildDefaultDragHandles: false,
-                  onReorderItem: (from, to) => act(context,
-                      () => c.moveItem(groups[from].first.subject, to - from)),
-                  children: [
-                    for (final (n, group) in groups.indexed)
-                      Column(key: ValueKey(group.first.subject), children: [
-                        if (n > 0) const Divider(),
-                        for (final (k, i) in group.indexed) ...[
-                          if (k > 0) const Divider(),
-                          row(i, drag: k == 0 ? n : null),
-                        ],
-                      ]),
+          if (meeting.kind == CalendarKind.vergadering || items.isNotEmpty) ...[
+            const SectionTitle('Agenda'),
+            Card(
+              clipBehavior: Clip.antiAlias,
+              child: Column(children: [
+                if (editing)
+                  // The clerk drags an item to its place; its sub-items go
+                  // along. The menu has up and down for who cannot drag.
+                  ReorderableListView(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    buildDefaultDragHandles: false,
+                    onReorderItem: (from, to) => act(
+                        context,
+                        () =>
+                            c.moveItem(groups[from].first.subject, to - from)),
+                    children: [
+                      for (final (n, group) in groups.indexed)
+                        Column(key: ValueKey(group.first.subject), children: [
+                          if (n > 0) const Divider(),
+                          for (final (k, i) in group.indexed) ...[
+                            if (k > 0) const Divider(),
+                            row(i, drag: k == 0 ? n : null),
+                          ],
+                        ]),
+                    ],
+                  )
+                else
+                  for (final (n, i) in items.indexed) ...[
+                    if (n > 0) const Divider(),
+                    row(i),
                   ],
-                )
-              else
-                for (final (n, i) in items.indexed) ...[
-                  if (n > 0) const Divider(),
-                  row(i),
+                if (editing || items.isEmpty) ...[
+                  if (items.isNotEmpty) const Divider(),
+                  ListTile(
+                    leading: Icon(Icons.playlist_add, color: om.seal),
+                    title: Text('Agendapunt toevoegen',
+                        style: TextStyle(
+                            color: om.seal, fontWeight: FontWeight.w700)),
+                    onTap: () =>
+                        showItemEditor(context, meeting: meeting.subject),
+                  ),
                 ],
-              if (editing || items.isEmpty) ...[
-                if (items.isNotEmpty) const Divider(),
-                ListTile(
-                  leading: Icon(Icons.playlist_add, color: om.seal),
-                  title: Text('Agendapunt toevoegen',
-                      style: TextStyle(
-                          color: om.seal, fontWeight: FontWeight.w700)),
-                  onTap: () =>
-                      showItemEditor(context, meeting: meeting.subject),
-                ),
-              ],
-            ]),
-          ),
+              ]),
+            ),
+          ],
           if (editing || loose.isNotEmpty) ...[
-            const SectionTitle('Stukken bij de vergadering'),
+            SectionTitle(meeting.kind == CalendarKind.vergadering
+                ? 'Stukken bij de vergadering'
+                : 'Stukken'),
             Card(
               clipBehavior: Clip.antiAlias,
               child: Column(children: [
@@ -287,7 +305,10 @@ class _AgendaList extends StatelessWidget {
                   if (loose.isNotEmpty) const Divider(),
                   ListTile(
                     leading: Icon(Icons.note_add_outlined, color: om.seal),
-                    title: Text('Stuk zonder agendapunt',
+                    title: Text(
+                        meeting.kind == CalendarKind.vergadering
+                            ? 'Stuk zonder agendapunt'
+                            : 'Stuk toevoegen',
                         style: TextStyle(
                             color: om.seal, fontWeight: FontWeight.w700)),
                     onTap: () => showDocEditor(context, item: meeting.subject),

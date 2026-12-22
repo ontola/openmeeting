@@ -304,6 +304,21 @@ class _Seeder {
         '64 technische vragen van vijf fracties, met de antwoorden van het college.');
     await item(gr, '5', 'Sluiting', ItemKindName.kop, n++);
 
+    // An event members can sign up for.
+    await make(meetings, [
+      AtomicNs.meeting
+    ], {
+      Props.name: 'Werkbezoek Zonnepark De Hooge Weide',
+      OmProp.calendarKind: CalendarKind.evenement.name,
+      OmProp.gremium: LinkValue(raad),
+      OmProp.startsAt: day(3, 14),
+      OmProp.endsAt: day(3, 16, 30),
+      OmProp.location: 'Verzamelen bij het gemeentehuis',
+      Props.description: 'Rondleiding over het terrein met de initiatiefnemer '
+          'en omwonenden. Trek stevige schoenen aan.',
+      OmProp.signUp: true,
+    });
+
     // Commissie Samenleving, last week, ended.
     final cs = await meeting(meetings, samenleving, 'Commissie Samenleving',
         day(-6, 19, 30), day(-6, 22), 'Raadzaal, gemeentehuis Eemdal',

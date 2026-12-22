@@ -158,6 +158,15 @@ class Meeting extends View {
   DateTime? get endsAt => time(OmProp.endsAt);
   String get location => text(OmProp.location);
 
+  /// A meeting with an agenda, or something else on the calendar.
+  CalendarKind get kind =>
+      CalendarKind.values.firstWhere((k) => k.name == text(OmProp.calendarKind),
+          orElse: () => CalendarKind.vergadering);
+
+  /// Whether members can sign up for it.
+  bool get signUp =>
+      switch (r.get(OmProp.signUp)) { BooleanValue b => b.value, _ => false };
+
   /// Openbaar (default), besloten (the council) or geheim (only its
   /// participants), as the clerk chose. Use `Council.secrecyOfMeeting` for
   /// what applies.
@@ -172,6 +181,10 @@ class Meeting extends View {
           ? MeetingState.ended
           : MeetingState.planned;
 }
+
+/// What is on the calendar: a meeting with its agenda, the announcement of a
+/// gathering, or another event.
+enum CalendarKind { vergadering, aankondiging, evenement }
 
 enum ItemKind { kop, hamerstuk, bespreekpunt }
 

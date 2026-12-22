@@ -120,6 +120,16 @@ abstract final class OmProp {
   /// They are the readers of a geheim meeting; else it gives nobody rights.
   static const participants = '${_p}participants';
 
+  /// What it is on the calendar: `aankondiging` or `evenement`. Without it,
+  /// a meeting with an agenda.
+  static const calendarKind = '${_p}calendarKind';
+
+  /// Whether members can sign up for it.
+  static const signUp = '${_p}signUp';
+
+  /// On a member's claim: what they signed up for.
+  static const attends = '${_p}attends';
+
   /// Only `geannuleerd` is stored; gepland and gehouden follow from
   /// meetingEndedAt.
   static const meetingStatus = '${_p}meetingStatus';

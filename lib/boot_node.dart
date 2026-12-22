@@ -19,6 +19,7 @@ import 'data/recent_searches.dart';
 import 'data/seed.dart';
 import 'push.dart';
 import 'ui/app.dart';
+import 'ui/calendar_view.dart';
 import 'ui/role.dart';
 import 'ui/theme.dart';
 
@@ -353,6 +354,7 @@ class _NodeAppState extends State<NodeApp> {
       }
     }
     _loadSearches(agent);
+    _loadCalendar(agent);
     viewAsClerk.value = council.myAccess == MemberAccess.griffie;
     _set(_Phase.ready, council: council);
   }
@@ -379,6 +381,27 @@ class _NodeAppState extends State<NodeApp> {
             debugPrint('[openmeeting] searches: $e');
           }
         });
+  }
+
+  /// How [agent] looked at the calendar last, as with the searches.
+  void _loadCalendar(String agent) {
+    final name = agent.replaceAll(RegExp(r'[^A-Za-z0-9]+'), '_');
+    final file = File('${widget.dir.path}/calendar-$name.txt');
+    CalendarMode? before;
+    try {
+      if (file.existsSync()) {
+        before = CalendarMode.values.asNameMap()[file.readAsStringSync()];
+      }
+    } catch (e) {
+      debugPrint('[openmeeting] calendar: $e');
+    }
+    calendarMode.value = CalendarChoice(before, (mode) {
+      try {
+        file.writeAsStringSync(mode?.name ?? '');
+      } catch (e) {
+        debugPrint('[openmeeting] calendar: $e');
+      }
+    });
   }
 
   /// Puts this device's push endpoint in my Inbox, now and when the

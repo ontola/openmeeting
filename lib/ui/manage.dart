@@ -5,6 +5,7 @@ import 'package:pdfrx/pdfrx.dart';
 import '../data/council.dart';
 import '../data/models.dart';
 import 'agenda_tools.dart';
+import 'calendar_item.dart';
 import 'common.dart';
 import 'decisions_screen.dart';
 import 'participants.dart';
@@ -36,6 +37,9 @@ class _MeetingEditorState extends State<MeetingEditor> {
   /// Who the clerk picked; null is the members of the gremium.
   List<String>? _participants;
   Secrecy _secrecy = Secrecy.openbaar;
+  CalendarKind _kind = CalendarKind.vergadering;
+  final _text = TextEditingController();
+  bool _signUp = false;
   late DateTime _day;
   TimeOfDay _start = const TimeOfDay(hour: 20, minute: 0);
   TimeOfDay? _end = const TimeOfDay(hour: 22, minute: 0);
@@ -63,6 +67,9 @@ class _MeetingEditorState extends State<MeetingEditor> {
       _location.text = m.location;
       _gremium = m.gremium;
       _secrecy = m.secrecy;
+      _kind = m.kind;
+      _text.text = m.description;
+      _signUp = m.signUp;
       _participants = m.participants.isEmpty ? null : m.participants;
       _day = DateTime(m.startsAt.year, m.startsAt.month, m.startsAt.day);
       _start = TimeOfDay.fromDateTime(m.startsAt);
@@ -80,6 +87,7 @@ class _MeetingEditorState extends State<MeetingEditor> {
   void dispose() {
     _name.dispose();
     _location.dispose();
+    _text.dispose();
     super.dispose();
   }
 
@@ -128,8 +136,13 @@ class _MeetingEditorState extends State<MeetingEditor> {
               location: _location.text,
               participants: _participants,
               secrecy: secrecy ?? Secrecy.openbaar,
+              kind: _kind,
+              text: _text.text,
+              signUp: _signUp,
               concept: concept);
-          if (_standard) await c.addStandardAgenda(made);
+          if (_standard && _kind == CalendarKind.vergadering) {
+            await c.addStandardAgenda(made);
+          }
           first ??= made;
         }
         subject = first!;
@@ -142,7 +155,10 @@ class _MeetingEditorState extends State<MeetingEditor> {
             end: end,
             location: _location.text,
             participants: _participants ?? const [],
-            secrecy: secrecy);
+            secrecy: secrecy,
+            kind: _kind,
+            text: _text.text,
+            signUp: _signUp);
       }
       if (mounted) Navigator.of(context).pop(subject);
     } catch (e) {
@@ -185,6 +201,17 @@ class _MeetingEditorState extends State<MeetingEditor> {
                   style: Theme.of(context).textTheme.titleLarge)),
               const SizedBox(height: 16),
             ],
+            DropdownButtonFormField<CalendarKind>(
+              isExpanded: true,
+              initialValue: _kind,
+              decoration: const InputDecoration(labelText: 'Soort'),
+              items: [
+                for (final k in CalendarKind.values)
+                  DropdownMenuItem(value: k, child: Text(calendarKindLabel(k))),
+              ],
+              onChanged: (k) => setState(() => _kind = k ?? _kind),
+            ),
+            const SizedBox(height: 16),
             DropdownButtonFormField<String>(
               isExpanded: true,
               initialValue: _gremium,
@@ -296,6 +323,20 @@ class _MeetingEditorState extends State<MeetingEditor> {
                   labelText: 'Locatie', hintText: 'Raadzaal, of online'),
             ),
             const SizedBox(height: 16),
+            TextField(
+              controller: _text,
+              minLines: 2,
+              maxLines: 8,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: const InputDecoration(labelText: 'Toelichting'),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Leden kunnen zich aanmelden'),
+              value: _signUp,
+              onChanged: (on) => setState(() => _signUp = on),
+            ),
+            const SizedBox(height: 16),
             _PickerField(
               icon: Icons.groups_outlined,
               label: 'Deelnemers',
@@ -367,7 +408,7 @@ class _MeetingEditorState extends State<MeetingEditor> {
                     style: TextStyle(color: om.muted, fontSize: 13)),
               ],
               if (c.gremium(_gremium)?.standardAgenda case final s?
-                  when s.isNotEmpty)
+                  when s.isNotEmpty && _kind == CalendarKind.vergadering)
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text('Standaardagenda gebruiken'),
@@ -378,11 +419,15 @@ class _MeetingEditorState extends State<MeetingEditor> {
             ],
             const SizedBox(height: 20),
             Text(
-                _asConcept(context)
-                    ? 'De vergadering begint als concept, dat alleen de griffie '
-                        'ziet. Je voegt daarna agendapunten en stukken toe en '
-                        'publiceert als alles klaar is.'
-                    : 'Agendapunten en stukken voeg je daarna toe in de vergadering.',
+                _kind != CalendarKind.vergadering
+                    ? _asConcept(context)
+                        ? 'Dit begint als concept, dat alleen de griffie ziet.'
+                        : 'Stukken voeg je daarna toe.'
+                    : _asConcept(context)
+                        ? 'De vergadering begint als concept, dat alleen de griffie '
+                            'ziet. Je voegt daarna agendapunten en stukken toe en '
+                            'publiceert als alles klaar is.'
+                        : 'Agendapunten en stukken voeg je daarna toe in de vergadering.',
                 style: TextStyle(color: om.muted)),
           ]),
         ),
@@ -457,6 +502,7 @@ class MeetingMenu extends StatelessWidget {
     final cancelled = meeting.state == MeetingState.cancelled;
     final ended = meeting.state == MeetingState.ended;
     final concept = c.isConcept(meeting.subject);
+    final agenda = meeting.kind == CalendarKind.vergadering;
     return PopupMenuButton<void Function()>(
       tooltip: 'Vergadering beheren',
       icon: const Icon(Icons.more_vert),
@@ -468,13 +514,14 @@ class MeetingMenu extends StatelessWidget {
           child: const ListTile(
               leading: Icon(Icons.edit_outlined), title: Text('Bewerken')),
         ),
-        PopupMenuItem(
-          value: () => showItemEditor(context, meeting: meeting.subject),
-          child: const ListTile(
-              leading: Icon(Icons.playlist_add),
-              title: Text('Agendapunt toevoegen')),
-        ),
-        if (!ended)
+        if (agenda)
+          PopupMenuItem(
+            value: () => showItemEditor(context, meeting: meeting.subject),
+            child: const ListTile(
+                leading: Icon(Icons.playlist_add),
+                title: Text('Agendapunt toevoegen')),
+          ),
+        if (agenda && !ended)
           PopupMenuItem(
             value: () => showCopyItems(context, meeting.subject),
             child: const ListTile(
@@ -496,13 +543,14 @@ class MeetingMenu extends StatelessWidget {
                 title: Text('Publiceren')),
           )
         else ...[
-          PopupMenuItem(
-            value: () => Navigator.of(context)
-                .push(DecisionsScreen.route(meeting.subject)),
-            child: const ListTile(
-                leading: Icon(Icons.task_alt),
-                title: Text('Besluiten vastleggen')),
-          ),
+          if (agenda)
+            PopupMenuItem(
+              value: () => Navigator.of(context)
+                  .push(DecisionsScreen.route(meeting.subject)),
+              child: const ListTile(
+                  leading: Icon(Icons.task_alt),
+                  title: Text('Besluiten vastleggen')),
+            ),
           if (ended)
             PopupMenuItem(
               value: () =>

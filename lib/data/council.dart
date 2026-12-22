@@ -15,6 +15,7 @@ import 'rights.dart';
 import 'templates.dart';
 
 part 'agenda.dart';
+part 'calendar_items.dart';
 part 'dossiers.dart';
 part 'follow_ups.dart';
 part 'file_search.dart';
@@ -1421,6 +1422,9 @@ class Council extends ChangeNotifier {
     String location = '',
     List<String>? participants,
     Secrecy secrecy = Secrecy.openbaar,
+    CalendarKind kind = CalendarKind.vergadering,
+    String text = '',
+    bool signUp = false,
     bool concept = false,
   }) async {
     final home = concept
@@ -1436,6 +1440,9 @@ class Council extends ChangeNotifier {
         OmProp.participants: own,
       if (secrecy != Secrecy.openbaar) OmProp.secrecy: secrecy.name,
       if (secrecy == Secrecy.geheim) OmProp.secrecySince: DateTime.now(),
+      if (kind != CalendarKind.vergadering) OmProp.calendarKind: kind.name,
+      if (text.trim().isNotEmpty) Props.description: text.trim(),
+      if (signUp) OmProp.signUp: true,
     });
     return r.subject;
   }
@@ -1452,6 +1459,9 @@ class Council extends ChangeNotifier {
     String location = '',
     List<String>? participants,
     Secrecy? secrecy,
+    CalendarKind? kind,
+    String? text,
+    bool? signUp,
   }) async {
     final r = _all[meeting];
     if (r == null) return;
@@ -1476,6 +1486,19 @@ class Council extends ChangeNotifier {
       r.remove(OmProp.location);
     } else {
       r.set(OmProp.location, location.trim());
+    }
+    if (kind != null) {
+      kind == CalendarKind.vergadering
+          ? r.remove(OmProp.calendarKind)
+          : r.set(OmProp.calendarKind, kind.name);
+    }
+    if (text != null) {
+      text.trim().isEmpty
+          ? r.remove(Props.description)
+          : r.set(Props.description, text.trim());
+    }
+    if (signUp != null) {
+      signUp ? r.set(OmProp.signUp, true) : r.remove(OmProp.signUp);
     }
     await _saveMeeting(r);
     await _closeSecrecy(r);
@@ -1536,7 +1559,8 @@ class Council extends ChangeNotifier {
     final items = agenda(meeting);
     return [
       if (m.location.isEmpty) const Gap(GapKind.location),
-      if (items.isEmpty) const Gap(GapKind.agenda),
+      if (items.isEmpty && m.kind == CalendarKind.vergadering)
+        const Gap(GapKind.agenda),
       for (final i in items) ...[
         if (i.kind != ItemKind.kop && docs(i.subject).isEmpty)
           Gap(GapKind.documents, item: i),
