@@ -514,6 +514,8 @@ class _PdfScreenState extends State<PdfScreen> {
     final d = c.doc(widget.doc);
     final params = PdfViewerParams(
       backgroundColor: om.line,
+      // The last page too opens at its top, where the reading starts.
+      pageAnchorEnd: PdfPageAnchor.top,
       // Flat pages on the grey: no drop shadow.
       pageDropShadow: null,
       // Flinging keeps its momentum, as in any list on the platform.
