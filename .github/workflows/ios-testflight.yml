@@ -14,7 +14,7 @@ on:
       atomic_server_ref:
         description: Atomic Server branch, tag or commit to build alongside OpenMeeting
         required: true
-        default: claude/project-thread-j14ke2
+        default: develop
         type: string
 
 permissions:
@@ -48,7 +48,7 @@ jobs:
         id: atomic
         with:
           repository: ontola/atomic-server
-          ref: ${{ inputs.atomic_server_ref || 'claude/project-thread-j14ke2' }}
+          ref: ${{ inputs.atomic_server_ref || 'develop' }}
           path: atomic-server
           persist-credentials: false
 

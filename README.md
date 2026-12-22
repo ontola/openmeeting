@@ -119,13 +119,8 @@ De app verwacht atomic-server naast deze map (`../atomic-server`), voor de
 packages `atomic_sync`, `atomic_sync_flutter`, `atomic_sync_ui` en
 `atomic_embed`.
 
-Let op: `atomic_embed` (de documenteditor en het gesprek in een web view),
-reacties, lijsten met undo en het LiveKit-token via het account staan nog niet
-op `develop` van atomic-server, maar op de branch
-`claude/project-thread-j14ke2` (develop met
-[#2438](https://github.com/ontola/atomic-server/pull/2438) en
-[#2626](https://github.com/ontola/atomic-server/pull/2626) erin). Check die
-branch uit in `../atomic-server` tot hij op `develop` staat.
+Check in `../atomic-server` de branch `develop` uit; daar staat alles wat de
+app nodig heeft.
 
 ```sh
 flutter run -d <telefoon>                                      # lokale Atomic-node

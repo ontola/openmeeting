@@ -10,7 +10,7 @@ site="$(cd "$(dirname "$0")" && pwd)"
 app="$(cd "$site/.." && pwd)"
 flutter_version="${FLUTTER_VERSION:-3.44.7}"
 # Dezelfde atomic-server-versie als de store-workflows.
-atomic_ref="${ATOMIC_SERVER_REF:-claude/project-thread-j14ke2}"
+atomic_ref="${ATOMIC_SERVER_REF:-develop}"
 work="${DEMO_WORK_DIR:-$app/.demo-build}"
 mkdir -p "$work"
 

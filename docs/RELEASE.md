@@ -32,7 +32,7 @@ gh workflow run android-play.yml -R ontola/openmeeting --ref main \
   -f ref=main -f atomic_server_ref="$atomic_ref"
 ```
 
-De standaard voor `atomic_server_ref` is `claude/project-thread-j14ke2`: `develop` met de nog niet opgenomen pull requests waar de app op leunt (onder meer `packages/atomic_embed`), en met de pakketnamen van `develop` (`atomic_sync`, `atomic_sync_flutter`, `atomic_sync_ui`). De workflows geven ondertekengegevens alleen vrij bij een handmatige run van de actuele `main` met de gecontroleerde Atomic-commit. De commit in de controle is nog die van de oude branch met de oude pakketnamen, dus een ondertekende build vraagt eerst een beoordeelde SHA van de nieuwe branch in beide workflows. Zet het standaardveld op `develop` zodra die pull requests daar zijn opgenomen en verifieer de nieuwe broncombinatie.
+De standaard voor `atomic_server_ref` is `develop`, met de pakketnamen `atomic_sync`, `atomic_sync_flutter`, `atomic_sync_ui` en `atomic_embed`. De workflows geven ondertekengegevens alleen vrij bij een handmatige run van de actuele `main` met de gecontroleerde Atomic-commit. De commit in de controle is nog die van de oude branch met de oude pakketnamen, dus een ondertekende build vraagt eerst een beoordeelde SHA van `develop` in beide workflows.
 
 | Resultaat in de samenvatting van de run | Vervolg |
 | --- | --- |
