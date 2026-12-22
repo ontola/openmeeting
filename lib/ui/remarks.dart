@@ -688,6 +688,11 @@ class _BubbleState extends State<_Bubble> {
   VoidCallback get onEdit => widget.onEdit;
   bool get highlight => widget.highlight;
 
+  bool _onOld(BuildContext context) {
+    final d = context.council.doc(remark.about);
+    return d != null && context.council.isOnOldVersion(d, remark);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -759,7 +764,8 @@ class _BubbleState extends State<_Bubble> {
                           if (r.spot case final spot?)
                             Semantics(
                                 button: widget.onSpot != null,
-                                label: 'Plek op bladzijde ${spot.page}',
+                                label: 'Plek op bladzijde ${spot.page}'
+                                    '${_onOld(context) ? ' van een vorige versie' : ''}',
                                 excludeSemantics: true,
                                 onTap: widget.onSpot == null
                                     ? null
@@ -779,7 +785,9 @@ class _BubbleState extends State<_Bubble> {
                                           Icon(Icons.place_outlined,
                                               size: 13, color: om.seal),
                                           const SizedBox(width: 2),
-                                          Text('blz. ${spot.page}',
+                                          Text(
+                                              'blz. ${spot.page}'
+                                              '${_onOld(context) ? ', vorige versie' : ''}',
                                               style: TextStyle(
                                                   fontSize: 12,
                                                   color: om.seal,

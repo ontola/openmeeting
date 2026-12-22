@@ -693,6 +693,24 @@
     "https://atomicdata.dev/properties/shortname": "dossieronderdeel"
   },
   {
+    "@id": "https://openmeeting.nl/ns/properties/previousFile",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/atomicURL",
+    "https://atomicdata.dev/properties/description": "De vorige versie van dit bestand bij hetzelfde stuk.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "previous-file"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/replacedAt",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/timestamp",
+    "https://atomicdata.dev/properties/description": "Wanneer dit bestand de vorige versie verving.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "replaced-at"
+  },
+  {
     "@id": "https://openmeeting.nl/ns/properties/plannedDossier",
     "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/atomicURL",
     "https://atomicdata.dev/properties/description": "Het dossier waar een concept in komt zodra de griffie het publiceert.",

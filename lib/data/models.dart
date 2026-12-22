@@ -650,6 +650,9 @@ class Annotations extends View {
   bool get shared => to != Audience.prive;
   String? get about => link(OmProp.about);
   String? get author => link(OmProp.author);
+
+  /// The version of the document's file it was drawn on.
+  String? get file => link(OmProp.file);
   int get page => View._int(r.get(OmProp.page)) ?? 1;
   List<CanvasStroke> get strokes =>
       CanvasStroke.listFromJson(r.getJson(CanvasNs.strokeData));

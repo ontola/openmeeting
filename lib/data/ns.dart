@@ -288,6 +288,10 @@ abstract final class OmProp {
   /// them it uses the dossier's name.
   static const searchTerms = '${_p}searchTerms';
 
+  /// On a file: the version of the document it took the place of, and when.
+  static const previousFile = '${_p}previousFile';
+  static const replacedAt = '${_p}replacedAt';
+
   /// On what is still a concept: the dossier it goes in once published. The
   /// dossier itself is for the whole council, so it says nothing before that.
   static const plannedDossier = '${_p}plannedDossier';

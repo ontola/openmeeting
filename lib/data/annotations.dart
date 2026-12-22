@@ -34,6 +34,18 @@ class CanvasStroke {
   /// A marker stroke: see-through, drawn under the text.
   bool get isMarker => !isNote && (color >>> 24) < 0xFF;
 
+  /// The page area it covers, without its width.
+  Rect get bounds => path
+      .skip(1)
+      .fold(path.first & Size.zero, (r, p) => r.expandToInclude(p & Size.zero));
+
+  CanvasStroke shifted(Offset by) => CanvasStroke(
+      color: color,
+      width: width,
+      path: [for (final p in path) p + by],
+      text: text,
+      size: size);
+
   static const hairline = 0.01;
   static const noteColor = 0xFFF2C94C;
 

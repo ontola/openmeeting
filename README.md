@@ -20,6 +20,8 @@ Website: **[openmeeting.eu](https://openmeeting.eu)** · Demo aanvragen: [info@o
   een notitie op een plek in het stuk, voor uzelf, de fractie of personen die u
   kiest. Opslaan als PDF met de aantekeningen die u kiest, ook om af te drukken,
   en een overzicht van alles waar u iets bij schreef.
+  Komt er een nieuwe versie van het stuk, dan gaan aantekeningen mee waar de
+  tekst gelijk is gebleven. De rest blijft op de vorige versie staan.
 - **Bewaarde stukken**, voor uzelf en voor de fractie.
 - **Stemmen** op voorstellen en moties, elke stem digitaal ondertekend.
 - **Fractieoverleg** bij elk stuk, alleen zichtbaar voor de eigen fractie.

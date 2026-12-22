@@ -169,7 +169,12 @@ class PdfScreen extends StatefulWidget {
       this.panelBadge = false,
       this.focus,
       this.page = 1,
+      this.version,
       this.actions = const []});
+
+  /// An earlier file of the document, to read with what was written on it;
+  /// null for the one there now.
+  final String? version;
 
   /// The page it opens at.
   final int page;
@@ -188,6 +193,10 @@ class PdfScreen extends StatefulWidget {
 
   static Route<void> route(String doc, PdfSource source) =>
       MaterialPageRoute(builder: (_) => PdfScreen(doc: doc, source: source));
+
+  static Route<void> versionRoute(String doc, String file) => MaterialPageRoute(
+      builder: (_) =>
+          PdfScreen(doc: doc, source: PdfSource.file(file), version: file));
 
   @override
   State<PdfScreen> createState() => _PdfScreenState();
@@ -253,10 +262,122 @@ class _PdfScreenState extends State<PdfScreen> {
 
   bool get _drawing => _tool != InkTool.lezen;
 
+  /// What was written on earlier versions, with its place on this one, and
+  /// what that was found for.
+  CarriedMarks? _marks;
+  Object? _marksFor;
+  bool _carrying = false;
+
+  /// The versions whose lost annotations were waved away, while the app runs.
+  static final _seen = <String>{};
+
+  void _findMarks(Council c, Doc? d) {
+    if (d == null || widget.version != null) return;
+    final key = !c.hasOldMarks(d)
+        ? d.file
+        : Object.hashAll([
+            d.file,
+            for (final a in c.annotations(d.subject))
+              if (c.versionOf(d, a) != d.file) ...[a.subject, a.strokes.length],
+            for (final r in c.remarks(d.subject))
+              if (c.isOnOldVersion(d, r)) r.id,
+          ]);
+    if (key == _marksFor) return;
+    _marksFor = key;
+    unawaited(c.carriedMarks(d).then((marks) async {
+      if (!mounted || _marksFor != key) return;
+      if (marks != null) {
+        setState(() => _marks = marks);
+        return;
+      }
+      // A version is still on its way from another device.
+      await Future<void>.delayed(const Duration(seconds: 5));
+      if (mounted && _marksFor == key) setState(() => _marksFor = null);
+    }));
+  }
+
+  /// Where [r] is on the version shown; null when it has no place there.
+  PdfSpot? _spotOf(Remark r) {
+    final c = context.council;
+    final d = c.doc(widget.doc);
+    if (r.spot == null || d == null) return r.spot;
+    if (widget.version case final version?) {
+      return c.versionOfRemark(d, r) == version ? r.spot : null;
+    }
+    return c.isOnOldVersion(d, r) ? _marks?.spots[r.id] : r.spot;
+  }
+
+  void _openVersion(String file) =>
+      Navigator.of(context).push(PdfScreen.versionRoute(widget.doc, file));
+
+  Future<void> _carryOver(Doc d, CarriedMarks marks) async {
+    setState(() => _carrying = true);
+    final c = context.council;
+    final messenger = ScaffoldMessenger.of(context);
+    await act(context, () async {
+      final n = await c.carryOver(d, marks);
+      messenger.showSnackBar(SnackBar(
+          content: Text(n == 1
+              ? '1 aantekening staat nu op deze versie.'
+              : '$n aantekeningen staan nu op deze versie.')));
+    });
+    if (mounted) setState(() => _carrying = false);
+  }
+
+  /// Offers to bring my annotations along to a new version, and leads to the
+  /// ones that have no place on it.
+  Widget? _versionBar(BuildContext context, Doc? d) {
+    final marks = _marks;
+    if (d == null || marks == null || widget.version != null) return null;
+    final c = context.council;
+    final om = context.om;
+    final allowed = {Audience.prive, ...c.strokeAudiences(d.subject)};
+    final can = marks.mine.where((m) => allowed.contains(m.$1.to)).length;
+    final lost = marks.lost.values.fold(0, (a, b) => a + b);
+    final old = marks.lost.keys.firstOrNull;
+    if (can == 0 && (old == null || _seen.contains(d.file))) return null;
+    String count(int n) => n == 1 ? '1 aantekening' : '$n aantekeningen';
+    return Material(
+      color: om.card,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+        child: Wrap(
+            spacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Semantics(
+                liveRegion: true,
+                child: Text([
+                  if (can > 0)
+                    'Dit is een nieuwe versie. ${count(can)} van jou '
+                        '${can == 1 ? 'kan' : 'kunnen'} mee.',
+                  if (lost > 0)
+                    '${count(lost)} ${lost == 1 ? 'blijft' : 'blijven'} op de '
+                        'vorige versie, omdat de tekst is veranderd.',
+                ].join(' ')),
+              ),
+              if (can > 0)
+                TextButton(
+                    onPressed: _carrying ? null : () => _carryOver(d, marks),
+                    child: const Text('Meenemen')),
+              if (old != null)
+                TextButton(
+                    onPressed: () => _openVersion(old),
+                    child: const Text('Vorige versie')),
+              if (can == 0)
+                TextButton(
+                    onPressed: () => setState(() => _seen.add(d.file!)),
+                    child: const Text('Sluiten')),
+            ]),
+      ),
+    );
+  }
+
   bool _othersAnnotated(BuildContext context) {
     final c = context.council;
-    return c.annotations(widget.doc).any(
-        (a) => a.shared && a.author != c.drives.me && a.strokes.isNotEmpty);
+    return (_marks?.others.isNotEmpty ?? false) ||
+        c.annotationsOn(widget.doc).any(
+            (a) => a.shared && a.author != c.drives.me && a.strokes.isNotEmpty);
   }
 
   List<CanvasStroke> _myStrokes(int page, Audience to) =>
@@ -473,7 +594,18 @@ class _PdfScreenState extends State<PdfScreen> {
 
   /// Shows the spot of a comment placed on the PDF, its pin marked.
   void _goToSpot(Remark r) {
-    final spot = r.spot;
+    final spot = _spotOf(r);
+    if (spot == null && r.spot != null) {
+      final d = context.council.doc(widget.doc);
+      final file = d == null ? null : context.council.versionOfRemark(d, r);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: const Text('Deze plek staat alleen in een andere versie.'),
+          action: file == null || widget.version != null
+              ? null
+              : SnackBarAction(
+                  label: 'Vorige versie',
+                  onPressed: () => _openVersion(file))));
+    }
     if (spot == null || !_controller.isReady) return;
     setState(() => _focus = r.id);
     final c = _controller;
@@ -526,6 +658,8 @@ class _PdfScreenState extends State<PdfScreen> {
     final c = context.council;
     final om = context.om;
     final d = c.doc(widget.doc);
+    _findMarks(c, d);
+    final old = widget.version != null;
     final params = PdfViewerParams(
       backgroundColor: om.line,
       // The last page too opens at its top, where the reading starts.
@@ -572,25 +706,33 @@ class _PdfScreenState extends State<PdfScreen> {
     };
     final panel = widget.panel;
     final wide = MediaQuery.sizeOf(context).width >= 900;
-    final reader = Stack(children: [
+    final pages = Stack(children: [
       Positioned.fill(child: viewer),
-      Positioned(
-        left: 8,
-        right: 8,
-        // Above the system's navigation bar or gesture area.
-        bottom: 12 + MediaQuery.viewPaddingOf(context).bottom,
-        child: Center(child: _toolbar(context)),
-      ),
+      if (!old)
+        Positioned(
+          left: 8,
+          right: 8,
+          // Above the system's navigation bar or gesture area.
+          bottom: 12 + MediaQuery.viewPaddingOf(context).bottom,
+          child: Center(child: _toolbar(context)),
+        ),
+    ]);
+    // Always a column, so the PDF keeps its place when the bar goes.
+    final reader = Column(children: [
+      SizedBox(
+          width: double.infinity,
+          child: _versionBar(context, d) ?? const SizedBox.shrink()),
+      Expanded(child: pages),
     ]);
     return Scaffold(
       appBar: AppBar(
-        title: Text(d?.name ?? 'Stuk',
+        title: Text('${old ? 'Vorige versie: ' : ''}${d?.name ?? 'Stuk'}',
             maxLines: 1, overflow: TextOverflow.ellipsis),
         actions: [
           // Beside the PDF the panel holds the comments too.
-          if (d != null && !(panel != null && wide && _panelOpen))
+          if (d != null && !old && !(panel != null && wide && _panelOpen))
             RemarksButton(about: d.subject, title: d.name, onSpot: _goToSpot),
-          if (canSavePdf(c, widget.doc))
+          if (!old && canSavePdf(c, widget.doc))
             IconButton(
               tooltip: 'Opslaan als PDF',
               icon: const Icon(Icons.download_outlined),
@@ -599,7 +741,7 @@ class _PdfScreenState extends State<PdfScreen> {
                   throw StateError('het stuk is nog niet geladen');
                 }
                 return _controller.document.encodePdf(removeSecurity: true);
-              }),
+              }, carried: _marks),
             ),
           if (panel != null)
             IconButton(
@@ -1052,17 +1194,25 @@ class _PageInk extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.council;
+    final version = state.widget.version;
+    _Layer read(Annotations a, List<CanvasStroke> strokes) => _Layer(strokes,
+        to: a.to, mine: false, author: c.member(a.author)?.name ?? 'een ander');
     final layers = <_Layer>[
-      for (final to in state._myLayers)
-        _Layer(state._myStrokes(page, to),
-            to: to, mine: true, author: c.me.name),
-      if (state._showOthers)
-        for (final a in c.annotations(state.widget.doc))
+      if (version != null)
+        for (final a in c.annotationsOn(state.widget.doc, version))
+          if (a.page == page) read(a, a.strokes),
+      if (version == null)
+        for (final to in state._myLayers)
+          _Layer(state._myStrokes(page, to),
+              to: to, mine: true, author: c.me.name),
+      if (version == null && state._showOthers) ...[
+        for (final a in c.annotationsOn(state.widget.doc))
           if (a.shared && a.page == page && a.author != c.drives.me)
-            _Layer(a.strokes,
-                to: a.to,
-                mine: false,
-                author: c.member(a.author)?.name ?? 'een ander'),
+            read(a, a.strokes),
+        for (final (a, n, strokes) in state._marks?.others ??
+            const <(Annotations, int, List<CanvasStroke>)>[])
+          if (n == page) read(a, strokes),
+      ],
     ];
     Offset toPage(Offset local) => local / scale;
     return Positioned.fill(
@@ -1100,7 +1250,7 @@ class _PageInk extends StatelessWidget {
           ),
           // Comments placed on this page; replies show in their thread.
           for (final r in c.remarks(state.widget.doc))
-            if (r.spot case final spot? when spot.page == page)
+            if (state._spotOf(r) case final spot? when spot.page == page)
               if (r.replyTo == null)
                 Positioned(
                   left: spot.x * scale - 14,

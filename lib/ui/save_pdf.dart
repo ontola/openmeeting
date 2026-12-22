@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
+import '../data/annotations.dart';
 import '../data/council.dart';
 import '../data/models.dart';
 import '../data/pdf_export.dart';
@@ -18,27 +19,43 @@ bool canSavePdf(Council c, String doc) {
 }
 
 /// What is written on [doc] for [audiences]: strokes, and comments by page with
-/// those on the whole document last.
+/// those on the whole document last. What was written on an earlier version
+/// comes with its place in [carried]; a comment without one goes last.
 (List<PdfInk>, List<PdfNote>) pdfMarks(
-    Council c, String doc, Set<Audience> audiences) {
+    Council c, String doc, Set<Audience> audiences,
+    {CarriedMarks? carried}) {
   final ink = <PdfInk>[];
   final notes = <PdfNote>[];
   String label(String? name, Audience to) => to.group == null
       ? '${name ?? 'Onbekend'} (${to.channel.label.toLowerCase()})'
       : '${name ?? 'Onbekend'} (gedeeld)';
-  for (final a in c.annotations(doc)) {
-    if (!audiences.contains(a.to)) continue;
+  void add(Annotations a, int page, List<CanvasStroke> strokes) {
+    if (!audiences.contains(a.to)) return;
     final who = label(c.member(a.author)?.name, a.to);
-    for (final s in a.strokes) {
+    for (final s in strokes) {
       s.isNote
-          ? notes.add(PdfNote(
-              page: a.page, at: s.path.first, author: who, text: s.text!))
-          : ink.add(PdfInk(a.page, s, who));
+          ? notes.add(
+              PdfNote(page: page, at: s.path.first, author: who, text: s.text!))
+          : ink.add(PdfInk(page, s, who));
     }
   }
+
+  for (final a in c.annotationsOn(doc)) {
+    add(a, a.page, a.strokes);
+  }
+  if (carried != null) {
+    for (final (a, page, strokes) in carried.others) {
+      add(a, page, strokes);
+    }
+    for (final (a, _, page, stroke) in carried.mine) {
+      add(a, page, [stroke]);
+    }
+  }
+  final d = c.doc(doc);
   for (final r in c.remarks(doc)) {
     if (!audiences.contains(r.to)) continue;
-    final spot = r.spot;
+    final spot =
+        d != null && c.isOnOldVersion(d, r) ? carried?.spots[r.id] : r.spot;
     notes.add(PdfNote(
         page: spot?.page ?? 0,
         at: spot == null ? null : Offset(spot.x, spot.y),
@@ -61,12 +78,13 @@ bool canSavePdf(Council c, String doc) {
 /// Saves [doc] as a PDF, with the annotations the member picks. [read] gives
 /// its bytes as PDFium saves them.
 Future<void> showSavePdf(
-    BuildContext context, String doc, Future<Uint8List> Function() read) async {
+    BuildContext context, String doc, Future<Uint8List> Function() read,
+    {CarriedMarks? carried}) async {
   final c = context.council;
   final d = c.doc(doc);
   if (d == null) return;
   int count(Audience to) {
-    final (ink, notes) = pdfMarks(c, doc, {to});
+    final (ink, notes) = pdfMarks(c, doc, {to}, carried: carried);
     return ink.length + notes.length;
   }
 
@@ -131,7 +149,7 @@ Future<void> showSavePdf(
           true;
   if (!ok || !context.mounted) return;
   await act(context, () async {
-    final (ink, notes) = pdfMarks(c, doc, chosen);
+    final (ink, notes) = pdfMarks(c, doc, chosen, carried: carried);
     final bytes =
         annotatePdf(await read(), ink: ink, notes: notes, title: d.name);
     // Not every file system takes these in a name.

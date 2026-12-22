@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
+import 'dart:ui' show Offset;
 
 import 'package:atomic_sync/atomic_sync.dart';
 import 'package:flutter/foundation.dart';
@@ -13,9 +14,11 @@ import 'models.dart';
 import 'ns.dart';
 import 'rights.dart';
 import 'templates.dart';
+import 'version_map.dart';
 
 part 'agenda.dart';
 part 'calendar_items.dart';
+part 'doc_versions.dart';
 part 'dossiers.dart';
 part 'follow_ups.dart';
 part 'file_search.dart';
@@ -2030,6 +2033,12 @@ class Council extends ChangeNotifier {
     final f = await store.getResourceOrNull(subject);
     if (f != null) _all[subject] = f;
     final r = _all[doc] ?? await store.getResource(doc);
+    if (r.getLink(OmProp.file) case final before?
+        when f != null && before != subject) {
+      f.set(OmProp.previousFile, LinkValue(before));
+      f.set(OmProp.replacedAt, DateTime.now());
+      await _save(f);
+    }
     r.set(OmProp.file, LinkValue(subject));
     await _save(r);
     unawaited(_readText(subject, file));
@@ -2071,9 +2080,10 @@ class Council extends ChangeNotifier {
     }
   }
 
-  /// The canvas of [doc]'s [page] that I write to, for [to].
+  /// The canvas of [doc]'s [page] that I write to, for [to], on the version
+  /// there now.
   Annotations? myAnnotations(String doc, int page, {required Audience to}) {
-    for (final a in annotations(doc)) {
+    for (final a in annotationsOn(doc)) {
       if (a.page == page && a.to == to && a.author == drives.me) {
         return a;
       }
@@ -2103,6 +2113,7 @@ class Council extends ChangeNotifier {
       Props.name: 'Annotaties ${d?.name ?? 'stuk'}, blz. $page',
       OmProp.about: LinkValue(doc),
       OmProp.page: page,
+      if (d?.file case final file?) OmProp.file: LinkValue(file),
       OmProp.author: LinkValue(drives.me),
       CanvasNs.dateEdited: now.millisecondsSinceEpoch,
     });
@@ -2135,6 +2146,7 @@ class Council extends ChangeNotifier {
         Props.name: 'Annotaties ${d?.name ?? 'stuk'}, blz. $page',
         OmProp.about: LinkValue(doc),
         OmProp.page: page,
+        if (d?.file case final file?) OmProp.file: LinkValue(file),
         OmProp.author: LinkValue(drives.me),
         CanvasNs.dateEdited: DateTime.now().millisecondsSinceEpoch,
       });
