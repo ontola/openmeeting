@@ -142,6 +142,7 @@ class _MeetingEditorState extends State<MeetingEditor> {
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             DropdownButtonFormField<String>(
+              isExpanded: true,
               initialValue: _gremium,
               decoration: const InputDecoration(labelText: 'Gremium'),
               items: [
@@ -151,11 +152,12 @@ class _MeetingEditorState extends State<MeetingEditor> {
                     child: Row(children: [
                       CircleAvatar(radius: 5, backgroundColor: gremiumColor(g)),
                       const SizedBox(width: 10),
-                      Text(g.name),
+                      Flexible(
+                          child: Text(g.name, overflow: TextOverflow.ellipsis)),
                       if (g.secret) ...[
                         const SizedBox(width: 8),
                         Icon(Icons.visibility_off_outlined,
-                            size: 16, color: om.muted),
+                            semanticLabel: 'Geheim', size: 16, color: om.muted),
                       ],
                     ]),
                   ),
@@ -213,37 +215,32 @@ class _MeetingEditorState extends State<MeetingEditor> {
               },
             ),
             const SizedBox(height: 16),
-            Row(children: [
-              Expanded(
-                child: _PickerField(
-                  icon: Icons.schedule,
-                  label: 'Begin',
-                  value: _start.format(context),
-                  onTap: () async {
-                    final t = await showTimePicker(
-                        context: context, initialTime: _start);
-                    if (t != null) setState(() => _start = t);
-                  },
-                ),
+            _Pair([
+              _PickerField(
+                icon: Icons.schedule,
+                label: 'Begin',
+                value: _start.format(context),
+                onTap: () async {
+                  final t = await showTimePicker(
+                      context: context, initialTime: _start);
+                  if (t != null) setState(() => _start = t);
+                },
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _PickerField(
-                  icon: Icons.schedule_outlined,
-                  label: 'Einde',
-                  value: _end?.format(context) ?? 'Geen',
-                  onClear:
-                      _end == null ? null : () => setState(() => _end = null),
-                  onTap: () async {
-                    final t = await showTimePicker(
-                        context: context,
-                        initialTime: _end ??
-                            TimeOfDay(
-                                hour: (_start.hour + 2) % 24,
-                                minute: _start.minute));
-                    if (t != null) setState(() => _end = t);
-                  },
-                ),
+              _PickerField(
+                icon: Icons.schedule_outlined,
+                label: 'Einde',
+                value: _end?.format(context) ?? 'Geen',
+                onClear:
+                    _end == null ? null : () => setState(() => _end = null),
+                onTap: () async {
+                  final t = await showTimePicker(
+                      context: context,
+                      initialTime: _end ??
+                          TimeOfDay(
+                              hour: (_start.hour + 2) % 24,
+                              minute: _start.minute));
+                  if (t != null) setState(() => _end = t);
+                },
               ),
             ]),
             const SizedBox(height: 16),
@@ -267,6 +264,26 @@ class _MeetingEditorState extends State<MeetingEditor> {
   }
 }
 
+/// Two fields beside each other, or below each other when there is no room.
+class _Pair extends StatelessWidget {
+  const _Pair(this.fields);
+  final List<Widget> fields;
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (context, box) => box.maxWidth < 340 * context.textScale
+            ? Column(children: [
+                fields.first,
+                const SizedBox(height: 16),
+                fields.last,
+              ])
+            : Row(children: [
+                Expanded(child: fields.first),
+                const SizedBox(width: 12),
+                Expanded(child: fields.last),
+              ]),
+      );
+}
+
 class _PickerField extends StatelessWidget {
   const _PickerField(
       {required this.icon,
@@ -281,7 +298,9 @@ class _PickerField extends StatelessWidget {
   final VoidCallback? onClear;
 
   @override
-  Widget build(BuildContext context) => InkWell(
+  Widget build(BuildContext context) => Semantics(
+      button: true,
+      child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(8),
         child: InputDecorator(
@@ -297,7 +316,7 @@ class _PickerField extends StatelessWidget {
           ),
           child: Text(value),
         ),
-      );
+      ));
 }
 
 /// The menu of a meeting: change, add an item, cancel, delete.
@@ -468,6 +487,7 @@ Future<void> showItemEditor(BuildContext context,
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<ItemKind>(
+                isExpanded: true,
                 initialValue: kind,
                 decoration: const InputDecoration(labelText: 'Soort'),
                 items: [
@@ -548,46 +568,50 @@ Future<void> showDocEditor(BuildContext context,
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Row(children: [
-                    FilledButton.tonalIcon(
-                      icon: const Icon(Icons.upload_file),
-                      label: Text(picked == null && had == null
-                          ? 'Bestand kiezen'
-                          : 'Ander bestand'),
-                      onPressed: () async {
-                        FocusScope.of(context).unfocus();
-                        final result = await pickFile();
-                        if (result == null) return;
-                        setState(() {
-                          pickError = result.$2;
-                          final next = result.$1;
-                          if (next == null) return;
-                          // Name it after the file, unless a name was typed.
-                          if (name.text.trim().isEmpty ||
-                              name.text == file?.title) {
-                            name.text = next.title;
-                          }
-                          file = next;
-                        });
-                      },
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        pickError ??
-                            (picked == null
-                                ? had?.filename ??
-                                    'PDF, Word, afbeelding of ander bestand'
-                                : '${fileKindLabel(picked.mimetype, picked.name)} · ${fmtSize(picked.bytes.length)}'),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                            color: pickError != null
-                                ? Theme.of(context).colorScheme.error
-                                : context.om.muted),
-                      ),
-                    ),
-                  ]),
+                  Wrap(
+                      spacing: 12,
+                      runSpacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        FilledButton.tonalIcon(
+                          icon: const Icon(Icons.upload_file),
+                          label: Text(picked == null && had == null
+                              ? 'Bestand kiezen'
+                              : 'Ander bestand'),
+                          onPressed: () async {
+                            FocusScope.of(context).unfocus();
+                            final result = await pickFile();
+                            if (result == null) return;
+                            setState(() {
+                              pickError = result.$2;
+                              final next = result.$1;
+                              if (next == null) return;
+                              // Name it after the file, unless a name was typed.
+                              if (name.text.trim().isEmpty ||
+                                  name.text == file?.title) {
+                                name.text = next.title;
+                              }
+                              file = next;
+                            });
+                          },
+                        ),
+                        // What was picked, or why not, said out loud (WCAG 4.1.3).
+                        Semantics(
+                          container: true,
+                          liveRegion: true,
+                          child: Text(
+                            pickError ??
+                                (picked == null
+                                    ? had?.filename ??
+                                        'PDF, Word, afbeelding of ander bestand'
+                                    : '${fileKindLabel(picked.mimetype, picked.name)} · ${fmtSize(picked.bytes.length)}'),
+                            style: TextStyle(
+                                color: pickError != null
+                                    ? Theme.of(context).colorScheme.error
+                                    : context.om.muted),
+                          ),
+                        ),
+                      ]),
                   if (picked != null) ...[
                     const SizedBox(height: 12),
                     PickedPreview(file: picked),
@@ -600,6 +624,7 @@ Future<void> showDocEditor(BuildContext context,
                   ),
                   const SizedBox(height: 12),
                   DropdownButtonFormField<DocKind>(
+                    isExpanded: true,
                     initialValue: kind,
                     decoration: const InputDecoration(labelText: 'Soort'),
                     items: [
@@ -615,8 +640,7 @@ Future<void> showDocEditor(BuildContext context,
                       controller: url,
                       keyboardType: TextInputType.url,
                       decoration: const InputDecoration(
-                          labelText: 'Of een link naar het stuk',
-                          hintText: 'https://'),
+                          labelText: 'Of een link', hintText: 'https://'),
                     ),
                   ],
                 ]),
@@ -798,7 +822,8 @@ Future<bool> confirmDelete(
             child: const Text('Annuleren')),
         FilledButton(
             style: FilledButton.styleFrom(
-                backgroundColor: Theme.of(context).colorScheme.error),
+                backgroundColor: Theme.of(context).colorScheme.error,
+                foregroundColor: Theme.of(context).colorScheme.onError),
             onPressed: () => Navigator.pop(context, true),
             child: const Text('Verwijderen')),
       ],
@@ -927,7 +952,8 @@ class _GremiumEditorState extends State<GremiumEditor> {
                 onChanged: (_) => setState(() {}),
                 decoration: const InputDecoration(
                     labelText: 'Naam',
-                    hintText: 'Bijvoorbeeld Commissie Stiekem'),
+                    hintText: 'Bijvoorbeeld Commissie Stiekem',
+                    hintMaxLines: 2),
               ),
               const SizedBox(height: 16),
             ],

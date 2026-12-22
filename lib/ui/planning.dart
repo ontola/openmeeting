@@ -88,6 +88,12 @@ class _LongTermScreenState extends State<LongTermScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                // The bar has no room for it in large text.
+                if (context.largeText) ...[
+                  Text('Langetermijnagenda',
+                      style: Theme.of(context).textTheme.titleLarge),
+                  const SizedBox(height: 12),
+                ],
                 Wrap(spacing: 8, runSpacing: 8, children: [
                   MenuChip<PlanLineKind?>(
                     icon: Icons.filter_list,
@@ -437,7 +443,7 @@ Future<void> _editTopic(BuildContext context, [PlanTopic? t]) {
         onChanged: (g) => setState(() => gremium = g),
       ),
       const SizedBox(height: 12),
-      whoField(c, who, (w) => setState(() => who = w),
+      whoField(context, who, (w) => setState(() => who = w),
           label: 'Portefeuillehouder'),
       const SizedBox(height: 12),
       TextField(

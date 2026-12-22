@@ -19,6 +19,9 @@ class OmColors extends ThemeExtension<OmColors> {
     required this.caucus,
     required this.caucusInk,
     required this.done,
+    required this.warn,
+    required this.onSeal,
+    required this.edge,
   });
 
   final Color paper;
@@ -34,19 +37,32 @@ class OmColors extends ThemeExtension<OmColors> {
   final Color caucusInk;
   final Color done;
 
+  /// Besloten, and a vote that ended in a tie.
+  final Color warn;
+
+  /// Text on a button filled with [seal], [done] or [live].
+  final Color onSeal;
+
+  /// The outline of a text field: 3:1 against the paper and the card, where
+  /// [line] only divides (WCAG 1.4.11).
+  final Color edge;
+
   static const light = OmColors(
     paper: Color(0xFFF5F2EC),
     card: Color(0xFFFFFFFF),
     ink: Color(0xFF1D1C1A),
-    muted: Color(0xFF6B675F),
+    muted: Color(0xFF65615A),
     line: Color(0xFFE3DED4),
     seal: Color(0xFFB23A26),
-    live: Color(0xFFD7263D),
+    live: Color(0xFFBE1C32),
     mine: Color(0xFFFFF3C4),
     mineInk: Color(0xFF7A5A00),
     caucus: Color(0xFFE6F0DD),
     caucusInk: Color(0xFF3B6420),
-    done: Color(0xFF2E7D4F),
+    done: Color(0xFF246B41),
+    warn: Color(0xFF8A5000),
+    onSeal: Color(0xFFFFFFFF),
+    edge: Color(0xFF857F74),
   );
 
   static const dark = OmColors(
@@ -55,13 +71,16 @@ class OmColors extends ThemeExtension<OmColors> {
     ink: Color(0xFFF1EDE6),
     muted: Color(0xFFA39E94),
     line: Color(0xFF34312C),
-    seal: Color(0xFFE0684F),
+    seal: Color(0xFFE87A64),
     live: Color(0xFFFF5A6E),
     mine: Color(0xFF3A3115),
     mineInk: Color(0xFFF2D27A),
     caucus: Color(0xFF223018),
     caucusInk: Color(0xFFA9D18A),
     done: Color(0xFF6CC48F),
+    warn: Color(0xFFF0B45C),
+    onSeal: Color(0xFF1A0E0B),
+    edge: Color(0xFF8A8479),
   );
 
   @override
@@ -154,8 +173,26 @@ ThemeData omTheme(Brightness brightness) {
       backgroundColor: c.card,
       indicatorColor: c.seal.withValues(alpha: 0.14),
       surfaceTintColor: Colors.transparent,
-      labelTextStyle: WidgetStatePropertyAll(
-          TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: c.ink)),
+      // The current tab also in colour and weight: the pill behind its icon
+      // is too light to go by (WCAG 1.4.11).
+      iconTheme: WidgetStateProperty.resolveWith((s) => IconThemeData(
+          color: s.contains(WidgetState.selected) ? c.seal : c.ink)),
+      labelTextStyle: WidgetStateProperty.resolveWith((s) => TextStyle(
+          fontSize: 12,
+          letterSpacing: 0,
+          fontWeight: s.contains(WidgetState.selected)
+              ? FontWeight.w800
+              : FontWeight.w600,
+          color: s.contains(WidgetState.selected) ? c.seal : c.ink)),
+    ),
+    navigationRailTheme: NavigationRailThemeData(
+      indicatorColor: c.seal.withValues(alpha: 0.14),
+      selectedIconTheme: IconThemeData(color: c.seal),
+      unselectedIconTheme: IconThemeData(color: c.ink),
+      selectedLabelTextStyle:
+          TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: c.seal),
+      unselectedLabelTextStyle:
+          TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: c.ink),
     ),
     chipTheme: base.chipTheme.copyWith(
       side: BorderSide(color: c.line),
@@ -165,7 +202,7 @@ ThemeData omTheme(Brightness brightness) {
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         backgroundColor: c.seal,
-        foregroundColor: Colors.white,
+        foregroundColor: c.onSeal,
         minimumSize: const Size(48, 48),
         textStyle: const TextStyle(fontWeight: FontWeight.w700),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -185,10 +222,10 @@ ThemeData omTheme(Brightness brightness) {
       fillColor: c.card,
       border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: c.line)),
+          borderSide: BorderSide(color: c.edge)),
       enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: c.line)),
+          borderSide: BorderSide(color: c.edge)),
     ),
   );
 }

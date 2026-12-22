@@ -232,8 +232,11 @@ class _FollowUpsScreenState extends State<FollowUpsScreen> {
                   Padding(
                     padding: const EdgeInsets.all(24),
                     child: Center(
-                        child: Text('Niets met deze keuze.',
-                            style: TextStyle(color: context.om.muted))),
+                        child: Semantics(
+                      liveRegion: true,
+                      child: Text('Niets met deze keuze.',
+                          style: TextStyle(color: context.om.muted)),
+                    )),
                   ),
                 for (final m in order) ...[
                   if (_perMeeting)
@@ -443,22 +446,29 @@ extension on List<Member> {
 }
 
 /// Who carries something out.
-Widget whoField(Council c, String? value, void Function(String?) onChanged,
-        {String label = 'Wie voert het uit'}) =>
-    DropdownButtonFormField<String?>(
-      initialValue: value,
-      isExpanded: true,
-      decoration: InputDecoration(labelText: label),
-      items: [
-        const DropdownMenuItem(child: Text('Nog niet bekend')),
-        for (final m in _people(c))
-          DropdownMenuItem(
-              value: m.subject,
-              child: Text(m.role.isEmpty ? m.name : '${m.name}, ${m.role}',
-                  overflow: TextOverflow.ellipsis)),
-      ],
-      onChanged: onChanged,
-    );
+Widget whoField(
+    BuildContext context, String? value, void Function(String?) onChanged,
+    {String label = 'Wie voert het uit'}) {
+  final c = context.council;
+  // Large text wraps in a higher row, instead of ending in dots.
+  final large = context.largeText;
+  return DropdownButtonFormField<String?>(
+    initialValue: value,
+    isExpanded: true,
+    isDense: !large,
+    itemHeight: large ? null : kMinInteractiveDimension,
+    decoration: InputDecoration(labelText: label),
+    items: [
+      const DropdownMenuItem(child: Text('Nog niet bekend')),
+      for (final m in _people(c))
+        DropdownMenuItem(
+            value: m.subject,
+            child: Text(m.role.isEmpty ? m.name : '${m.name}, ${m.role}',
+                overflow: large ? null : TextOverflow.ellipsis)),
+    ],
+    onChanged: onChanged,
+  );
+}
 
 /// The last day for something, or none.
 Widget dueField(BuildContext context, DateTime? due,
@@ -505,7 +515,7 @@ Future<void> _newCommitment(BuildContext context, String item) {
         decoration: const InputDecoration(labelText: 'Wat is toegezegd?'),
       ),
       const SizedBox(height: 12),
-      whoField(c, who, (w) => setState(() => who = w)),
+      whoField(context, who, (w) => setState(() => who = w)),
       const SizedBox(height: 12),
       dueField(context, due, (d) => setState(() => due = d)),
     ],
@@ -555,7 +565,7 @@ Future<void> showFollowUpEditor(BuildContext context, FollowUp f) {
         onChanged: (s) => setState(() => status = s ?? status),
       ),
       const SizedBox(height: 12),
-      whoField(c, who, (w) => setState(() => who = w)),
+      whoField(context, who, (w) => setState(() => who = w)),
       const SizedBox(height: 12),
       dueField(context, due, (d) => setState(() => due = d)),
       const SizedBox(height: 12),

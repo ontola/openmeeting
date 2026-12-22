@@ -161,8 +161,8 @@ class _DecisionsScreenState extends State<DecisionsScreen> {
                 child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(m.name,
-                          style: Theme.of(context).textTheme.headlineSmall),
+                      Heading(Text(m.name,
+                          style: Theme.of(context).textTheme.headlineSmall)),
                       const SizedBox(height: 4),
                       Text(
                           '${capitalize(fmtDay(m.startsAt))}, ${fmtTime(m.startsAt)}',
@@ -201,9 +201,9 @@ class _DecisionsScreenState extends State<DecisionsScreen> {
         padding: const EdgeInsets.all(14),
         child:
             Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('${i.number}. ${i.name}',
+          Heading(Text('${i.number}. ${i.name}',
               style:
-                  const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                  const TextStyle(fontWeight: FontWeight.w700, fontSize: 15))),
           for (final (d, v) in _votesOf(c, i)) ...[
             const SizedBox(height: 6),
             Text('${d.name}: ${v.result}', style: TextStyle(color: om.muted)),

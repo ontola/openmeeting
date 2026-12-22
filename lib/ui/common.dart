@@ -60,6 +60,84 @@ String fmtDay(DateTime t, {DateTime? now}) {
   return _dayFmt.format(t);
 }
 
+/// Text sizes from the device's settings (WCAG 1.4.4): with large text a
+/// list shows more lines instead of cutting text off, and rows of controls
+/// go below each other.
+extension TextSize on BuildContext {
+  double get textScale => MediaQuery.textScalerOf(this).scale(16) / 16;
+  bool get largeText => textScale > 1.3;
+
+  /// [n] lines at the usual text size, as many as it takes with large text.
+  int lines(int n) => largeText ? 100 : n;
+}
+
+/// A heading for screen readers, which jump from heading to heading.
+class Heading extends StatelessWidget {
+  const Heading(this.child, {super.key});
+  final Widget child;
+  @override
+  Widget build(BuildContext context) =>
+      Semantics(container: true, header: true, child: child);
+}
+
+/// Gives the text field in [child] a name that stays when something is typed
+/// in it; a hint alone goes away then (WCAG 3.3.2 and 4.1.2).
+class Named extends StatelessWidget {
+  const Named(this.name, {super.key, required this.child});
+  final String name;
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => Semantics(label: name, child: child);
+}
+
+/// Pick one of a few: a segmented button where it fits, else chips that wrap
+/// (a narrow window, large text).
+class PickOne<T> extends StatelessWidget {
+  const PickOne(
+      {super.key,
+      required this.options,
+      required this.selected,
+      required this.onPick,
+      this.segment = 110});
+
+  /// Value, label and icon.
+  final List<(T, String, IconData?)> options;
+  final T? selected;
+  final ValueChanged<T> onPick;
+
+  /// The width one segment needs at the usual text size.
+  final double segment;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        final need = segment * options.length * context.textScale;
+        if (box.maxWidth.isFinite && box.maxWidth < need) {
+          return Wrap(spacing: 8, runSpacing: 4, children: [
+            for (final (v, label, _) in options)
+              ChoiceChip(
+                label: Text(label),
+                selected: v == selected,
+                onSelected: (_) => onPick(v),
+              ),
+          ]);
+        }
+        return SegmentedButton<T>(
+          segments: [
+            for (final (v, label, icon) in options)
+              ButtonSegment(
+                  value: v,
+                  icon: icon == null ? null : Icon(icon),
+                  label: Text(label)),
+          ],
+          emptySelectionAllowed: true,
+          selected: {if (options.any((o) => o.$1 == selected)) selected as T},
+          onSelectionChanged: (s) {
+            if (s.isNotEmpty) onPick(s.first);
+          },
+        );
+      });
+}
+
 String capitalize(String s) =>
     s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 
@@ -101,7 +179,8 @@ class Tag extends StatelessWidget {
   }
 }
 
-/// A round avatar with initials, in the party's tint.
+/// A round avatar with initials, in the party's tint. Decoration: the name
+/// always stands next to it, so screen readers skip it.
 class Initials extends StatelessWidget {
   const Initials(this.member, {super.key, this.size = 32, this.ring});
   final Member? member;
@@ -116,6 +195,12 @@ class Initials extends StatelessWidget {
     'Christelijk Eemdal': Color(0xFF6B4FA0),
   };
 
+  static Iterable<Color> get tints => _partyTints.values;
+
+  /// The tint, darker (or lighter in the dark theme) until it reads well.
+  static Color initialsInk(Color tint, OmColors om) =>
+      Color.lerp(tint, om.ink, 0.5)!;
+
   @override
   Widget build(BuildContext context) {
     final tint = _partyTints[member?.party] ?? context.om.muted;
@@ -128,9 +213,15 @@ class Initials extends StatelessWidget {
         shape: BoxShape.circle,
         border: ring == null ? null : Border.all(color: ring!, width: 2),
       ),
-      child: Text(member?.initials ?? '?',
-          style: TextStyle(
-              fontSize: size * 0.38, fontWeight: FontWeight.w800, color: tint)),
+      child: ExcludeSemantics(
+        // The circle has a fixed size, so its letters do not grow.
+        child: Text(member?.initials ?? '?',
+            textScaler: TextScaler.noScaling,
+            style: TextStyle(
+                fontSize: size * 0.38,
+                fontWeight: FontWeight.w800,
+                color: initialsInk(tint, context.om))),
+      ),
     );
   }
 }
@@ -155,12 +246,14 @@ class SectionTitle extends StatelessWidget {
           const SizedBox(width: 6)
         ],
         Expanded(
-          child: Text(text.toUpperCase(),
+          child: Heading(Text(text.toUpperCase(),
+              // Capitals are looks; some screen readers spell them out.
+              semanticsLabel: text,
               style: TextStyle(
                   fontSize: 12,
                   letterSpacing: 1.1,
                   fontWeight: FontWeight.w800,
-                  color: c)),
+                  color: c))),
         ),
         if (trailing != null) trailing!,
       ]),
@@ -198,8 +291,8 @@ class SecrecyTag extends StatelessWidget {
   @override
   Widget build(BuildContext context) => switch (secrecy) {
         Secrecy.openbaar => const SizedBox.shrink(),
-        Secrecy.besloten => const Tag('Besloten',
-            icon: Icons.lock_outline, color: Color(0xFFB26A00)),
+        Secrecy.besloten =>
+          Tag('Besloten', icon: Icons.lock_outline, color: context.om.warn),
         Secrecy.geheim =>
           Tag('Geheim', icon: Icons.lock, color: context.om.live),
       };
@@ -218,7 +311,7 @@ class SecrecyMenu extends StatelessWidget {
   final Future<void> Function(Secrecy) onPick;
   @override
   Widget build(BuildContext context) => PopupMenuButton<Secrecy>(
-        tooltip: 'Openbaarheid (griffie)',
+        tooltip: 'Openbaarheid (griffie): ${secrecyLabel(current)}',
         initialValue: current,
         onSelected: (s) => act(context, () => onPick(s)),
         itemBuilder: (_) => [
@@ -228,18 +321,27 @@ class SecrecyMenu extends StatelessWidget {
             CheckedPopupMenuItem(
                 value: s, checked: s == current, child: Text(secrecyLabel(s))),
         ],
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Icon(
-                current == Secrecy.openbaar
-                    ? Icons.lock_open
-                    : Icons.lock_outline,
-                size: 18),
-            const SizedBox(width: 4),
-            Text(secrecyLabel(current)),
-            const Icon(Icons.arrow_drop_down, size: 18),
-          ]),
+        child: Semantics(
+          button: true,
+          child: Container(
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(
+                  current == Secrecy.openbaar
+                      ? Icons.lock_open
+                      : Icons.lock_outline,
+                  size: 18),
+              // On a phone or with large text the icon only; the tooltip and
+              // the menu say it in words.
+              if (!context.largeText &&
+                  MediaQuery.sizeOf(context).width >= 600) ...[
+                const SizedBox(width: 4),
+                ExcludeSemantics(child: Text(secrecyLabel(current))),
+              ],
+              const Icon(Icons.arrow_drop_down, size: 18),
+            ]),
+          ),
         ),
       );
 }
@@ -361,9 +463,12 @@ Future<void> showForm(
               if (error != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 12),
-                  child: Text(error!,
-                      style: TextStyle(
-                          color: Theme.of(context).colorScheme.error)),
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Text(error!,
+                        style: TextStyle(
+                            color: Theme.of(context).colorScheme.error)),
+                  ),
                 ),
             ]),
           ),

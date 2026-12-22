@@ -72,9 +72,15 @@ class _CalendarViewState extends State<CalendarView> {
             onPressed: () => _page(-1),
             icon: const Icon(Icons.chevron_left)),
         Expanded(
-          child: Text(_title,
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontWeight: FontWeight.w700)),
+          // Said when the arrows page (WCAG 4.1.3).
+          child: Semantics(
+            container: true,
+            header: true,
+            liveRegion: true,
+            child: Text(_title,
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontWeight: FontWeight.w700)),
+          ),
         ),
         IconButton(
             tooltip: 'Volgende',
@@ -114,11 +120,11 @@ class _Timeline extends StatelessWidget {
   final List<Meeting> meetings;
 
   static const _hour = 44.0;
-  static const _gutter = 40.0;
 
   @override
   Widget build(BuildContext context) {
     final om = context.om;
+    final gutter = 40 * context.textScale;
     final perDay = [
       for (final d in days)
         meetings.where((m) => _day(m.startsAt) == d).toList()
@@ -133,7 +139,7 @@ class _Timeline extends StatelessWidget {
     return Column(children: [
       if (days.length > 1)
         Row(children: [
-          const SizedBox(width: _gutter),
+          SizedBox(width: gutter),
           for (final d in days)
             Expanded(
               child: Container(
@@ -144,7 +150,9 @@ class _Timeline extends StatelessWidget {
                 ),
                 child: Column(children: [
                   Text(DateFormat('EEE', 'nl').format(d),
-                      style: TextStyle(fontSize: 11, color: om.muted)),
+                      semanticsLabel: DateFormat('EEEE', 'nl').format(d),
+                      style: TextStyle(
+                          fontSize: 11, color: d == today ? om.ink : om.muted)),
                   Text('${d.day}',
                       style: TextStyle(
                           fontWeight: FontWeight.w800,
@@ -163,15 +171,16 @@ class _Timeline extends StatelessWidget {
               right: 0,
               child: Row(children: [
                 SizedBox(
-                  width: _gutter,
+                  width: gutter,
                   child: Text('${h.toString().padLeft(2, '0')}:00',
+                      softWrap: false,
                       style: TextStyle(fontSize: 11, color: om.muted)),
                 ),
                 Expanded(child: Divider(height: 1, color: om.line)),
               ]),
             ),
           Positioned.fill(
-            left: _gutter,
+            left: gutter,
             child: Row(children: [
               for (var n = 0; n < days.length; n++)
                 Expanded(
@@ -188,7 +197,7 @@ class _Timeline extends StatelessWidget {
                             top: _offset(m.startsAt, first),
                             height: (_offset(_end(m), first) -
                                     _offset(m.startsAt, first))
-                                .clamp(22.0, double.infinity),
+                                .clamp(24.0, double.infinity),
                             left: box.maxWidth / cols * col + 1,
                             width: box.maxWidth / cols - 2,
                             child: _Block(meeting: m, compact: days.length > 1),
@@ -257,34 +266,61 @@ class _Block extends StatelessWidget {
       color: color.withValues(alpha: 0.16),
       borderRadius: BorderRadius.circular(6),
       clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () =>
-            Navigator.of(context).push(MeetingScreen.route(meeting.subject)),
-        child: Container(
-          decoration: BoxDecoration(
-              border: Border(left: BorderSide(color: color, width: 3))),
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-          child: Text(
-            (concept ? 'Concept: ' : '') +
-                (compact
-                    ? meeting.name
-                    : '${fmtTime(meeting.startsAt)} ${meeting.name}${meeting.location.isEmpty ? '' : ', ${meeting.location}'}'),
-            maxLines: compact ? 4 : 3,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-                fontSize: compact ? 10.5 : 13,
-                fontWeight: FontWeight.w700,
-                decoration: meeting.state == MeetingState.cancelled
-                    ? TextDecoration.lineThrough
-                    : null),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Container(width: 3, color: color),
+        Expanded(
+          child: Semantics(
+            button: true,
+            // The day and the time stand on the axes, and cancelled shows as
+            // a line through the name: a screen reader gets it in words.
+            label: meetingLabel(meeting, concept: concept),
+            excludeSemantics: true,
+            onTap: () => _open(context),
+            child: InkWell(
+              onTap: () => _open(context),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                child: Text(
+                  (concept ? 'Concept: ' : '') +
+                      (compact
+                          ? meeting.name
+                          : '${fmtTime(meeting.startsAt)} ${meeting.name}${meeting.location.isEmpty ? '' : ', ${meeting.location}'}'),
+                  maxLines: context.lines(compact ? 4 : 3),
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontSize: compact ? 10.5 : 13,
+                      fontWeight: FontWeight.w700,
+                      decoration: meeting.state == MeetingState.cancelled
+                          ? TextDecoration.lineThrough
+                          : null),
+                ),
+              ),
+            ),
           ),
         ),
-      ),
+      ]),
     );
   }
+
+  void _open(BuildContext context) =>
+      Navigator.of(context).push(MeetingScreen.route(meeting.subject));
 }
 
-/// A month: weeks down, Monday to Sunday across, each day its meetings.
+/// A meeting in words, for a screen reader on the calendar.
+String meetingLabel(Meeting m, {bool concept = false}) => [
+      if (concept) 'Concept',
+      m.name,
+      fmtDay(m.startsAt),
+      m.endsAt == null
+          ? fmtTime(m.startsAt)
+          : '${fmtTime(m.startsAt)} tot ${fmtTime(m.endsAt!)}',
+      if (m.location.isNotEmpty) m.location,
+      if (m.state == MeetingState.cancelled) 'geannuleerd',
+    ].join(', ');
+
+/// A month: weeks down, Monday to Sunday across, each day its meetings. The
+/// day is the button, not the small lines in it (WCAG 2.5.8): one meeting
+/// opens at once, more open a list.
 class _Month extends StatelessWidget {
   const _Month({required this.month, required this.meetings});
   final DateTime month;
@@ -298,8 +334,8 @@ class _Month extends StatelessWidget {
           child: ListView(shrinkWrap: true, children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: Text(capitalize(fmtDay(d)),
-                  style: const TextStyle(fontWeight: FontWeight.w800)),
+              child: Heading(Text(capitalize(fmtDay(d)),
+                  style: const TextStyle(fontWeight: FontWeight.w800))),
             ),
             for (final m in day) MeetingTile(meeting: m),
           ]),
@@ -320,9 +356,11 @@ class _Month extends StatelessWidget {
       Row(children: [
         for (final d in const ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'])
           Expanded(
-              child: Text(d,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 11, color: om.muted))),
+              // Each day says its own weekday.
+              child: ExcludeSemantics(
+                  child: Text(d,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 11, color: om.muted)))),
       ]),
       const SizedBox(height: 4),
       for (var w = 0; w < weeks; w++)
@@ -333,57 +371,87 @@ class _Month extends StatelessWidget {
               final inMonth = d.month == month.month;
               final mine =
                   meetings.where((m) => _day(m.startsAt) == d).toList();
+              final open = mine.isEmpty
+                  ? null
+                  : mine.length == 1
+                      ? () => Navigator.of(context)
+                          .push(MeetingScreen.route(mine.single.subject))
+                      : () => _showDay(context, d, mine);
               return Expanded(
-                child: Container(
-                  height: 84,
-                  margin: const EdgeInsets.all(1),
-                  decoration: BoxDecoration(
-                    color: inMonth ? om.card : Colors.transparent,
-                    borderRadius: BorderRadius.circular(6),
-                    border: d == today
-                        ? Border.all(color: om.seal, width: 1.5)
-                        : null,
+                child: Semantics(
+                  container: true,
+                  button: open != null,
+                  label: [
+                    capitalize(DateFormat('EEEE d MMMM', 'nl').format(d)),
+                    if (d == today) 'vandaag',
+                    if (mine.length == 1)
+                      '${fmtTime(mine.single.startsAt)} ${mine.single.name}'
+                          '${mine.single.state == MeetingState.cancelled ? ', geannuleerd' : ''}'
+                    else if (mine.isNotEmpty)
+                      '${mine.length} vergaderingen',
+                  ].join(', '),
+                  excludeSemantics: true,
+                  onTap: open,
+                  child: Container(
+                    // Three meetings and the date, at any text size; large
+                    // text gets two lines for each name.
+                    height: (context.largeText ? 124 : 84) * context.textScale,
+                    margin: const EdgeInsets.all(1),
+                    child: Material(
+                      color: inMonth ? om.card : Colors.transparent,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(6),
+                        side: d == today
+                            ? BorderSide(color: om.seal, width: 1.5)
+                            : BorderSide.none,
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: open,
+                        child: Padding(
+                          padding: const EdgeInsets.all(3),
+                          child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('${d.day}',
+                                    style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w800,
+                                        color: d == today
+                                            ? om.seal
+                                            : inMonth
+                                                ? om.ink
+                                                : om.muted)),
+                                for (final m in mine.take(3))
+                                  Container(
+                                    width: double.infinity,
+                                    margin: const EdgeInsets.only(top: 2),
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 2),
+                                    decoration: BoxDecoration(
+                                      color: gremiumColor(c.gremium(m.gremium))
+                                          .withValues(alpha: 0.18),
+                                      borderRadius: BorderRadius.circular(3),
+                                    ),
+                                    child: Text(m.name,
+                                        maxLines: context.largeText ? 2 : 1,
+                                        overflow: TextOverflow.clip,
+                                        style: TextStyle(
+                                            fontSize: 9.5,
+                                            decoration: m.state ==
+                                                    MeetingState.cancelled
+                                                ? TextDecoration.lineThrough
+                                                : null)),
+                                  ),
+                                if (mine.length > 3)
+                                  Text('+${mine.length - 3}',
+                                      style: TextStyle(
+                                          fontSize: 9.5, color: om.muted)),
+                              ]),
+                        ),
+                      ),
+                    ),
                   ),
-                  padding: const EdgeInsets.all(3),
-                  child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('${d.day}',
-                            style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w800,
-                                color: d == today
-                                    ? om.seal
-                                    : inMonth
-                                        ? om.ink
-                                        : om.muted)),
-                        for (final m in mine.take(3))
-                          GestureDetector(
-                            onTap: () => Navigator.of(context)
-                                .push(MeetingScreen.route(m.subject)),
-                            child: Container(
-                              margin: const EdgeInsets.only(top: 2),
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 2),
-                              decoration: BoxDecoration(
-                                color: gremiumColor(c.gremium(m.gremium))
-                                    .withValues(alpha: 0.18),
-                                borderRadius: BorderRadius.circular(3),
-                              ),
-                              child: Text(m.name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.clip,
-                                  style: const TextStyle(fontSize: 9.5)),
-                            ),
-                          ),
-                        if (mine.length > 3)
-                          GestureDetector(
-                            onTap: () => _showDay(context, d, mine),
-                            child: Text('+${mine.length - 3}',
-                                style:
-                                    TextStyle(fontSize: 9.5, color: om.muted)),
-                          ),
-                      ]),
                 ),
               );
             }),

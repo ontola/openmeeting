@@ -361,7 +361,7 @@ Future<void> _editQuestion(BuildContext context, [Question? q]) {
       ),
       if (q == null) ...[
         const SizedBox(height: 12),
-        whoField(c, who, (w) => setState(() => who = w),
+        whoField(context, who, (w) => setState(() => who = w),
             label: 'Wie beantwoordt ze'),
         const SizedBox(height: 12),
         dueField(context, due, (d) => setState(() => due = d)),

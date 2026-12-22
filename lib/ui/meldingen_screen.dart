@@ -82,7 +82,7 @@ class MeldingTile extends StatelessWidget {
                 ? om.seal
                 : (item.read ? om.muted : om.ink)),
         title: Text(title,
-            maxLines: 2,
+            maxLines: context.lines(2),
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
                 fontWeight: item.read ? FontWeight.w400 : FontWeight.w700)),
@@ -90,7 +90,7 @@ class MeldingTile extends StatelessWidget {
           item.kind == 'announcement' && item.body.isNotEmpty
               ? '$sub\n${item.body.split('\n\n').first}'
               : sub,
-          maxLines: 3,
+          maxLines: context.lines(3),
           overflow: TextOverflow.ellipsis,
         ),
         isThreeLine: item.kind == 'announcement' && item.body.isNotEmpty,
@@ -168,17 +168,15 @@ class _MeldingenSettingsScreenState extends State<MeldingenSettingsScreen> {
             const _Heading('Per e-mail'),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: SegmentedButton<EmailFrequency>(
-                segments: const [
-                  ButtonSegment(
-                      value: EmailFrequency.instant, label: Text('Direct')),
-                  ButtonSegment(
-                      value: EmailFrequency.daily, label: Text('Dagelijks')),
-                  ButtonSegment(value: EmailFrequency.off, label: Text('Uit')),
+              child: PickOne<EmailFrequency>(
+                options: const [
+                  (EmailFrequency.instant, 'Direct', null),
+                  (EmailFrequency.daily, 'Dagelijks', null),
+                  (EmailFrequency.off, 'Uit', null),
                 ],
-                selected: {_frequency},
-                onSelectionChanged: (s) {
-                  setState(() => _frequency = s.first);
+                selected: _frequency,
+                onPick: (f) {
+                  setState(() => _frequency = f);
                   _saveMail();
                 },
               ),
@@ -238,11 +236,11 @@ class _Heading extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-        child: Text(text,
+        child: Heading(Text(text,
             style: Theme.of(context)
                 .textTheme
                 .titleSmall
-                ?.copyWith(color: context.om.muted)),
+                ?.copyWith(color: context.om.muted))),
       );
 }
 
@@ -341,8 +339,8 @@ class _AttenderenSheetState extends State<AttenderenSheet> {
           controller: scroll,
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
           children: [
-            Text('Attendering sturen',
-                style: Theme.of(context).textTheme.titleLarge),
+            Heading(Text('Attendering sturen',
+                style: Theme.of(context).textTheme.titleLarge)),
             const SizedBox(height: 12),
             TextField(
                 controller: _title,
@@ -363,7 +361,7 @@ class _AttenderenSheetState extends State<AttenderenSheet> {
               onChanged: (v) => setState(() => _action = v),
             ),
             const SizedBox(height: 8),
-            Text('Aan', style: Theme.of(context).textTheme.titleSmall),
+            Heading(Text('Aan', style: Theme.of(context).textTheme.titleSmall)),
             const SizedBox(height: 4),
             Wrap(spacing: 8, runSpacing: 4, children: [
               for (final (label, members) in groups)

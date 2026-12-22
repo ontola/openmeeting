@@ -84,8 +84,8 @@ class _WeekScreenState extends State<WeekScreen> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Expanded(
-                child: Text('Vergaderingen',
-                    style: Theme.of(context).textTheme.headlineMedium)),
+                child: Heading(Text('Vergaderingen',
+                    style: Theme.of(context).textTheme.headlineMedium))),
             const _SourceMenu(),
             if (!wide && AppConfig.of(context).account != null)
               AppConfig.of(context).account!,
@@ -145,9 +145,8 @@ class _WeekScreenState extends State<WeekScreen> {
 
     return Scaffold(
       floatingActionButton: FloatingActionButton.extended(
-        tooltip: 'Nieuwe vergadering',
         icon: const Icon(Icons.add),
-        label: const Text('Vergadering'),
+        label: const Text('Vergadering', semanticsLabel: 'Nieuwe vergadering'),
         onPressed: () async {
           final nav = Navigator.of(context);
           final made = await nav.push(MeetingEditor.route());
@@ -194,73 +193,84 @@ class MeetingTile extends StatelessWidget {
     final docs = [
       for (final i in c.agenda(meeting.subject)) ...c.docs(i.subject)
     ].length;
-    return InkWell(
-      onTap: () =>
-          Navigator.of(context).push(MeetingScreen.route(meeting.subject)),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        child: Row(children: [
-          Container(
-            width: 4,
-            height: 44,
-            decoration: BoxDecoration(
-                color: gremiumColor(g), borderRadius: BorderRadius.circular(2)),
-          ),
-          const SizedBox(width: 12),
-          SizedBox(
-            width: 52,
-            child: Column(children: [
-              Text(fmtTime(meeting.startsAt),
-                  style: const TextStyle(fontWeight: FontWeight.w800)),
-              if (meeting.endsAt != null)
-                Text(fmtTime(meeting.endsAt!),
-                    style: TextStyle(fontSize: 12, color: om.muted)),
+    return Semantics(
+        button: true,
+        child: InkWell(
+          onTap: () =>
+              Navigator.of(context).push(MeetingScreen.route(meeting.subject)),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: Row(children: [
+              Container(
+                width: 4,
+                height: 44,
+                decoration: BoxDecoration(
+                    color: gremiumColor(g),
+                    borderRadius: BorderRadius.circular(2)),
+              ),
+              const SizedBox(width: 12),
+              SizedBox(
+                width: 52 * context.textScale,
+                child: Column(children: [
+                  Text(fmtTime(meeting.startsAt),
+                      style: const TextStyle(fontWeight: FontWeight.w800)),
+                  if (meeting.endsAt != null)
+                    Text(fmtTime(meeting.endsAt!),
+                        semanticsLabel: 'tot ${fmtTime(meeting.endsAt!)}',
+                        style: TextStyle(fontSize: 12, color: om.muted)),
+                ]),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(children: [
+                        Flexible(
+                          child: Text(meeting.name,
+                              maxLines: context.lines(1),
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.w700, fontSize: 15)),
+                        ),
+                        if (g?.kind == GremiumKind.fractie) ...[
+                          const SizedBox(width: 8),
+                          Icon(Icons.lock_outline,
+                              size: 14,
+                              color: om.caucusInk,
+                              semanticLabel: 'Besloten'),
+                        ],
+                        if (g != null && g.secret) ...[
+                          const SizedBox(width: 8),
+                          Icon(Icons.visibility_off_outlined,
+                              size: 14, color: om.ink, semanticLabel: 'Geheim'),
+                        ],
+                      ]),
+                      const SizedBox(height: 2),
+                      Text(
+                          [
+                            meeting.location,
+                            if (docs > 0)
+                              '$docs ${docs == 1 ? 'stuk' : 'stukken'}'
+                          ].join(' · '),
+                          maxLines: context.lines(1),
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(color: om.muted, fontSize: 13)),
+                      if (c.isConcept(meeting.subject)) ...[
+                        const SizedBox(height: 4),
+                        Tag('Concept',
+                            icon: Icons.edit_note, color: om.mineInk),
+                      ],
+                      if (meeting.state == MeetingState.cancelled)
+                        Text('Geannuleerd',
+                            style: TextStyle(
+                                color: om.live, fontWeight: FontWeight.w700)),
+                    ]),
+              ),
+              Icon(Icons.chevron_right, color: om.muted),
             ]),
           ),
-          const SizedBox(width: 8),
-          Expanded(
-            child:
-                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                Flexible(
-                  child: Text(meeting.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          fontWeight: FontWeight.w700, fontSize: 15)),
-                ),
-                if (g?.kind == GremiumKind.fractie) ...[
-                  const SizedBox(width: 8),
-                  Icon(Icons.lock_outline, size: 14, color: om.caucusInk),
-                ],
-                if (g != null && g.secret) ...[
-                  const SizedBox(width: 8),
-                  Icon(Icons.visibility_off_outlined, size: 14, color: om.ink),
-                ],
-              ]),
-              const SizedBox(height: 2),
-              Text(
-                  [
-                    meeting.location,
-                    if (docs > 0) '$docs ${docs == 1 ? 'stuk' : 'stukken'}'
-                  ].join(' · '),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: om.muted, fontSize: 13)),
-              if (c.isConcept(meeting.subject)) ...[
-                const SizedBox(height: 4),
-                Tag('Concept', icon: Icons.edit_note, color: om.mineInk),
-              ],
-              if (meeting.state == MeetingState.cancelled)
-                Text('Geannuleerd',
-                    style:
-                        TextStyle(color: om.live, fontWeight: FontWeight.w700)),
-            ]),
-          ),
-          Icon(Icons.chevron_right, color: om.muted),
-        ]),
-      ),
-    );
+        ));
   }
 }
 
@@ -344,7 +354,9 @@ class _GremiumMenu extends StatelessWidget {
           ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 200),
             child: Text(current?.name ?? 'Alles',
-                maxLines: 1, overflow: TextOverflow.ellipsis),
+                semanticsLabel: 'Gremium: ${current?.name ?? 'alles'}',
+                maxLines: context.lines(1),
+                overflow: TextOverflow.ellipsis),
           ),
           const SizedBox(width: 4),
           const Icon(Icons.arrow_drop_down, size: 20),
@@ -386,7 +398,7 @@ class _ViewMenu extends StatelessWidget {
             controller.isOpen ? controller.close() : controller.open(),
         icon: Icon(icon, size: 20),
         label: Row(mainAxisSize: MainAxisSize.min, children: [
-          Text(label),
+          Text(label, semanticsLabel: 'Weergave: ${label.toLowerCase()}'),
           const SizedBox(width: 4),
           const Icon(Icons.arrow_drop_down, size: 20),
         ]),

@@ -4,6 +4,8 @@ import 'package:atomic_sync/atomic_sync.dart' show PdfSpot;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart' show SemanticsBinding;
+import 'package:flutter/services.dart';
 import 'package:pdfrx/pdfrx.dart';
 import 'package:perfect_freehand/perfect_freehand.dart';
 
@@ -217,6 +219,8 @@ class _PdfScreenState extends State<PdfScreen> {
 
   static const _pens = [0xFF1F3A93, 0xFFC0392B, 0xFF1E7B4B, 0xFF222222];
   static const _markers = [0x66FFE600, 0x6650E3A0, 0x66FF7EB6, 0x6661C6FF];
+  static const _penNames = ['Blauw', 'Rood', 'Groen', 'Zwart'];
+  static const _markerNames = ['Geel', 'Groen', 'Roze', 'Lichtblauw'];
 
   @override
   void dispose() {
@@ -310,6 +314,11 @@ class _PdfScreenState extends State<PdfScreen> {
     if (!_controller.isReady) return;
     _controller.value = Matrix4.translationValues(delta.dx, delta.dy, 0)
       ..multiply(_controller.value);
+  }
+
+  void _zoom({required bool up}) {
+    if (!_controller.isReady) return;
+    unawaited(up ? _controller.zoomUp() : _controller.zoomDown());
   }
 
   // Pointer handling on a page, in page points.
@@ -415,6 +424,13 @@ class _PdfScreenState extends State<PdfScreen> {
         context,
         () => c.postRemark(widget.doc, text,
             channel: channel, spot: PdfSpot(page, at.dx, at.dy)));
+  }
+
+  /// A comment on the page in view without pointing at a spot, for who works
+  /// with a keyboard or a screen reader (WCAG 2.1.1): at the top left.
+  Future<void> _addNoteOnPage() async {
+    if (!_controller.isReady) return;
+    await _addNote(_controller.pageNumber ?? 1, const Offset(40, 60));
   }
 
   /// The comment of a pin on the PDF: beside it on a wide screen, else in
@@ -615,19 +631,34 @@ class _PdfScreenState extends State<PdfScreen> {
       );
     }
 
-    Widget swatch(int color, bool on, VoidCallback tap) => InkWell(
-          onTap: tap,
-          customBorder: const CircleBorder(),
-          child: Container(
-            width: 26,
-            height: 26,
-            margin: const EdgeInsets.symmetric(horizontal: 3),
-            decoration: BoxDecoration(
-              color: Color(color | 0xFF000000)
-                  .withValues(alpha: (color >>> 24) == 0xFF ? 1 : 0.75),
-              shape: BoxShape.circle,
-              border: Border.all(
-                  color: on ? om.ink : Colors.transparent, width: 2.5),
+    Widget swatch(int color, String name, bool on, VoidCallback tap) =>
+        Semantics(
+          button: true,
+          inMutuallyExclusiveGroup: true,
+          selected: on,
+          label: name,
+          child: Tooltip(
+            message: name,
+            excludeFromSemantics: true,
+            child: InkWell(
+              onTap: tap,
+              customBorder: const CircleBorder(),
+              child: SizedBox.square(
+                dimension: 48,
+                child: Center(
+                  child: Container(
+                    width: on ? 34 : 26,
+                    height: on ? 34 : 26,
+                    decoration: BoxDecoration(
+                      color: Color(color | 0xFF000000)
+                          .withValues(alpha: (color >>> 24) == 0xFF ? 1 : 0.75),
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                          color: on ? om.ink : om.edge, width: on ? 3 : 1),
+                    ),
+                  ),
+                ),
+              ),
             ),
           ),
         );
@@ -687,12 +718,26 @@ class _PdfScreenState extends State<PdfScreen> {
                   ),
                 ),
               ],
-              child: Padding(
-                padding: const EdgeInsets.all(8),
-                child: Icon(
-                    _shared ? Icons.groups_outlined : Icons.lock_outline,
-                    color: om.seal),
+              child: Semantics(
+                button: true,
+                child: SizedBox.square(
+                  dimension: 48,
+                  child: Icon(
+                      _shared ? Icons.groups_outlined : Icons.lock_outline,
+                      color: om.seal),
+                ),
               ),
+            ),
+            // Without them zooming takes two fingers (WCAG 2.5.1).
+            IconButton(
+              tooltip: 'Uitzoomen',
+              icon: const Icon(Icons.zoom_out),
+              onPressed: () => _zoom(up: false),
+            ),
+            IconButton(
+              tooltip: 'Inzoomen',
+              icon: const Icon(Icons.zoom_in),
+              onPressed: () => _zoom(up: true),
             ),
             // Only when fellow caucus members annotated this document.
             if (_caucusAnnotated(context)) ...[
@@ -709,7 +754,6 @@ class _PdfScreenState extends State<PdfScreen> {
                 label: Text(narrow ? 'Fractie' : 'Fractie tonen'),
                 selected: _showCaucus,
                 showCheckmark: false,
-                visualDensity: VisualDensity.compact,
                 onSelected: (on) => setState(() => _showCaucus = on),
               ),
             ],
@@ -720,7 +764,7 @@ class _PdfScreenState extends State<PdfScreen> {
     return Column(mainAxisSize: MainAxisSize.min, children: [
       // The colours sit above the tools, so the tools never move.
       Visibility(
-        visible: colours,
+        visible: colours || _tool == InkTool.notitie,
         maintainSize: true,
         maintainAnimation: true,
         maintainState: true,
@@ -729,21 +773,31 @@ class _PdfScreenState extends State<PdfScreen> {
           color: om.card,
           borderRadius: BorderRadius.circular(20),
           child: Padding(
-            padding: const EdgeInsets.all(6),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              for (final (i, col)
-                  in (_tool == InkTool.markeer ? _markers : _pens).indexed)
-                swatch(
-                    col,
-                    i == (_tool == InkTool.markeer ? _marker : _pen),
-                    () => setState(() {
-                          if (_tool == InkTool.markeer) {
-                            _marker = i;
-                          } else {
-                            _pen = i;
-                          }
-                        })),
-            ]),
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: _tool == InkTool.notitie
+                ? TextButton.icon(
+                    onPressed: _addNoteOnPage,
+                    icon: const Icon(Icons.vertical_align_top),
+                    label: const Text('Tik op een plek, of kies deze pagina'),
+                  )
+                : Row(mainAxisSize: MainAxisSize.min, children: [
+                    for (final (i, col)
+                        in (_tool == InkTool.markeer ? _markers : _pens)
+                            .indexed)
+                      swatch(
+                          col,
+                          (_tool == InkTool.markeer
+                              ? _markerNames
+                              : _penNames)[i],
+                          i == (_tool == InkTool.markeer ? _marker : _pen),
+                          () => setState(() {
+                                if (_tool == InkTool.markeer) {
+                                  _marker = i;
+                                } else {
+                                  _pen = i;
+                                }
+                              })),
+                  ]),
           ),
         ),
       ),
@@ -789,6 +843,11 @@ class _PageScrollerState extends State<_PageScroller> {
     _scheduleHide();
   }
 
+  /// With a screen reader or while it has focus the button stays: neither
+  /// scrolls the document to bring it back.
+  bool get _stays => _focused || SemanticsBinding.instance.semanticsEnabled;
+  bool _focused = false;
+
   void _scheduleHide() {
     _hide?.cancel();
     if (_held) return;
@@ -813,7 +872,8 @@ class _PageScrollerState extends State<_PageScroller> {
             controller: field,
             autofocus: true,
             keyboardType: TextInputType.number,
-            decoration: InputDecoration(suffixText: 'van ${c.pageCount}'),
+            decoration: InputDecoration(
+                labelText: 'Pagina', suffixText: 'van ${c.pageCount}'),
             onSubmitted: (_) => done(),
           ),
           actions: [
@@ -837,37 +897,42 @@ class _PageScrollerState extends State<_PageScroller> {
   @override
   Widget build(BuildContext context) {
     final c = widget.controller;
+    final shown = _shown || _stays;
     return IgnorePointer(
-      ignoring: !_shown,
+      ignoring: !shown,
       child: AnimatedOpacity(
-        opacity: _shown ? 1 : 0,
+        opacity: shown ? 1 : 0,
         duration: const Duration(milliseconds: 250),
         child: Stack(children: [
           if (c.isReady)
             PdfViewerScrollThumb(
               controller: c,
               orientation: ScrollbarOrientation.right,
-              thumbSize: const Size(76, 36),
+              thumbSize: Size(76 * context.textScale, 36 * context.textScale),
               margin: 6,
               thumbBuilder: (context, size, page, controller) => Semantics(
                 button: true,
-                label: 'Pagina ${page ?? 1} van ${controller.pageCount}',
-                child: GestureDetector(
-                  onTap: () => _pick(context),
-                  child: Container(
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: const Color(0xDD202020),
-                      borderRadius: BorderRadius.circular(18),
-                      boxShadow: const [
-                        BoxShadow(color: Colors.black26, blurRadius: 6)
-                      ],
+                label: 'Pagina ${page ?? 1} van ${controller.pageCount}, '
+                    'kies een pagina',
+                excludeSemantics: true,
+                onTap: () => _pick(context),
+                child: Material(
+                  color: const Color(0xDD202020),
+                  borderRadius: BorderRadius.circular(18),
+                  elevation: 3,
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () => _pick(context),
+                    onFocusChange: (on) => setState(() => _focused = on),
+                    child: Center(
+                      child: FittedBox(
+                        child: Text('${page ?? 1} / ${controller.pageCount}',
+                            style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w600,
+                                fontFeatures: [FontFeature.tabularFigures()])),
+                      ),
                     ),
-                    child: Text('${page ?? 1} / ${controller.pageCount}',
-                        style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w600,
-                            fontFeatures: [FontFeature.tabularFigures()])),
                   ),
                 ),
               ),
@@ -904,7 +969,8 @@ class _SidePanel extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
           child: Row(children: [
-            Text('Reacties', style: Theme.of(context).textTheme.titleMedium),
+            Heading(Text('Reacties',
+                style: Theme.of(context).textTheme.titleMedium)),
             const SizedBox(width: 8),
             if (n > 0) RemarkCount(n),
           ]),
@@ -1000,6 +1066,7 @@ class _PageInk extends StatelessWidget {
                         .length,
                     marked: state._focus == r.id,
                     onTap: () => state._openRemark(r),
+                    onFocus: () => state._goToSpot(r),
                   ),
                 ),
           // Notes from before they were comments (a caucus member's, until
@@ -1068,7 +1135,6 @@ class _PlaceRemarkDialogState extends State<_PlaceRemarkDialog> {
                     avatar: Icon(channelIcon(ch),
                         size: 16, color: channelInk(context, ch)),
                     label: Text(ch.label),
-                    showCheckmark: false,
                     selected: ch == _channel,
                     onSelected: (_) => setState(() => _channel = ch),
                   ),
@@ -1077,16 +1143,17 @@ class _PlaceRemarkDialogState extends State<_PlaceRemarkDialog> {
               Text(channelHint(_channel),
                   style: TextStyle(fontSize: 12, color: context.om.muted)),
               const SizedBox(height: 12),
-              TextField(
-                controller: _text,
-                autofocus: true,
-                minLines: 3,
-                maxLines: 8,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(
-                    hintText: 'Reactie, @ om iemand te noemen',
-                    border: OutlineInputBorder()),
-              ),
+              Named('Reactie',
+                  child: TextField(
+                    controller: _text,
+                    autofocus: true,
+                    minLines: 3,
+                    maxLines: 8,
+                    textCapitalization: TextCapitalization.sentences,
+                    decoration: const InputDecoration(
+                        hintText: 'Reactie, @ om iemand te noemen',
+                        border: OutlineInputBorder()),
+                  )),
             ]),
       ),
       actions: [
@@ -1099,6 +1166,52 @@ class _PlaceRemarkDialogState extends State<_PlaceRemarkDialog> {
   }
 }
 
+/// Something to tap on a page of the PDF. The viewer handles the tap itself
+/// and keeps pointers from [child], and with that also screen readers and the
+/// keyboard: here they get a button with a name.
+class PinButton extends StatelessWidget {
+  const PinButton(
+      {super.key,
+      required this.label,
+      required this.onTap,
+      this.onFocus,
+      required this.child});
+  final String label;
+  final VoidCallback onTap;
+  final VoidCallback? onFocus;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        container: true,
+        button: true,
+        label: label,
+        excludeSemantics: true,
+        onTap: onTap,
+        child: Focus(
+          onFocusChange: (on) {
+            if (on) onFocus?.call();
+          },
+          onKeyEvent: (_, e) {
+            if (e is! KeyDownEvent ||
+                (e.logicalKey != LogicalKeyboardKey.enter &&
+                    e.logicalKey != LogicalKeyboardKey.space)) {
+              return KeyEventResult.ignored;
+            }
+            onTap();
+            return KeyEventResult.handled;
+          },
+          child: PdfOverlayInteractionRegion(
+            onTap: (_) {
+              onTap();
+              return true;
+            },
+            child: child,
+          ),
+        ),
+      );
+}
+
 /// A comment placed on the PDF: a pin in its channel's colour, pointing at
 /// the spot, with the number of comments in its thread.
 class _RemarkPin extends StatelessWidget {
@@ -1106,11 +1219,15 @@ class _RemarkPin extends StatelessWidget {
       {required this.remark,
       required this.replies,
       required this.marked,
-      required this.onTap});
+      required this.onTap,
+      required this.onFocus});
   final Remark remark;
   final int replies;
   final bool marked;
   final VoidCallback onTap;
+
+  /// The keyboard landed here: bring it into view, clear of the toolbar.
+  final VoidCallback onFocus;
 
   @override
   Widget build(BuildContext context) {
@@ -1148,11 +1265,12 @@ class _RemarkPin extends StatelessWidget {
         ]),
       ),
     );
-    return PdfOverlayInteractionRegion(
-      onTap: (_) {
-        onTap();
-        return true;
-      },
+    return PinButton(
+      label: 'Reactie van ${remark.mine ? 'jou' : who}, '
+          '${remark.channel.label.toLowerCase()}: ${remark.plain}'
+          '${replies > 0 ? ', $replies ${replies == 1 ? 'antwoord' : 'antwoorden'}' : ''}',
+      onTap: onTap,
+      onFocus: onFocus,
       child: pin,
     );
   }
@@ -1194,11 +1312,9 @@ class _NoteMark extends StatelessWidget {
             size: 16, color: Colors.black87),
       ),
     );
-    return PdfOverlayInteractionRegion(
-      onTap: (_) {
-        onTap();
-        return true;
-      },
+    return PinButton(
+      label: 'Notitie van ${mine ? 'jou' : author}: ${note.text}',
+      onTap: onTap,
       child: mark,
     );
   }
@@ -1292,14 +1408,15 @@ Future<String?> _noteDialog(BuildContext context,
       title: Text(title),
       content: SizedBox(
         width: 420,
-        child: TextField(
-          controller: text,
-          autofocus: true,
-          minLines: 3,
-          maxLines: 8,
-          decoration: InputDecoration(
-              hintText: hint, border: const OutlineInputBorder()),
-        ),
+        child: Named('Notitie',
+            child: TextField(
+              controller: text,
+              autofocus: true,
+              minLines: 3,
+              maxLines: 8,
+              decoration: InputDecoration(
+                  hintText: hint, border: const OutlineInputBorder()),
+            )),
       ),
       actions: [
         if (canDelete)

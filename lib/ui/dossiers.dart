@@ -119,7 +119,8 @@ class _DossierScreenState extends State<DossierScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(d.name, style: Theme.of(context).textTheme.headlineSmall),
+                Heading(Text(d.name,
+                    style: Theme.of(context).textTheme.headlineSmall)),
                 if (d.description.isNotEmpty) ...[
                   const SizedBox(height: 8),
                   Text(d.description,
@@ -142,30 +143,35 @@ class _DossierScreenState extends State<DossierScreen> {
                 ],
                 const SectionTitle('Tijdlijn', icon: Icons.timeline),
                 if (all.length > 1) ...[
-                  TextField(
-                    controller: _q,
-                    onChanged: (_) => setState(() {}),
-                    decoration: InputDecoration(
-                      prefixIcon: const Icon(Icons.search),
-                      hintText: 'Zoek in dit dossier',
-                      suffixIcon: _q.text.isEmpty
-                          ? null
-                          : IconButton(
-                              tooltip: 'Wissen',
-                              icon: const Icon(Icons.close),
-                              onPressed: () => setState(_q.clear)),
-                    ),
-                  ),
+                  Named('Zoek in dit dossier',
+                      child: TextField(
+                        controller: _q,
+                        onChanged: (_) => setState(() {}),
+                        decoration: InputDecoration(
+                          prefixIcon: const Icon(Icons.search),
+                          hintText: 'Zoek in dit dossier',
+                          hintMaxLines: context.lines(1),
+                          suffixIcon: _q.text.isEmpty
+                              ? null
+                              : IconButton(
+                                  tooltip: 'Wissen',
+                                  icon: const Icon(Icons.close),
+                                  onPressed: () => setState(_q.clear)),
+                        ),
+                      )),
                   const SizedBox(height: 12),
                 ],
                 if (lines.isEmpty)
                   Padding(
                     padding: const EdgeInsets.all(16),
-                    child: Text(
-                        query.isNotEmpty
-                            ? 'Niets gevonden in dit dossier.'
-                            : 'Nog niets in de tijdlijn.',
-                        style: TextStyle(color: om.muted)),
+                    child: Semantics(
+                      liveRegion: true,
+                      child: Text(
+                          query.isNotEmpty
+                              ? 'Niets gevonden in dit dossier.'
+                              : 'Nog niets in de tijdlijn.',
+                          style: TextStyle(color: om.muted)),
+                    ),
                   ),
                 for (final l in lines)
                   Padding(
@@ -350,7 +356,8 @@ class _Suggestion extends StatelessWidget {
     final m = c.meetingAbout(r.subject);
     final name = r.getString(Props.name) ?? '';
     return ListTile(
-      title: Text(name, maxLines: 2, overflow: TextOverflow.ellipsis),
+      title: Text(name,
+          maxLines: context.lines(2), overflow: TextOverflow.ellipsis),
       subtitle: Text([
         if (m != null) '${fmtDate(m.startsAt)} · ${m.name}',
       ].join()),
