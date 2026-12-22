@@ -18,6 +18,8 @@ const wachttijden =
     'De raad ontvangt de cijfers over de wachttijden per aanbieder';
 const bezoek =
     'De bezoekcijfers van de bibliotheek komen als bijlage bij het verslag';
+const verkeer = 'Verkeersveiligheid rond de basisschool';
+const tuinen = 'Wachtlijst volkstuinen';
 const motie = 'Motie Speeltuin Eemdorp blijft';
 
 void main() {
@@ -51,7 +53,7 @@ void main() {
   group('data', () {
     test('open first by term, settled last', () {
       expect(c.followUps.map((f) => f.name),
-          [speeltuinen, wachttijden, motie, bezoek]);
+          [speeltuinen, verkeer, wachttijden, motie, bezoek, tuinen]);
       final now = DateTime.now();
       expect(c.followUps.where((f) => f.overdue(now)).map((f) => f.name),
           [speeltuinen]);
@@ -152,7 +154,8 @@ void main() {
       expect(hits.single.getString(Props.name), wachttijden);
       final item = c.item(hits.single.getLink(Props.parent))!;
       await c.deleteTree(c.meetingOf(item)!.subject);
-      expect(c.followUps.map((f) => f.name), [speeltuinen, motie]);
+      expect(c.followUps.map((f) => f.name),
+          [speeltuinen, verkeer, motie, tuinen]);
     });
   });
 
@@ -174,7 +177,7 @@ void main() {
       await t.pumpWidget(OpenMeetingApp(council: c));
       await settle(t);
       await tap(t, find.text('Zoeken'));
-      await tap(t, find.text('Moties en toezeggingen'));
+      await tap(t, find.text('Afhandeling'));
     }
 
     for (final (name, size) in [

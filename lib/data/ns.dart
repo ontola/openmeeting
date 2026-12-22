@@ -67,6 +67,15 @@ abstract final class OmClass {
   /// Something the college promised the council (toezegging), under the agenda
   /// item where it was said.
   static const commitment = '${_c}Toezegging';
+
+  /// Written questions to the college (schriftelijke vragen), in a folder of
+  /// the council drive: they need no meeting. The letter and the answer are
+  /// documents under it.
+  static const question = '${_c}SchriftelijkeVraag';
+
+  /// A subject on the long-term agenda (langetermijnagenda) that has no
+  /// agenda item yet.
+  static const planned = '${_c}PlanningOnderwerp';
 }
 
 /// OpenMeeting properties.
@@ -235,6 +244,17 @@ abstract final class OmProp {
   /// When it was settled.
   static const settledAt = '${_p}settledAt';
 
-  /// On a motion or amendment: the member cards of who submitted it.
+  /// On a motion, amendment or question: the member cards of who submitted it.
   static const submitters = '${_p}submitters';
+
+  /// When written questions were submitted.
+  static const submittedAt = '${_p}submittedAt';
+
+  // Langetermijnagenda
+  /// The month a subject is planned for, as its first day.
+  static const plannedFor = '${_p}plannedFor';
+
+  /// What the council does with it then: `besluit`, `bespreking` or
+  /// `informatie`; see `PlanKind`.
+  static const planKind = '${_p}planKind';
 }

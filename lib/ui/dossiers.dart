@@ -4,14 +4,12 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../data/council.dart';
 import '../data/models.dart';
-import '../data/ns.dart';
 import 'agenda_item_screen.dart';
 import 'common.dart';
-import 'document_screen.dart';
 import 'follow_ups.dart';
 import 'manage.dart';
-import 'meeting_screen.dart';
 import 'recording.dart';
+import 'remarks.dart' show routeFor;
 import 'role.dart';
 import 'theme.dart';
 
@@ -218,23 +216,22 @@ class _Line extends StatelessWidget {
     final item = c.item(target?.subject);
     final doc = c.doc(target?.subject);
     final meeting = c.meetingAbout(target?.subject);
+    final question = c.question(target?.subject);
+    final topic = c.planTopic(target?.subject);
     final name = target?.getString(Props.name) ?? e.name;
     final kind = item != null
         ? 'Agendapunt'
         : doc != null
             ? docKindLabel(doc.kind)
-            : meeting != null
-                ? 'Vergadering'
-                : 'Gebeurtenis';
-    final VoidCallback? open = item != null
-        ? () => Navigator.of(context).push(AgendaItemScreen.route(item.subject))
-        : doc != null
-            ? () =>
-                Navigator.of(context).push(DocumentScreen.route(doc.subject))
-            : meeting != null
-                ? () => Navigator.of(context)
-                    .push(MeetingScreen.route(meeting.subject))
-                : null;
+            : question != null
+                ? 'Schriftelijke vragen'
+                : topic != null
+                    ? 'Gepland'
+                    : meeting != null
+                        ? 'Vergadering'
+                        : 'Gebeurtenis';
+    final route = target == null ? null : routeFor(context, target.subject);
+    final open = route == null ? null : () => _open(context, target!.subject);
     final secrecy = item != null
         ? c.secrecyOfItem(item)
         : doc != null
@@ -288,6 +285,10 @@ class _Line extends StatelessWidget {
               ),
             ),
           ),
+        if (question != null) ...[
+          const Divider(),
+          FollowUpTile(followUp: question, link: false),
+        ],
         if (item != null) ...[
           if (item.decision.isNotEmpty)
             Padding(
@@ -319,6 +320,12 @@ class _Line extends StatelessWidget {
     );
   }
 
+  static void _open(BuildContext context, String subject) {
+    if (routeFor(context, subject) case final route?) {
+      Navigator.of(context).push(route);
+    }
+  }
+
   Future<void> _remove(BuildContext context, String name) async {
     final c = context.council;
     // A link is easily put back; an event exists only here.
@@ -347,9 +354,7 @@ class _Suggestion extends StatelessWidget {
       subtitle: Text([
         if (m != null) '${fmtDate(m.startsAt)} · ${m.name}',
       ].join()),
-      onTap: () => Navigator.of(context).push(r.isA(OmClass.agendaItem)
-          ? AgendaItemScreen.route(r.subject)
-          : DocumentScreen.route(r.subject)),
+      onTap: () => _Line._open(context, r.subject),
       trailing: IconButton(
         tooltip: 'Aan dossier toevoegen: $name',
         icon: const Icon(Icons.add_circle_outline),

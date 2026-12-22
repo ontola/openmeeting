@@ -20,8 +20,6 @@ class DossierLine {
 /// every member reads; an entry for a besloten document is only its opaque
 /// id, and who cannot read the document does not see the entry.
 extension Dossiers on Council {
-  static const _folderName = 'Dossiers';
-
   /// The dossiers, by name; the sub-themes of [parent] when given.
   List<Dossier> dossiers({String? parent}) => _of(OmClass.dossier)
       .where((r) {
@@ -51,8 +49,8 @@ extension Dossiers on Council {
       final target = resource(e.about);
       if (e.about != null && target == null) continue;
       if (!q.isEmpty && !q.matches(_dossierText(e, target))) continue;
-      lines.add(DossierLine(
-          e, target, target == null ? e.date : _meetingFor(target)?.startsAt));
+      lines.add(
+          DossierLine(e, target, target == null ? e.date : _whenOf(target)));
     }
     final undated = DateTime(0);
     return lines
@@ -64,6 +62,7 @@ extension Dossiers on Council {
           r.getString(Props.name) ?? '',
           r.getString(Props.description) ?? '',
           r.getString(OmProp.decision) ?? '',
+          r.getString(OmProp.followUpNote) ?? '',
         ].join('\n');
     final item = this.item(target?.subject);
     final spoken = item == null ? null : recordingOf(item);
@@ -93,7 +92,10 @@ extension Dossiers on Council {
     final r = resource(subject);
     if (r == null) return false;
     final secrecy = switch (SearchType.of(r)) {
-      SearchType.vergadering => Secrecy.openbaar,
+      SearchType.vergadering ||
+      SearchType.vraag ||
+      SearchType.planning =>
+        Secrecy.openbaar,
       SearchType.agendapunt => secrecyOfItem(AgendaItem(r)),
       SearchType.stuk => secrecyOfDoc(Doc(r)),
       _ => Secrecy.geheim,
@@ -111,8 +113,14 @@ extension Dossiers on Council {
   List<Resource> dossierSuggestions(String subject, {int limit = 5}) {
     final d = dossier(subject);
     if (d == null) return const [];
-    final hits = search(d.searchTerms.isEmpty ? d.name : d.searchTerms,
-        const SearchFilter(types: {SearchType.agendapunt, SearchType.stuk}));
+    final hits = search(
+        d.searchTerms.isEmpty ? d.name : d.searchTerms,
+        const SearchFilter(types: {
+          SearchType.agendapunt,
+          SearchType.stuk,
+          SearchType.vraag,
+          SearchType.planning,
+        }));
     final covered = {
       for (final e in _entries(subject)) e.about,
       for (final r in hits)
@@ -136,24 +144,13 @@ extension Dossiers on Council {
       String? parent}) async {
     final title = name.trim();
     if (title.isEmpty) throw ArgumentError('Geef het dossier een naam');
-    final r = await _create(parent ?? await _dossierFolder(), OmClass.dossier, {
+    final r =
+        await _create(parent ?? await _folder('Dossiers'), OmClass.dossier, {
       Props.name: title,
       if (description.trim().isNotEmpty) Props.description: description.trim(),
       if (searchTerms.trim().isNotEmpty) OmProp.searchTerms: searchTerms.trim(),
     });
     return r.subject;
-  }
-
-  Future<String> _dossierFolder() async {
-    for (final r in _of(Classes.folder)) {
-      if (r.getLink(Props.parent) == drives.council &&
-          r.getString(Props.name) == _folderName) {
-        return r.subject;
-      }
-    }
-    return (await _create(
-            drives.council, Classes.folder, {Props.name: _folderName}))
-        .subject;
   }
 
   Future<void> updateDossier(String subject,

@@ -1,55 +1,93 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../data/council.dart';
+import '../data/csv.dart';
 import '../data/models.dart';
 import '../data/rights.dart';
 import 'agenda_item_screen.dart';
 import 'common.dart';
 import 'document_screen.dart';
 import 'manage.dart';
+import 'planning.dart';
 import 'role.dart';
+import 'submissions.dart';
 import 'theme.dart';
 
-/// What the council waits for: toezeggingen and carried motions, with who
+/// What the council waits for: toezeggingen, carried motions and answers to
+/// written questions, with who
 /// carries them out, by when, and how they were settled.
 
-String followUpLabel(FollowUpStatus s) => switch (s) {
+String followUpLabel(FollowUp f, [FollowUpStatus? status]) =>
+    switch (status ?? f.status) {
       FollowUpStatus.open => 'Open',
       FollowUpStatus.loopt => 'Loopt',
-      FollowUpStatus.afgedaan => 'Afgedaan',
+      FollowUpStatus.afgedaan => f.isQuestion ? 'Beantwoord' : 'Afgedaan',
     };
 
-/// The way in from Zoeken, with how many are open and late. Nothing when
-/// there is nothing to follow.
-class FollowUpsEntry extends StatelessWidget {
-  const FollowUpsEntry({super.key});
+String _kindLabel(FollowUp f) => f.isMotion
+    ? 'Motie'
+    : f.isQuestion
+        ? 'Schriftelijke vragen'
+        : 'Toezegging';
+
+/// The way in from Zoeken to the three lists over all meetings: what is to be
+/// settled, what was submitted, and the long-term agenda.
+class OverviewsCard extends StatelessWidget {
+  const OverviewsCard({super.key});
 
   @override
   Widget build(BuildContext context) {
+    Widget tile(IconData icon, String title, String subtitle,
+            Route<void> Function() route) =>
+        ListTile(
+          leading: SizedBox(width: 40, child: Icon(icon)),
+          title:
+              Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+          subtitle: Text(subtitle),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.of(context).push(route()),
+        );
     final all = context.council.followUps;
-    if (all.isEmpty) return const SizedBox.shrink();
     final now = DateTime.now();
     final open = all.where((f) => !f.settled).length;
     final late = all.where((f) => f.overdue(now)).length;
-    return Padding(
-      padding: const EdgeInsets.only(top: 16),
-      child: Card(
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const SectionTitle('Overzichten', icon: Icons.checklist),
+      Card(
         clipBehavior: Clip.antiAlias,
-        child: ListTile(
-          leading: const SizedBox(width: 40, child: Icon(Icons.checklist)),
-          title: const Text('Moties en toezeggingen',
-              style: TextStyle(fontWeight: FontWeight.w700)),
-          subtitle: Text([
-            open == 0 ? 'Alles afgedaan' : '$open nog niet afgedaan',
-            if (late > 0) '$late te laat',
-          ].join(' · ')),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => Navigator.of(context).push(FollowUpsScreen.route()),
-        ),
+        child: Column(children: [
+          tile(
+              Icons.task_alt,
+              'Afhandeling',
+              [
+                open == 0 ? 'Niets open' : '$open nog niet afgedaan',
+                if (late > 0) '$late te laat',
+              ].join(' · '),
+              FollowUpsScreen.route),
+          tile(
+              Icons.edit_document,
+              'Ingediend',
+              'Moties, amendementen en schriftelijke vragen',
+              SubmissionsScreen.route),
+          tile(
+              Icons.calendar_month_outlined,
+              'Langetermijnagenda',
+              'Wat er de komende maanden en jaren aankomt',
+              LongTermScreen.route),
+        ]),
       ),
-    );
+    ]);
   }
 }
+
+enum _Kind { motie, toezegging, vraag }
+
+_Kind _kindOf(FollowUp f) => f.isMotion
+    ? _Kind.motie
+    : f.isQuestion
+        ? _Kind.vraag
+        : _Kind.toezegging;
 
 enum _Show { open, late, settled, all }
 
@@ -66,7 +104,7 @@ class FollowUpsScreen extends StatefulWidget {
 
 class _FollowUpsScreenState extends State<FollowUpsScreen> {
   _Show _show = _Show.open;
-  bool? _motions;
+  _Kind? _kind;
   String? _who;
   bool _perMeeting = false;
 
@@ -76,10 +114,11 @@ class _FollowUpsScreenState extends State<FollowUpsScreen> {
     (_Show.settled, 'Afgedaan'),
     (_Show.all, 'Elke status'),
   ];
-  static const _kinds = <(bool?, String)>[
-    (null, 'Moties en toezeggingen'),
-    (true, 'Alleen moties'),
-    (false, 'Alleen toezeggingen'),
+  static const _kinds = <(_Kind?, String)>[
+    (null, 'Elke soort'),
+    (_Kind.motie, 'Moties'),
+    (_Kind.toezegging, 'Toezeggingen'),
+    (_Kind.vraag, 'Schriftelijke vragen'),
   ];
 
   @override
@@ -95,7 +134,7 @@ class _FollowUpsScreenState extends State<FollowUpsScreen> {
               _Show.settled => f.settled,
               _Show.all => true,
             } &&
-            (_motions == null || f.isMotion == _motions) &&
+            (_kind == null || _kindOf(f) == _kind) &&
             (_who == null || f.responsible == _who))
           f
     ];
@@ -119,7 +158,32 @@ class _FollowUpsScreenState extends State<FollowUpsScreen> {
           (a, b) => (b?.startsAt ?? undated).compareTo(a?.startsAt ?? undated));
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Moties en toezeggingen')),
+      appBar: AppBar(title: const Text('Afhandeling'), actions: [
+        ExportButton(
+          name: 'afhandeling',
+          rows: () => [
+            const [
+              'Soort', 'Onderwerp', 'Status', 'Wie', 'Termijn', //
+              'Afgedaan op', 'Voortgang of afdoening', 'Vergadering'
+            ],
+            for (final f in shown)
+              if (c.exportable(f.r))
+                [
+                  _kindLabel(f),
+                  f.name,
+                  followUpLabel(f),
+                  c.member(f.responsible)?.name ?? '',
+                  if (f.due != null) fmtDate(f.due!) else '',
+                  if (f.settledAt != null) fmtDate(f.settledAt!) else '',
+                  f.note,
+                  if (c.meetingAbout(f.subject) case final m?)
+                    '${m.name}, ${fmtDate(m.startsAt)}'
+                  else
+                    '',
+                ],
+          ],
+        ),
+      ]),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
         children: [
@@ -135,12 +199,12 @@ class _FollowUpsScreenState extends State<FollowUpsScreen> {
                     options: _shows,
                     onPick: (s) => setState(() => _show = s),
                   ),
-                  MenuChip<bool?>(
+                  MenuChip<_Kind?>(
                     icon: Icons.checklist,
-                    label: _kinds.firstWhere((k) => k.$1 == _motions).$2,
-                    active: _motions != null,
+                    label: _kinds.firstWhere((k) => k.$1 == _kind).$2,
+                    active: _kind != null,
                     options: _kinds,
-                    onPick: (k) => setState(() => _motions = k),
+                    onPick: (k) => setState(() => _kind = k),
                   ),
                   MenuChip<String?>(
                     icon: Icons.person_outline,
@@ -211,7 +275,7 @@ class FollowUpTag extends StatelessWidget {
       FollowUpStatus.loopt =>
         Tag('Loopt', icon: Icons.autorenew, color: om.ink),
       FollowUpStatus.afgedaan =>
-        Tag('Afgedaan', icon: Icons.task_alt, color: om.done),
+        Tag(followUpLabel(followUp), icon: Icons.task_alt, color: om.done),
     };
   }
 }
@@ -251,7 +315,7 @@ class FollowUpTile extends StatelessWidget {
               children: [
                 FollowUpTag(f),
                 Text([
-                  f.isMotion ? 'Motie' : 'Toezegging',
+                  _kindLabel(f),
                   if (who != null) who,
                   if (f.settled && f.settledAt != null)
                     'op ${fmtDate(f.settledAt!)}'
@@ -278,7 +342,9 @@ class FollowUpTile extends StatelessWidget {
           ? null
           : () => Navigator.of(context).push(f.isMotion
               ? DocumentScreen.route(f.subject)
-              : AgendaItemScreen.route(item!)),
+              : f.isQuestion
+                  ? QuestionScreen.route(f.subject)
+                  : AgendaItemScreen.route(item!)),
     );
   }
 }
@@ -342,10 +408,7 @@ class MotionSection extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 4),
           child: who.isEmpty
               ? Text('Nog niet ingevuld.', style: TextStyle(color: om.muted))
-              : Text([
-                  for (final m in who)
-                    m.party.isEmpty ? m.name : '${m.name} (${m.party})'
-                ].join(', ')),
+              : Text(memberNames(who)),
         ),
       ],
       if (follow != null) ...[
@@ -379,11 +442,13 @@ extension on List<Member> {
       where((m) => !test(m));
 }
 
-Widget _whoField(Council c, String? value, void Function(String?) onChanged) =>
+/// Who carries something out.
+Widget whoField(Council c, String? value, void Function(String?) onChanged,
+        {String label = 'Wie voert het uit'}) =>
     DropdownButtonFormField<String?>(
       initialValue: value,
       isExpanded: true,
-      decoration: const InputDecoration(labelText: 'Wie voert het uit'),
+      decoration: InputDecoration(labelText: label),
       items: [
         const DropdownMenuItem(child: Text('Nog niet bekend')),
         for (final m in _people(c))
@@ -395,7 +460,8 @@ Widget _whoField(Council c, String? value, void Function(String?) onChanged) =>
       onChanged: onChanged,
     );
 
-Widget _dueField(BuildContext context, DateTime? due,
+/// The last day for something, or none.
+Widget dueField(BuildContext context, DateTime? due,
         void Function(DateTime?) onChanged) =>
     Row(children: [
       Flexible(
@@ -439,9 +505,9 @@ Future<void> _newCommitment(BuildContext context, String item) {
         decoration: const InputDecoration(labelText: 'Wat is toegezegd?'),
       ),
       const SizedBox(height: 12),
-      _whoField(c, who, (w) => setState(() => who = w)),
+      whoField(c, who, (w) => setState(() => who = w)),
       const SizedBox(height: 12),
-      _dueField(context, due, (d) => setState(() => due = d)),
+      dueField(context, due, (d) => setState(() => due = d)),
     ],
     save: () =>
         c.addCommitment(item, name: name.text, responsible: who, due: due),
@@ -458,10 +524,14 @@ Future<void> showFollowUpEditor(BuildContext context, FollowUp f) {
   var due = f.due;
   return showForm(
     context,
-    title: f.isMotion ? 'Afhandeling van de motie' : 'Toezegging',
+    title: f.isMotion
+        ? 'Afhandeling van de motie'
+        : f.isQuestion
+            ? 'Beantwoording'
+            : 'Toezegging',
     required: name,
     fields: (context, setState) => [
-      if (f.isMotion)
+      if (f.isMotion || f.isQuestion)
         Align(
             alignment: Alignment.centerLeft,
             child: Text(f.name,
@@ -480,14 +550,14 @@ Future<void> showFollowUpEditor(BuildContext context, FollowUp f) {
         decoration: const InputDecoration(labelText: 'Status'),
         items: [
           for (final s in FollowUpStatus.values)
-            DropdownMenuItem(value: s, child: Text(followUpLabel(s))),
+            DropdownMenuItem(value: s, child: Text(followUpLabel(f, s))),
         ],
         onChanged: (s) => setState(() => status = s ?? status),
       ),
       const SizedBox(height: 12),
-      _whoField(c, who, (w) => setState(() => who = w)),
+      whoField(c, who, (w) => setState(() => who = w)),
       const SizedBox(height: 12),
-      _dueField(context, due, (d) => setState(() => due = d)),
+      dueField(context, due, (d) => setState(() => due = d)),
       const SizedBox(height: 12),
       TextField(
         controller: note,
@@ -495,10 +565,10 @@ Future<void> showFollowUpEditor(BuildContext context, FollowUp f) {
         maxLines: 5,
         decoration: InputDecoration(
             labelText: status == FollowUpStatus.afgedaan
-                ? 'Hoe is het afgedaan?'
+                ? (f.isQuestion ? 'Het antwoord' : 'Hoe is het afgedaan?')
                 : 'Voortgang'),
       ),
-      if (!f.isMotion)
+      if (!f.isMotion && !f.isQuestion)
         Align(
           alignment: Alignment.centerLeft,
           child: TextButton.icon(
@@ -527,14 +597,24 @@ Future<void> showFollowUpEditor(BuildContext context, FollowUp f) {
   );
 }
 
-Future<void> _pickSubmitters(BuildContext context, Doc doc) {
+Future<void> _pickSubmitters(BuildContext context, Doc doc) async {
   final c = context.council;
-  final chosen = {for (final m in c.submittersOf(doc)) m.subject};
-  return showDialog<void>(
+  final picked = await pickMembers(
+      context, 'Indieners', [for (final m in c.submittersOf(doc)) m.subject]);
+  if (picked == null || !context.mounted) return;
+  await act(context, () => c.setSubmitters(doc.subject, picked));
+}
+
+/// Ticks council members, per party. Null when cancelled.
+Future<List<String>?> pickMembers(
+    BuildContext context, String title, List<String> now) {
+  final c = context.council;
+  final chosen = {...now};
+  return showDialog<List<String>>(
     context: context,
     builder: (context) => StatefulBuilder(
       builder: (context, setState) => AlertDialog(
-        title: const Text('Indieners'),
+        title: Text(title),
         content: SizedBox(
           width: 480,
           child: SingleChildScrollView(
@@ -558,14 +638,35 @@ Future<void> _pickSubmitters(BuildContext context, Doc doc) {
               onPressed: () => Navigator.pop(context),
               child: const Text('Annuleren')),
           FilledButton(
-              onPressed: () => act(context, () async {
-                    final nav = Navigator.of(context);
-                    await c.setSubmitters(doc.subject, chosen.toList());
-                    nav.pop();
-                  }),
-              child: const Text('Bewaren')),
+              onPressed: () => Navigator.pop(context, chosen.toList()),
+              child: const Text('Kiezen')),
         ],
       ),
     ),
   );
+}
+
+/// The names of [who], each with their party.
+String memberNames(List<Member> who) => [
+      for (final m in who) m.party.isEmpty ? m.name : '${m.name} (${m.party})'
+    ].join(', ');
+
+/// Saves the list on screen as a file for a spreadsheet. What is besloten or
+/// geheim is not in [rows]: a file goes where the app cannot guard it.
+class ExportButton extends StatelessWidget {
+  const ExportButton({super.key, required this.name, required this.rows});
+  final String name;
+  final List<List<String>> Function() rows;
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+        tooltip: 'Opslaan voor Excel (alleen openbaar)',
+        icon: const Icon(Icons.download_outlined),
+        onPressed: () => act(
+            context,
+            () => FilePicker.saveFile(
+                dialogTitle: 'Lijst opslaan',
+                fileName: '$name.csv',
+                bytes: csvBytes(rows()))),
+      );
 }

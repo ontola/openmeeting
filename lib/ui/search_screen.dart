@@ -9,6 +9,7 @@ import 'document_screen.dart';
 import 'common.dart';
 import 'doc_thumb.dart';
 import 'dossiers.dart';
+import 'planning.dart';
 import 'recording.dart';
 import 'follow_ups.dart';
 import 'meeting_screen.dart';
@@ -163,7 +164,7 @@ class _SearchScreenState extends State<SearchScreen> {
                     const SizedBox(height: 12),
                     if (!searching) ...[
                       const DossierList(),
-                      const FollowUpsEntry(),
+                      const OverviewsCard(),
                     ],
                     if (searching &&
                         hits.isEmpty &&
@@ -217,6 +218,8 @@ class _SearchScreenState extends State<SearchScreen> {
     (SearchType.stuk, 'Stukken'),
     (SearchType.dossier, 'Dossiers'),
     (SearchType.toezegging, 'Toezeggingen'),
+    (SearchType.vraag, 'Schriftelijke vragen'),
+    (SearchType.planning, 'Planning'),
     (SearchType.opmerking, 'Reacties'),
     (SearchType.gesproken, 'Gesproken'),
   ];
@@ -242,7 +245,10 @@ class _Hit extends StatelessWidget {
     final c = context.council;
     final name = r.getString(Props.name) ?? '';
     if (r.isA(OmClass.dossier)) return DossierTile(dossier: Dossier(r));
-    if (r.isA(OmClass.commitment)) return FollowUpTile(followUp: FollowUp(r));
+    if (c.followUp(r.subject) case final f? when !f.isMotion) {
+      return FollowUpTile(followUp: f);
+    }
+    if (c.planTopic(r.subject) case final t?) return PlanTopicTile(topic: t);
     final (icon, kind, open) = switch (r) {
       _ when r.isA(AtomicNs.meeting) => (
           Icons.event_outlined,

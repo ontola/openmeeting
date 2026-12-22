@@ -552,11 +552,12 @@ class DossierEntry extends View {
 /// How far something the council is waiting for has come.
 enum FollowUpStatus { open, loopt, afgedaan }
 
-/// What the council is waiting for: a toezegging, or a motion that was
-/// carried. Both have a status, a term and someone who carries it out.
+/// What the council is waiting for: a toezegging, a motion that was carried,
+/// or the answer to written questions. Each has a status, a term and someone who carries it out.
 class FollowUp extends View {
   FollowUp(super.r);
   bool get isMotion => r.isA(OmClass.document);
+  bool get isQuestion => r.isA(OmClass.question);
   FollowUpStatus get status => FollowUpStatus.values.firstWhere(
       (s) => s.name == text(OmProp.followUpStatus),
       orElse: () => FollowUpStatus.open);
@@ -573,4 +574,28 @@ class FollowUp extends View {
         d != null &&
         d.isBefore(DateTime(now.year, now.month, now.day));
   }
+}
+
+/// Written questions to the college. How they stand and the answer are in
+/// [FollowUp].
+class Question extends FollowUp {
+  Question(super.r);
+  DateTime? get submittedAt => time(OmProp.submittedAt);
+}
+
+/// What the council does with a planned subject.
+enum PlanKind { besluit, bespreking, informatie }
+
+/// A subject on the long-term agenda, planned for a [month].
+class PlanTopic extends View {
+  PlanTopic(super.r);
+  DateTime? get month => time(OmProp.plannedFor);
+  PlanKind get kind =>
+      PlanKind.values.firstWhere((k) => k.name == text(OmProp.planKind),
+          orElse: () => PlanKind.bespreking);
+  String? get gremium => link(OmProp.gremium);
+  String? get responsible => link(OmProp.responsible);
+
+  /// The agenda item it became, once it was put on an agenda.
+  String? get agendaItem => link(OmProp.agendaItem);
 }

@@ -10,6 +10,7 @@ import 'document_screen.dart';
 import 'meeting_screen.dart';
 import 'meldingen_screen.dart';
 import 'pdf_screen.dart' show pdfSourceOf;
+import 'submissions.dart';
 import 'theme.dart';
 
 /// Comments (reacties) on anything: a button with the count, a panel with the
@@ -881,11 +882,13 @@ Route<void>? routeFor(BuildContext context, String subject, {String? focus}) {
       ? MeetingScreen.route(subject)
       : res.isA(OmClass.agendaItem)
           ? AgendaItemScreen.route(subject)
-          : res.isA(OmClass.document)
-              ? DocumentScreen.route(subject, focus: focus)
-              : res.isA(OmClass.vote) && res.getLink(Props.parent) != null
-                  ? DocumentScreen.route(res.getLink(Props.parent)!)
-                  : null;
+          : res.isA(OmClass.question)
+              ? QuestionScreen.route(subject)
+              : res.isA(OmClass.document)
+                  ? DocumentScreen.route(subject, focus: focus)
+                  : res.isA(OmClass.vote) && res.getLink(Props.parent) != null
+                      ? DocumentScreen.route(res.getLink(Props.parent)!)
+                      : null;
 }
 
 /// Opens the screen of [subject] and then its comments, with [focus] marked.

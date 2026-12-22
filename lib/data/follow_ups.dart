@@ -1,14 +1,14 @@
 part of 'council.dart';
 
-/// What the council waits for: toezeggingen and carried motions, with their
-/// status and term. The clerk keeps them up to date.
+/// What the council waits for: toezeggingen, carried motions and written
+/// questions, with their status and term. The clerk keeps them up to date.
 extension FollowUps on Council {
   /// Every toezegging and carried motion I can read: first what is not
   /// settled, by term (without a term last), then what is, latest first.
   List<FollowUp> get followUps {
     final all = [
       for (final r in _all.values)
-        if (r.isA(OmClass.commitment) || isFollowedMotion(r)) FollowUp(r)
+        if (followUp(r.subject) case final f?) f
     ];
     final last = DateTime(9999);
     return all
@@ -41,7 +41,9 @@ extension FollowUps on Council {
 
   FollowUp? followUp(String? subject) {
     final r = resource(subject);
-    return r != null && (r.isA(OmClass.commitment) || isFollowedMotion(r))
+    if (r == null) return null;
+    if (r.isA(OmClass.question)) return Question(r);
+    return r.isA(OmClass.commitment) || isFollowedMotion(r)
         ? FollowUp(r)
         : null;
   }
@@ -91,8 +93,8 @@ extension FollowUps on Council {
     await _save(r);
   }
 
-  /// Who submitted [doc], a motion or amendment.
-  List<Member> submittersOf(Doc doc) => [
+  /// Who submitted [doc]: a motion, amendment or question.
+  List<Member> submittersOf(View doc) => [
         for (final s in doc.links(OmProp.submitters))
           if (member(s) case final m?) m
       ];
@@ -105,4 +107,85 @@ extension FollowUps on Council {
         : r.set(OmProp.submitters, members);
     await _save(r);
   }
+
+  Question? question(String? subject) {
+    final r = resource(subject);
+    return r == null || !r.isA(OmClass.question) ? null : Question(r);
+  }
+
+  /// Written questions. Returns their subject; the letter and the answer can
+  /// go under it with [addDoc].
+  Future<String> addQuestion(
+      {required String name,
+      required DateTime submittedAt,
+      List<String> submitters = const [],
+      String text = '',
+      String? responsible,
+      DateTime? due}) async {
+    final title = name.trim();
+    if (title.isEmpty) throw ArgumentError('Geef de vragen een titel');
+    final r =
+        await _create(await _folder('Schriftelijke vragen'), OmClass.question, {
+      Props.name: title,
+      OmProp.submittedAt: submittedAt,
+      OmProp.followUpStatus: FollowUpStatus.open.name,
+      if (submitters.isNotEmpty) OmProp.submitters: submitters,
+      if (text.trim().isNotEmpty) Props.description: text.trim(),
+      if (responsible != null) OmProp.responsible: LinkValue(responsible),
+      if (due != null) OmProp.dueDate: due,
+    });
+    return r.subject;
+  }
+
+  Future<void> updateQuestion(String subject,
+      {required String name,
+      required DateTime submittedAt,
+      required List<String> submitters,
+      required String text}) async {
+    final r = _all[subject];
+    if (r == null) return;
+    if (name.trim().isNotEmpty) r.set(Props.name, name.trim());
+    r.set(OmProp.submittedAt, submittedAt);
+    submitters.isEmpty
+        ? r.remove(OmProp.submitters)
+        : r.set(OmProp.submitters, submitters);
+    text.trim().isEmpty
+        ? r.remove(Props.description)
+        : r.set(Props.description, text.trim());
+    await _save(r);
+  }
+
+  /// Every motion, amendment and set of written questions submitted to the
+  /// whole council, newest first.
+  List<Submission> get submissions => [
+        for (final r in _all.values)
+          if (r.isA(OmClass.question))
+            Submission(Question(r), Question(r).submittedAt)
+          else if (r.isA(OmClass.document) &&
+              const {DocKind.motie, DocKind.amendement}.contains(Doc(r).kind) &&
+              _forCouncil(_meetingFor(r)))
+            Submission(Doc(r), _meetingFor(r)?.startsAt)
+      ]..sort((a, b) {
+          final byDate =
+              (b.when ?? DateTime(0)).compareTo(a.when ?? DateTime(0));
+          return byDate != 0 ? byDate : a.view.name.compareTo(b.view.name);
+        });
+
+  /// Whether [m] is of the whole council: not a fractie's, not geheim.
+  bool _forCouncil(Meeting? m) {
+    final g = gremium(m?.gremium);
+    return g == null || (!g.secret && g.kind != GremiumKind.fractie);
+  }
+
+  /// Whether [r] may be in an exported list.
+  bool exportable(Resource r) => isPublic(r) && _forCouncil(_meetingFor(r));
+}
+
+/// A motion, amendment ([Doc]) or written questions ([Question]).
+class Submission {
+  Submission(this.view, this.when);
+  final View view;
+
+  /// The day of its meeting, or that the questions were submitted.
+  final DateTime? when;
 }

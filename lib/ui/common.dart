@@ -45,6 +45,9 @@ String fmtFullDate(DateTime t) => DateFormat('EEEE d MMMM y', 'nl').format(t);
 /// "5 nov 2026": with the year, for what spans years.
 String fmtDate(DateTime t) => _dateFmt.format(t);
 
+/// "januari 2027".
+String fmtMonth(DateTime t) => DateFormat('MMMM y', 'nl').format(t);
+
 /// "vandaag", "morgen", "donderdag 5 november".
 String fmtDay(DateTime t, {DateTime? now}) {
   final n = now ?? DateTime.now();

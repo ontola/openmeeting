@@ -14,6 +14,7 @@ import 'templates.dart';
 
 part 'dossiers.dart';
 part 'follow_ups.dart';
+part 'planning.dart';
 
 /// Where a council's data lives: two drives with their own rights.
 class CouncilDrives {
@@ -488,6 +489,10 @@ class Council extends ChangeNotifier {
     if (r.isA(OmClass.document)) {
       return secrecyOfDoc(Doc(r)) == Secrecy.openbaar;
     }
+    if (r.isA(OmClass.commitment)) {
+      final at = item(r.getLink(Props.parent));
+      return at != null && isPublic(at.r);
+    }
     if (r.isA(OmClass.agendaItem)) {
       var item = AgendaItem(r);
       for (var i = 0; i < 4; i++) {
@@ -948,10 +953,11 @@ class Council extends ChangeNotifier {
         continue;
       }
       final meeting = _meetingFor(r);
-      if (filter.gremium != null && meeting?.gremium != filter.gremium) {
+      final gremium = meeting?.gremium ?? r.getLink(OmProp.gremium);
+      if (filter.gremium != null && gremium != filter.gremium) {
         continue;
       }
-      final when = meeting?.startsAt;
+      final when = _whenOf(r);
       if (filter.from != null &&
           (when == null || when.isBefore(filter.from!))) {
         continue;
@@ -980,6 +986,14 @@ class Council extends ChangeNotifier {
     });
     return [for (final h in hits.take(100)) h.$1];
   }
+
+  /// The day [r] belongs to: its meeting's, or for what has no meeting the
+  /// day it was submitted or is planned for.
+  DateTime? _whenOf(Resource r) => r.isA(OmClass.question)
+      ? Question(r).submittedAt
+      : r.isA(OmClass.planned)
+          ? PlanTopic(r).month
+          : _meetingFor(r)?.startsAt;
 
   /// The meeting a search hit belongs to, for its date and gremium.
   Meeting? _meetingFor(Resource r) {
@@ -1146,6 +1160,18 @@ class Council extends ChangeNotifier {
   }
 
   // Writing: each is one signed commit.
+
+  /// The folder called [name] in the council drive, made on first use.
+  Future<String> _folder(String name) async {
+    for (final r in _of(Classes.folder)) {
+      if (r.getLink(Props.parent) == drives.council &&
+          r.getString(Props.name) == name) {
+        return r.subject;
+      }
+    }
+    return (await _create(drives.council, Classes.folder, {Props.name: name}))
+        .subject;
+  }
 
   Future<Resource> _create(
       String parent, String cls, Map<String, Object> props) async {
@@ -2429,6 +2455,8 @@ enum SearchType {
   stuk,
   dossier,
   toezegging,
+  vraag,
+  planning,
   opmerking,
 
   /// What was said in a recording (the transcript).
@@ -2444,7 +2472,11 @@ enum SearchType {
                   ? dossier
                   : r.isA(OmClass.commitment)
                       ? toezegging
-                      : null;
+                      : r.isA(OmClass.question)
+                          ? vraag
+                          : r.isA(OmClass.planned)
+                              ? planning
+                              : null;
 }
 
 /// A parsed search: groups of terms that must all match, any group enough

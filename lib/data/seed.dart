@@ -440,6 +440,61 @@ class _Seeder {
         note: 'Verstuurd met de raadsinformatiebrief.',
         settled: day(-4, 0));
 
+    // Written questions, and what is planned for the coming years.
+    final vragen = await folder(council, 'Schriftelijke vragen');
+    Future<String> vraag(String name, String text, List<String> by, DateTime at,
+            DateTime due,
+            {String answer = '', DateTime? settled}) =>
+        make(vragen, [
+          OmClass.question
+        ], {
+          Props.name: name,
+          Props.description: text,
+          OmProp.submittedAt: at,
+          OmProp.submitters: [for (final k in by) m[k]!],
+          OmProp.responsible: LinkValue(m['koen']!),
+          OmProp.dueDate: due,
+          OmProp.followUpStatus: settled == null
+              ? FollowUpStatus.open.name
+              : FollowUpStatus.afgedaan.name,
+          if (answer.isNotEmpty) OmProp.followUpNote: answer,
+          if (settled != null) OmProp.settledAt: settled,
+        });
+    await vraag(
+        'Verkeersveiligheid rond de basisschool',
+        '1. Kent het college de klachten over de Schoolstraat?\n'
+            '2. Wat doet het college om het halen en brengen veiliger te maken?',
+        ['bram'],
+        day(-10, 0),
+        day(20, 0));
+    await vraag(
+        'Wachtlijst volkstuinen',
+        '1. Hoeveel inwoners staan op de wachtlijst?\n'
+            '2. Ziet het college ruimte voor nieuwe tuinen?',
+        ['noor', 'marieke'],
+        day(-48, 0),
+        day(-18, 0),
+        answer: 'Er staan 64 inwoners op de wachtlijst. Bij de omgevingsvisie '
+            'zoekt het college ruimte voor 30 tuinen.',
+        settled: day(-21, 0));
+    final planning = await folder(council, 'Langetermijnagenda');
+    Future<String> gepland(String name, int months, PlanKind kind,
+            String gremium, String who) =>
+        make(planning, [
+          OmClass.planned
+        ], {
+          Props.name: name,
+          OmProp.plannedFor: DateTime(now.year, now.month + months),
+          OmProp.planKind: kind.name,
+          OmProp.gremium: LinkValue(gremium),
+          OmProp.responsible: LinkValue(m[who]!),
+        });
+    await gepland('Kadernota', 5, PlanKind.besluit, raad, 'lotte');
+    await gepland('Evaluatie inkoop jeugdzorg', 14, PlanKind.informatie,
+        samenleving, 'koen');
+    final warmte = await gepland(
+        'Warmteprogramma Eemdal', 3, PlanKind.bespreking, ruimte, 'koen');
+
     // Themadossiers: one subject followed across meetings.
     final dossiers = await folder(council, 'Dossiers');
     Future<String> themadossier(String parent, String name, String description,
@@ -472,6 +527,7 @@ class _Seeder {
     final hoogeWeide = await themadossier(zonnepark, 'Zonnepark De Hooge Weide',
         'Het zonnepark van 14 hectare ten noorden van Eemdorp.');
     await part(hoogeWeide, zon);
+    await part(zonnepark, warmte);
     final jeugdzorg = await themadossier(
         dossiers, 'Jeugdzorg', 'Inkoop, budget en kwaliteit van de jeugdzorg.');
     await part(jeugdzorg, jeugd);

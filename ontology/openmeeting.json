@@ -578,5 +578,70 @@
       "https://atomicdata.dev/classes/Property"
     ],
     "https://atomicdata.dev/properties/shortname": "submitters"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/classes/SchriftelijkeVraag",
+    "https://atomicdata.dev/properties/description": "Schriftelijke vragen van raadsleden aan het college. De brief en het antwoord staan er als Stuk onder.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Class"
+    ],
+    "https://atomicdata.dev/properties/requires": [
+      "https://atomicdata.dev/properties/name"
+    ],
+    "https://atomicdata.dev/properties/recommends": [
+      "https://openmeeting.nl/ns/properties/submittedAt",
+      "https://openmeeting.nl/ns/properties/submitters",
+      "https://openmeeting.nl/ns/properties/followUpStatus",
+      "https://openmeeting.nl/ns/properties/dueDate",
+      "https://openmeeting.nl/ns/properties/responsible",
+      "https://openmeeting.nl/ns/properties/followUpNote",
+      "https://openmeeting.nl/ns/properties/settledAt"
+    ],
+    "https://atomicdata.dev/properties/shortname": "schriftelijke-vraag"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/classes/PlanningOnderwerp",
+    "https://atomicdata.dev/properties/description": "Een onderwerp op de langetermijnagenda dat nog niet op een agenda staat.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Class"
+    ],
+    "https://atomicdata.dev/properties/requires": [
+      "https://atomicdata.dev/properties/name",
+      "https://openmeeting.nl/ns/properties/plannedFor"
+    ],
+    "https://atomicdata.dev/properties/recommends": [
+      "https://openmeeting.nl/ns/properties/planKind",
+      "https://openmeeting.nl/ns/properties/gremium",
+      "https://openmeeting.nl/ns/properties/responsible",
+      "https://openmeeting.nl/ns/properties/agendaItem"
+    ],
+    "https://atomicdata.dev/properties/shortname": "planning-onderwerp"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/submittedAt",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/timestamp",
+    "https://atomicdata.dev/properties/description": "Wanneer schriftelijke vragen zijn ingediend.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "submitted-at"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/plannedFor",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/timestamp",
+    "https://atomicdata.dev/properties/description": "De maand waarvoor een onderwerp gepland is, als eerste dag.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "planned-for"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/planKind",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/string",
+    "https://atomicdata.dev/properties/description": "Wat de raad ermee doet: besluit, bespreking of informatie.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "plan-kind"
   }
 ]
