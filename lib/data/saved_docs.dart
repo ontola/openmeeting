@@ -55,7 +55,7 @@ extension CouncilSettings on Council {
   /// Whether the clerk took away saving documents as a file.
   bool get downloadsOff => _settings?.getString(OmProp.downloads) == 'uit';
 
-  bool get mayDownload => !downloadsOff || myAccess == MemberAccess.griffie;
+  bool get mayDownload => !downloadsOff || isClerk;
 
   Future<void> saveSettings(
       {required String welcomeText,

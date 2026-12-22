@@ -38,7 +38,7 @@ void main() {
         for (final m in c.members)
           if (m.subject != drives.me &&
               m.party != c.me.party &&
-              c.accessOf(m) == MemberAccess.raadslid)
+              c.rolesOf(m).contains(MemberAccess.raadslid))
             m
       ];
 
@@ -115,7 +115,7 @@ void main() {
     await restart();
     expect(await readers(), unorderedEquals([c.me.agent, 'did:ad:agent:bram']));
 
-    card.set(OmProp.access, MemberAccess.geen.name);
+    card.set(OmProp.access, noAccess);
     await card.save();
     await restart();
     expect(await readers(), [c.me.agent]);
@@ -123,8 +123,8 @@ void main() {
 
   test('not on what they cannot read', () async {
     final d = doc();
-    final outsider = c.members.firstWhere(
-        (m) => m.party != c.me.party && c.accessOf(m) == MemberAccess.raadslid);
+    final outsider = c.members.firstWhere((m) =>
+        m.party != c.me.party && c.rolesOf(m).contains(MemberAccess.raadslid));
     final card = await store.getResource(outsider.subject);
     card.set(OmProp.access, MemberAccess.fractie.name);
     await card.save();

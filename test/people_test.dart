@@ -32,7 +32,7 @@ void main() {
       m.r.set(OmProp.agent, LinkValue(agent(m.name.split(' ').first)));
       await m.r.save();
     }
-    await c.setAccess(drives.me, MemberAccess.griffie);
+    await c.setRoles(drives.me, {MemberAccess.griffie});
   });
   tearDown(() {
     c.dispose();
@@ -55,7 +55,7 @@ void main() {
         name: 'Ali Demir',
         role: 'Fractieassistent',
         party: 'Liberaal Eemdal',
-        access: MemberAccess.fractie,
+        roles: {MemberAccess.fractie},
         gremia: const {});
     expect(c.gremium(raad())!.members, isNot(contains(m)));
     expect(c.member(m)!.party, 'Liberaal Eemdal');
@@ -81,11 +81,10 @@ void main() {
   });
 
   test('the last clerk who can sign in keeps their role', () async {
-    await c.setAccess(card('Esther Kok').subject, MemberAccess.raadslid);
+    await c.setRoles(card('Esther Kok').subject, {MemberAccess.raadslid});
     expect(c.clerkAgents, hasLength(1));
-    await expectLater(
-        c.setAccess(c.drives.me, MemberAccess.geen), throwsStateError);
-    expect(c.myAccess, MemberAccess.griffie);
+    await expectLater(c.setRoles(c.drives.me, {}), throwsStateError);
+    expect(c.rolesOf(c.me), {MemberAccess.griffie});
   });
 
   test('blocked, or no longer a clerk: out of the geheim drives too', () async {
@@ -94,10 +93,10 @@ void main() {
         readers: [agent('Henk'), agent('Femke')]);
     final drive = c.driveOf(doc.subject)!;
     expect(readers(drive), containsAll([agent('Henk'), agent('Esther')]));
-    await c.setAccess(card('Henk Mulder').subject, MemberAccess.geen);
+    await c.setRoles(card('Henk Mulder').subject, {});
     expect(readers(drive), isNot(contains(agent('Henk'))));
     expect(readers(c.drives.council), isNot(contains(agent('Henk'))));
-    await c.setAccess(card('Esther Kok').subject, MemberAccess.raadslid);
+    await c.setRoles(card('Esther Kok').subject, {MemberAccess.raadslid});
     expect(readers(drive), isNot(contains(agent('Esther'))));
     expect(readers(drive), contains(agent('Femke')));
   });

@@ -11,7 +11,7 @@ import 'people_edit.dart';
 import 'theme.dart';
 
 /// The clerk's list of people: what each one is (griffie, raadslid, college,
-/// fractie, geen), whether they joined, and a join link to send them.
+/// fractie, or more than one), whether they joined, and a join link to send them.
 class PeopleScreen extends StatelessWidget {
   const PeopleScreen({super.key});
 
@@ -26,7 +26,8 @@ class PeopleScreen extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
           child: Text(
-              'Wat iemand is, bepaalt wat die kan lezen. Besloten stukken '
+              'Een rol bepaalt wat iemand kan lezen. Iemand kan er meer '
+              'hebben. Besloten stukken '
               'lezen griffie, raadsleden en college; fractieleden lezen wat '
               'openbaar is en hun eigen fractie.',
               style: TextStyle(color: om.muted)),
@@ -53,20 +54,7 @@ class PeopleScreen extends StatelessWidget {
       c.joined(m.subject) ? 'gekoppeld' : 'nog niet gekoppeld',
     ].join(' · '));
     final controls = Row(mainAxisSize: MainAxisSize.min, children: [
-      Semantics(
-          // Which menu this is, when a screen reader lands on it.
-          label: 'Rol van ${m.name}',
-          child: DropdownButton<MemberAccess>(
-            value: c.accessOf(m),
-            underline: const SizedBox.shrink(),
-            onChanged: (a) {
-              if (a != null) act(context, () => c.setAccess(m.subject, a));
-            },
-            items: [
-              for (final a in MemberAccess.values)
-                DropdownMenuItem(value: a, child: Text(accessLabels[a]!)),
-            ],
-          )),
+      _RolesMenu(m),
       if (config.invite != null)
         IconButton(
           tooltip: 'Uitnodiging voor ${m.name}',
@@ -132,6 +120,54 @@ class PeopleScreen extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+/// What [member] is, and a menu to give or take a role. No roles: no access.
+class _RolesMenu extends StatelessWidget {
+  const _RolesMenu(this.member);
+  final Member member;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = CouncilScope.of(context);
+    final roles = c.rolesOf(member);
+    final all = [for (final a in roles) a.label];
+    final style = Theme.of(context).textTheme.bodyMedium;
+    return MergeSemantics(
+        child: Semantics(
+            button: true,
+            child: PopupMenuButton<MemberAccess>(
+              tooltip: 'Rollen van ${member.name}',
+              onSelected: (a) => act(
+                  context,
+                  () => c.setRoles(
+                      member.subject,
+                      roles.contains(a)
+                          ? roles.difference({a})
+                          : {...roles, a})),
+              itemBuilder: (_) => [
+                for (final a in MemberAccess.values)
+                  CheckedPopupMenuItem(
+                      value: a,
+                      checked: roles.contains(a),
+                      child: Text(a.label)),
+              ],
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Text(
+                      switch (all) {
+                        [] => 'Geen toegang',
+                        [final one] => one,
+                        [final one, ...final more] => '$one +${more.length}',
+                      },
+                      semanticsLabel: all.isEmpty ? null : all.join(', '),
+                      style: style),
+                  const Icon(Icons.arrow_drop_down),
+                ]),
+              ),
+            )));
   }
 }
 

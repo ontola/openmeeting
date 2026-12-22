@@ -12,7 +12,6 @@ import 'data/council.dart';
 import 'data/file_text.dart';
 import 'data/join.dart';
 import 'data/meldingen.dart';
-import 'data/rights.dart';
 import 'data/ns.dart';
 import 'data/obv.dart';
 import 'data/recent_searches.dart';
@@ -356,7 +355,7 @@ class _NodeAppState extends State<NodeApp> {
     }
     _loadSearches(agent);
     _loadCalendar(agent);
-    viewAsClerk.value = council.myAccess == MemberAccess.griffie;
+    viewAsClerk.value = council.isClerk;
     _set(_Phase.ready, council: council);
   }
 

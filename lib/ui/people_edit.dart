@@ -8,14 +8,6 @@ import 'follow_ups.dart';
 import 'manage.dart';
 import 'theme.dart';
 
-const accessLabels = {
-  MemberAccess.griffie: 'Griffie',
-  MemberAccess.raadslid: 'Raadslid',
-  MemberAccess.college: 'College',
-  MemberAccess.fractie: 'Fractielid',
-  MemberAccess.geen: 'Geen toegang',
-};
-
 String gremiumKindLabel(GremiumKind k) => switch (k) {
       GremiumKind.raad => 'Raad',
       GremiumKind.commissie => 'Commissie',
@@ -49,7 +41,7 @@ class _MemberEditorState extends State<MemberEditor> {
   final _name = TextEditingController();
   final _role = TextEditingController();
   String _party = '';
-  MemberAccess _access = MemberAccess.raadslid;
+  final Set<MemberAccess> _roles = {};
   final Set<String> _gremia = {};
   bool _saving = false;
   bool _init = false;
@@ -63,6 +55,7 @@ class _MemberEditorState extends State<MemberEditor> {
     final m = c.member(widget.member);
     if (m == null) {
       _role.text = 'Raadslid';
+      _roles.add(MemberAccess.raadslid);
       _gremia.addAll([
         for (final g in c.gremia)
           if (g.kind == GremiumKind.raad && !g.secret) g.subject
@@ -72,7 +65,7 @@ class _MemberEditorState extends State<MemberEditor> {
     _name.text = m.name;
     _role.text = m.role;
     _party = m.party;
-    _access = c.accessOf(m);
+    _roles.addAll(c.rolesOf(m));
     _gremia.addAll([
       for (final g in c.gremia)
         if (g.members.contains(m.subject)) g.subject
@@ -130,13 +123,13 @@ class _MemberEditorState extends State<MemberEditor> {
                           name: _name.text,
                           role: _role.text,
                           party: _party,
-                          access: _access,
+                          roles: _roles,
                           gremia: _gremia)
                       : c.updateMember(id,
                           name: _name.text,
                           role: _role.text,
                           party: _party,
-                          access: _access,
+                          roles: _roles,
                           gremia: _gremia)),
               child: const Text('Bewaren'),
             ),
@@ -174,16 +167,22 @@ class _MemberEditorState extends State<MemberEditor> {
               onChanged: (p) => setState(() => _party = p ?? ''),
             ),
             const SizedBox(height: 16),
-            DropdownButtonFormField<MemberAccess>(
-              isExpanded: true,
-              initialValue: _access,
-              decoration: const InputDecoration(labelText: 'Toegang'),
-              items: [
-                for (final a in MemberAccess.values)
-                  DropdownMenuItem(value: a, child: Text(accessLabels[a]!)),
-              ],
-              onChanged: (a) => setState(() => _access = a ?? _access),
-            ),
+            const SectionTitle('Rollen'),
+            Wrap(spacing: 8, children: [
+              for (final a in MemberAccess.values)
+                FilterChip(
+                  label: Text(a.label),
+                  selected: _roles.contains(a),
+                  onSelected: (on) =>
+                      setState(() => on ? _roles.add(a) : _roles.remove(a)),
+                ),
+            ]),
+            const SizedBox(height: 4),
+            Text(
+                _roles.isEmpty
+                    ? 'Zonder rol heeft deze persoon geen toegang.'
+                    : 'Bij meer rollen tellen de rechten op.',
+                style: TextStyle(color: om.muted, fontSize: 13)),
             const SectionTitle('Lid van'),
             Card(
               clipBehavior: Clip.antiAlias,

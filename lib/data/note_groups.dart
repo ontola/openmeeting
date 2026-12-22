@@ -46,11 +46,7 @@ extension NoteGroups on Council {
     final drive = driveOf(about);
     if (drive == drives.caucus) return m.party == me.party;
     if (_secrecyOf(about) == Secrecy.besloten || drive == _confidential) {
-      return const {
-        MemberAccess.griffie,
-        MemberAccess.raadslid,
-        MemberAccess.college
-      }.contains(accessOf(m));
+      return rolesOf(m).any(readsBesloten.contains);
     }
     return drive == drives.council;
   }
@@ -64,7 +60,7 @@ extension NoteGroups on Council {
         if (canShareWithPeople(about))
           for (final m in members)
             if (m.subject != drives.me &&
-                accessOf(m) != MemberAccess.geen &&
+                rolesOf(m).isNotEmpty &&
                 _readsAbout(m, about))
               m
       ];
@@ -114,7 +110,7 @@ extension NoteGroups on Council {
     final agents = {
       me.agent,
       for (final s in NoteGroup(drive).members)
-        if (member(s) case final m? when accessOf(m) != MemberAccess.geen)
+        if (member(s) case final m? when rolesOf(m).isNotEmpty)
           if (agentOf(m) case final agent?) agent
     }.toList()
       ..sort();

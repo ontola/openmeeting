@@ -39,7 +39,7 @@ void main() {
     final esther = c.members.firstWhere((m) => m.name == 'Esther Kok');
     esther.r.set(OmProp.agent, const LinkValue('did:ad:agent:esther'));
     await esther.r.save();
-    await c.setAccess(drives.me, MemberAccess.griffie);
+    await c.setRoles(drives.me, {MemberAccess.griffie});
   });
 
   tearDown(() {

@@ -105,9 +105,9 @@ abstract final class OmProp {
   static const party = '${_p}party';
   static const role = '${_p}role';
 
-  /// What the person is for rights: `griffie`, `raadslid`, `college`,
-  /// `fractie` or `geen` (see `MemberAccess` in rights.dart). Without it the app
-  /// guesses from [role].
+  /// What the person is for rights: one or more of `griffie`, `raadslid`,
+  /// `college` and `fractie`, with a space between, or `geen` (see
+  /// `MemberAccess` in rights.dart). Without it the app guesses from [role].
   static const access = '${_p}access';
 
   // Vergadering (on an Atomic Meeting)

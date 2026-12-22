@@ -151,7 +151,7 @@ class Council extends ChangeNotifier {
     unawaited(_follow());
     unawaited(_migrateLegacy().then((_) => _migrateNotes()));
     // The clerk keeps every drive's lists in line with the member cards.
-    if (myAccess == MemberAccess.griffie) {
+    if (isClerk) {
       unawaited(applyRights());
       unawaited(readMissingText());
     }
@@ -200,7 +200,7 @@ class Council extends ChangeNotifier {
               unawaited(_walk(event.subject, 0).then((_) => _notify()));
             }
             if (event.subject == drives.council) unawaited(_followDrives(r));
-            if (r.isA(OmClass.claim) && myAccess == MemberAccess.griffie) {
+            if (r.isA(OmClass.claim) && isClerk) {
               unawaited(applyRights());
             }
             if (r.isA(OmClass.claim) || r.isA(OmClass.member)) {
@@ -2591,33 +2591,33 @@ class Council extends ChangeNotifier {
 
   // Rights. See rights.dart: a role is being in the right drives' lists.
 
-  /// [m]'s access: the one the clerk set, else from the role on the card.
-  MemberAccess accessOf(Member m) =>
+  /// [m]'s roles: the ones the clerk set, else from the role on the card.
+  /// Empty for somebody without access.
+  Set<MemberAccess> rolesOf(Member m) =>
       accessFromRole(m.role, stored: m.text(OmProp.access));
 
-  /// My own access.
-  MemberAccess get myAccess => accessOf(me);
+  /// Whether I am a clerk, possibly next to another role.
+  bool get isClerk => rolesOf(me).contains(MemberAccess.griffie);
 
   /// The agents of the clerks.
   Set<String> get clerkAgents => {
         for (final r in _of(OmClass.member))
-          if (accessOf(Member(r)) == MemberAccess.griffie &&
+          if (rolesOf(Member(r)).contains(MemberAccess.griffie) &&
               agentOf(Member(r)) != null)
             agentOf(Member(r))!,
       };
 
-  /// Sets [member]'s access; the clerk then applies the rights.
-  Future<void> setAccess(String member, MemberAccess access) async {
+  /// Sets [member]'s roles, none to block them; the clerk then applies the rights.
+  Future<void> setRoles(String member, Set<MemberAccess> roles) async {
     final r = _all[member];
     if (r == null) return;
-    _keepClerk(member, access);
-    final was = accessOf(Member(r));
-    r.set(OmProp.access, access.name);
+    _keepClerk(member, roles);
+    final wasClerk = rolesOf(Member(r)).contains(MemberAccess.griffie);
+    r.set(OmProp.access, storedAccess(roles));
     await _save(r);
     // A clerk reads every geheim drive as clerk, and somebody without access
     // none. In its list either would read on.
-    if (was == MemberAccess.griffie && access != was ||
-        access == MemberAccess.geen) {
+    if (wasClerk && !roles.contains(MemberAccess.griffie) || roles.isEmpty) {
       await _leaveGeheim(Member(r).agent);
     }
     await applyRights();
@@ -2644,7 +2644,7 @@ class Council extends ChangeNotifier {
     return RightsInput(
       council: drives.council,
       members: {
-        for (final r in _of(OmClass.member)) Member(r): accessOf(Member(r)),
+        for (final r in _of(OmClass.member)) Member(r): rolesOf(Member(r)),
       },
       besloten: _confidential,
       concept: _concepts,
@@ -2681,7 +2681,7 @@ class Council extends ChangeNotifier {
     }
     return [
       for (final r in _of(OmClass.member))
-        if (accessOf(Member(r)) == MemberAccess.raadslid) r.subject,
+        if (rolesOf(Member(r)).contains(MemberAccess.raadslid)) r.subject,
     ];
   }
 
@@ -2699,7 +2699,7 @@ class Council extends ChangeNotifier {
   Future<void> _applying = Future.value();
 
   Future<int> _applyRights() async {
-    final clerk = myAccess == MemberAccess.griffie;
+    final clerk = isClerk;
     if (clerk) {
       await _leaveOldGeheimFolders();
       await _linkClaims();

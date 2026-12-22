@@ -39,7 +39,7 @@ void main() {
       await r.save();
     }
     // In this test I am the clerk.
-    await c.setAccess(c.drives.me, MemberAccess.griffie);
+    await c.setRoles(c.drives.me, {MemberAccess.griffie});
   });
 
   tearDown(() {
@@ -48,15 +48,43 @@ void main() {
   });
 
   test('access follows the role on the card, unless the clerk set it', () {
-    expect(accessFromRole('Griffier'), MemberAccess.griffie);
-    expect(accessFromRole('Raadslid'), MemberAccess.raadslid);
-    expect(accessFromRole('Fractievoorzitter'), MemberAccess.raadslid);
-    expect(accessFromRole('Wethouder Ruimte'), MemberAccess.college);
-    expect(accessFromRole('Burgemeester'), MemberAccess.college);
-    expect(accessFromRole('Fractieassistent'), MemberAccess.fractie);
-    expect(accessFromRole('Burgerlid'), MemberAccess.fractie);
-    expect(accessFromRole('Oud-raadslid', stored: 'geen'), MemberAccess.geen);
-    expect(accessFromRole(''), MemberAccess.geen);
+    expect(accessFromRole('Griffier'), {MemberAccess.griffie});
+    expect(accessFromRole('Raadslid'), {MemberAccess.raadslid});
+    expect(accessFromRole('Fractievoorzitter'), {MemberAccess.raadslid});
+    expect(accessFromRole('Wethouder Ruimte'), {MemberAccess.college});
+    expect(accessFromRole('Burgemeester'), {MemberAccess.college});
+    expect(accessFromRole('Fractieassistent'), {MemberAccess.fractie});
+    expect(accessFromRole('Burgerlid'), {MemberAccess.fractie});
+    expect(accessFromRole('Oud-raadslid', stored: 'geen'), isEmpty);
+    expect(accessFromRole(''), isEmpty);
+  });
+
+  test('several roles on one card are kept, and none is no access', () {
+    const two = {MemberAccess.raadslid, MemberAccess.griffie};
+    expect(storedAccess(two), 'griffie raadslid');
+    expect(accessFromRole('Raadslid', stored: storedAccess(two)), two);
+    expect(accessFromRole('Raadslid', stored: storedAccess({})), isEmpty);
+  });
+
+  test('a council member who is also a clerk has the rights of both', () async {
+    final henk = card('Henk Mulder').subject;
+    await c.setRoles(henk, {MemberAccess.raadslid, MemberAccess.griffie});
+    expect(c.resource(c.drives.council)!.getLinks(Props.write),
+        contains(agent('Henk')));
+    final doc = firstDoc();
+    final vote = await c.openVote(doc.subject);
+    expect(c.votersOf(vote.subject), contains(henk));
+    await c.setDocSecrecy(doc.subject, Secrecy.geheim, readers: []);
+    final drive = c.driveOf(doc.subject)!;
+    expect(c.resource(drive)!.getLinks(Props.read), contains(agent('Henk')));
+
+    // Back to one role: the clerk's rights go, the vote stays.
+    await c.setRoles(henk, {MemberAccess.raadslid});
+    expect(c.resource(drive)!.getLinks(Props.read),
+        isNot(contains(agent('Henk'))));
+    expect(c.resource(c.drives.council)!.getLinks(Props.write),
+        isNot(contains(agent('Henk'))));
+    expect(c.votersOf(vote.subject), contains(henk));
   });
 
   test('the council drive: everyone with a role reads, the clerk writes',
@@ -72,7 +100,7 @@ void main() {
 
   test('a fractie member who is not in the council reads no besloten',
       () async {
-    await c.setAccess(card('Noor el Amrani').subject, MemberAccess.fractie);
+    await c.setRoles(card('Noor el Amrani').subject, {MemberAccess.fractie});
     final doc = firstDoc();
     await c.setDocSecrecy(doc.subject, Secrecy.besloten);
     final drive = c.resource(c.doc(doc.subject)!.parent)!;
@@ -166,8 +194,8 @@ void main() {
   });
 
   test('not the clerk: applying rights does nothing', () async {
-    await c.setAccess(c.drives.me, MemberAccess.raadslid);
-    expect(c.myAccess, MemberAccess.raadslid);
+    await c.setRoles(c.drives.me, {MemberAccess.raadslid});
+    expect(c.rolesOf(c.me), {MemberAccess.raadslid});
     expect(await c.applyRights(), 0);
   });
 

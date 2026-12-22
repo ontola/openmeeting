@@ -469,7 +469,7 @@ class MotionSection extends StatelessWidget {
 /// The people who can carry something out: the college first.
 List<Member> _people(Council c) {
   final all = c.members;
-  bool college(Member m) => c.accessOf(m) == MemberAccess.college;
+  bool college(Member m) => c.rolesOf(m).contains(MemberAccess.college);
   return [...all.where(college), ...all.whereNot(college)];
 }
 

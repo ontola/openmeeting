@@ -34,7 +34,7 @@ extension VotingRecord on Council {
   Map<String, List<Member>> get membersByParty {
     final out = <String, List<Member>>{};
     for (final m in members) {
-      if (accessOf(m) == MemberAccess.geen && m.party.isEmpty) continue;
+      if (rolesOf(m).isEmpty && m.party.isEmpty) continue;
       (out[m.party] ??= []).add(m);
     }
     final names = out.keys.toList()

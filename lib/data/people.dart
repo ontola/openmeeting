@@ -7,7 +7,7 @@ extension People on Council {
     required String name,
     String role = '',
     String party = '',
-    MemberAccess access = MemberAccess.raadslid,
+    Set<MemberAccess> roles = const {MemberAccess.raadslid},
     Set<String> gremia = const {},
   }) async {
     final title = name.trim();
@@ -16,7 +16,7 @@ extension People on Council {
       Props.name: title,
       if (role.trim().isNotEmpty) OmProp.role: role.trim(),
       if (party.trim().isNotEmpty) OmProp.party: party.trim(),
-      OmProp.access: access.name,
+      OmProp.access: storedAccess(roles),
     });
     await _inGremia(r.subject, party.trim(), gremia);
     await applyRights();
@@ -30,20 +30,20 @@ extension People on Council {
     required String name,
     required String role,
     required String party,
-    required MemberAccess access,
+    required Set<MemberAccess> roles,
     required Set<String> gremia,
   }) async {
     final r = _all[member];
     if (r == null) return;
     if (name.trim().isEmpty) throw ArgumentError('Geef een naam');
-    _keepClerk(member, access);
+    _keepClerk(member, roles);
     r.set(Props.name, name.trim());
     for (final (prop, text) in [(OmProp.role, role), (OmProp.party, party)]) {
       text.trim().isEmpty ? r.remove(prop) : r.set(prop, text.trim());
     }
     await _save(r);
     await _inGremia(member, party.trim(), gremia);
-    await setAccess(member, access);
+    await setRoles(member, roles);
   }
 
   /// Why [member]'s card has to stay, or null when it can go. What they did
@@ -56,8 +56,8 @@ extension People on Council {
         r.getLink(OmProp.responsible) == member ||
         r.getLinks(OmProp.submitters).contains(member));
     return used || _remarks.any((r) => r.member?.subject == member)
-        ? 'Deze persoon heeft gestemd, iets ingediend of gereageerd. Kies '
-            '"Geen toegang", dan blijft dat onder de naam staan.'
+        ? 'Deze persoon heeft gestemd, iets ingediend of gereageerd. Neem '
+            'alle rollen weg, dan blijft dat onder de naam staan.'
         : null;
   }
 
@@ -66,8 +66,8 @@ extension People on Council {
     if (blocked != null) throw StateError(blocked);
     final m = this.member(member);
     if (m == null) return;
-    _keepClerk(member, MemberAccess.geen);
-    await setAccess(member, MemberAccess.geen);
+    _keepClerk(member, const {});
+    await setRoles(member, const {});
     await _inGremia(member, '', const {}, secret: true);
     await deleteTree(member);
     await applyRights();
@@ -75,8 +75,8 @@ extension People on Council {
 
   /// There is always a clerk who can sign in: without one nobody could give
   /// anybody rights any more.
-  void _keepClerk(String member, MemberAccess to) {
-    if (to == MemberAccess.griffie) return;
+  void _keepClerk(String member, Set<MemberAccess> to) {
+    if (to.contains(MemberAccess.griffie)) return;
     final agent = agentOf(this.member(member)!);
     if (agent != null &&
         clerkAgents.length == 1 &&
@@ -212,7 +212,7 @@ extension People on Council {
       ('Naam', m.name, null),
       if (m.role.isNotEmpty) ('Functie', m.role, null),
       if (m.party.isNotEmpty) ('Fractie', m.party, null),
-      ('Toegang', accessOf(m).name, null),
+      for (final a in rolesOf(m)) ('Rol', a.label, null),
       ('Account', agentOf(m) ?? 'nog niet gekoppeld', null),
       for (final g in gremia)
         if (g.members.contains(member)) ('Lid van', g.name, null),
