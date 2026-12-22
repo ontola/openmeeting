@@ -124,6 +124,7 @@ class Council extends ChangeNotifier {
       if (r != null) _all[drive] = r;
       await _walk(drive, 0);
     }
+    await _findNotes(_myClaim);
     await _readRemarks();
     _loaded = true;
     _notify();
@@ -179,6 +180,7 @@ class Council extends ChangeNotifier {
               unawaited(applyRights());
             }
             if (event.subject == drives.me) await _followSecret(r);
+            if (event.subject == _myClaim?.subject) await _findNotes(r);
             _notify();
           } else if (r != null && _all.containsKey(event.subject)) {
             // Moved to a drive I do not hold, such as an agenda the clerk
@@ -1974,11 +1976,37 @@ class Council extends ChangeNotifier {
   Future<String> _notesDrive() async {
     if (_notes != null) return _notes!;
     final d = await store.createDrive('Mijn annotaties');
-    final me = await store.getResource(drives.me);
-    me.set(OmProp.notesDrive, LinkValue(d.subject));
-    await me.save();
-    _all[me.subject] = me;
+    // Only the clerk may change a card, but my claim under it is mine: there
+    // my other devices find the drive.
+    final at = _myClaim ?? await store.getResource(drives.me);
+    at.set(OmProp.notesDrive, LinkValue(d.subject));
+    await at.save();
+    _all[at.subject] = at;
     return _notes = d.subject;
+  }
+
+  /// The claim I joined with, which I may write. Null in the demo and for
+  /// who set the council up.
+  Resource? get _myClaim {
+    final agent = _all[drives.me]?.getLink(OmProp.agent);
+    if (agent == null) return null;
+    for (final r in _of(OmClass.claim)) {
+      if (r.getLink(Props.parent) == drives.me &&
+          r.getLinks(Props.write).contains(agent)) {
+        return r;
+      }
+    }
+    return null;
+  }
+
+  /// Loads my notes drive when [claim] names one and I hold none yet.
+  Future<void> _findNotes(Resource? claim) async {
+    final drive = claim?.getLink(OmProp.notesDrive);
+    if (drive == null || _notes != null) return;
+    _notes = drive;
+    final r = await store.getResourceOrNull(drive);
+    if (r != null) _all[drive] = r;
+    await _walk(drive, 0);
   }
 
   /// Sets the text of [doc], fetched later from its source.

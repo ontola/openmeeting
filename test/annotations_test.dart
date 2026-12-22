@@ -222,4 +222,33 @@ void main() {
     expect((left.strokes, left.remarks), (0, 1));
     expect(left.pages, isEmpty);
   });
+
+  test('who joined by a link keeps the notes drive on their own claim',
+      () async {
+    final d = voorstel();
+    // The clerk makes the claim; opening the link makes me a writer of it.
+    final claim = await store.getResource(await c.claimFor(drives.me));
+    claim.set(Props.write, [...claim.getLinks(Props.write), 'did:ad:agent:ik']);
+    await claim.save();
+    final card = await store.getResource(drives.me);
+    card.set(OmProp.agent, const LinkValue('did:ad:agent:ik'));
+    await card.save();
+
+    final mine = Council(store, drives);
+    await mine.load();
+    await mine.setStrokes(d.subject, 1, [pen], shared: false);
+    final drive = mine.myAnnotations(d.subject, 1, shared: false)!.parent;
+    expect((await store.getResource(drives.me)).getLink(OmProp.notesDrive),
+        isNull);
+    expect((await store.getResource(claim.subject)).getLink(OmProp.notesDrive),
+        drive);
+    mine.dispose();
+
+    // Another device, or the next start.
+    final again = Council(store, drives);
+    await again.load();
+    expect(again.myAnnotations(d.subject, 1, shared: false)?.strokes,
+        hasLength(1));
+    again.dispose();
+  });
 }
