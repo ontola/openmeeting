@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'account.dart';
 import 'data/council.dart';
+import 'data/file_text.dart';
 import 'data/join.dart';
 import 'data/meldingen.dart';
 import 'data/rights.dart';
@@ -327,8 +328,8 @@ class _NodeAppState extends State<NodeApp> {
       me.set(OmProp.agent, LinkValue(agent));
       await me.save();
     }
-    final council =
-        Council(_store, saved.drives, writing: NodeWriting(widget.node));
+    final council = Council(_store, saved.drives,
+        writing: NodeWriting(widget.node), readText: readFileText);
     await council.load();
     // Notifications live in the Inbox of my own drive, which the server
     // writes into (and reads my choices from).

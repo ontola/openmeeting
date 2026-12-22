@@ -13,6 +13,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:openmeeting/data/council.dart';
 import 'package:openmeeting/data/meldingen.dart';
 import 'package:openmeeting/data/models.dart';
+import 'package:openmeeting/data/ns.dart';
 import 'package:openmeeting/data/seed.dart';
 import 'package:openmeeting/ui/agenda_item_screen.dart';
 import 'package:openmeeting/ui/app.dart';
@@ -224,6 +225,17 @@ void screenTests({required bool fits}) {
     'Zoekresultaten': (t) async {
       await tap(t, find.text('Zoeken'));
       await t.enterText(find.byType(TextField).first, 'jeugd');
+      await t.pumpAndSettle(_step);
+    },
+    'Zoekresultaten in een bestand': (t) async {
+      await t.runAsync(() async {
+        final f = c.fileOf(c.doc(pdf)!)!.r;
+        f.set(AtomicNs.textContent,
+            'Voorblad\fHet college vraagt een krediet voor het fietspad langs de rivier en de brug bij het station.');
+        await f.save();
+      });
+      await tap(t, find.text('Zoeken'));
+      await t.enterText(find.byType(TextField).first, 'fietspad');
       await t.pumpAndSettle(_step);
     },
     'Meldingen instellen': (t) =>

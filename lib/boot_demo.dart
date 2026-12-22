@@ -4,6 +4,7 @@ import 'package:atomic_sync/testing.dart';
 import 'package:flutter/material.dart';
 
 import 'data/council.dart';
+import 'data/file_text.dart';
 import 'data/meldingen.dart';
 import 'data/seed.dart';
 import 'ui/app.dart';
@@ -18,7 +19,8 @@ Future<void> boot([List<String> args = const []]) async {
   final drives = await seedDemo(store);
   // In memory the agent is the member card: comments are signed as me.
   backend.agent = drives.me;
-  final council = Council(store, drives, writing: _DemoWriting(store));
+  final council = Council(store, drives,
+      writing: _DemoWriting(store), readText: readFileText);
   await council.load();
   // My own drive with its Inbox, and a few notifications as the server
   // writes them, so the demo shows what a member is told.

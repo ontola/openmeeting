@@ -23,14 +23,19 @@ import 'theme.dart';
 /// a panel beside it; otherwise its text, file, vote and comments in one
 /// page.
 class DocumentScreen extends StatelessWidget {
-  const DocumentScreen({super.key, required this.doc, this.focus});
+  const DocumentScreen(
+      {super.key, required this.doc, this.focus, this.page = 1});
   final String doc;
 
   /// A comment to mark in the panel beside the PDF.
   final String? focus;
 
-  static Route<void> route(String doc, {String? focus}) =>
-      MaterialPageRoute(builder: (_) => DocumentScreen(doc: doc, focus: focus));
+  /// The page a PDF opens at.
+  final int page;
+
+  static Route<void> route(String doc, {String? focus, int page = 1}) =>
+      MaterialPageRoute(
+          builder: (_) => DocumentScreen(doc: doc, focus: focus, page: page));
 
   @override
   Widget build(BuildContext context) {
@@ -77,6 +82,7 @@ class DocumentScreen extends StatelessWidget {
         doc: d.subject,
         source: source,
         focus: focus,
+        page: page,
         panelBadge: c.votes(d.subject).any((v) => v.isOpen),
         // The clerk's actions go with the details, so a phone's bar keeps
         // room for the title.

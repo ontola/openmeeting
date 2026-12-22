@@ -111,6 +111,20 @@ void main() {
     expect(await c.applyRights(), 0);
   });
 
+  test('a geheim agenda item: its documents leave the open drive', () async {
+    final item = c.item(firstDoc().agendaItem)!.subject;
+    final before = c.docs(item).map((d) => d.subject).toList();
+    expect(before, isNotEmpty);
+    await c.setItemSecrecy(item, Secrecy.geheim);
+    final late = await c.addDoc(item, name: 'Nagekomen');
+    expect(c.docs(item).map((d) => d.subject), [...before, late]);
+    for (final d in c.docs(item)) {
+      expect(c.driveOf(d.subject), isNot(c.drives.council), reason: d.name);
+      expect(c.resource(c.driveOf(d.subject))!.getLinks(Props.read),
+          isNot(contains(agent('Koen'))));
+    }
+  });
+
   test('a vote: its voters may add a ballot, each writes only their own',
       () async {
     final doc = firstDoc();

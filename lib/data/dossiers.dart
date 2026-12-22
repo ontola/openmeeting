@@ -48,7 +48,10 @@ extension Dossiers on Council {
     for (final e in _entries(dossier)) {
       final target = resource(e.about);
       if (e.about != null && target == null) continue;
-      if (!q.isEmpty && !q.matches(_dossierText(e, target))) continue;
+      if (!q.isEmpty &&
+          !q.matches(_dossierText(e, target), _dossierFiles(target))) {
+        continue;
+      }
       lines.add(
           DossierLine(e, target, target == null ? e.date : _whenOf(target)));
     }
@@ -75,6 +78,16 @@ extension Dossiers on Council {
         for (final s in rec.segments)
           if (s.start >= ch.start && (ch.end == null || s.start < ch.end!))
             s.text,
+    ].join('\n');
+  }
+
+  /// The text of the files of [target]: a document, or an agenda item's.
+  String _dossierFiles(Resource? target) {
+    if (target == null) return '';
+    return [
+      if (target.isA(OmClass.document)) _textOf(Doc(target))?.lower ?? '',
+      if (target.isA(OmClass.agendaItem))
+        for (final d in docs(target.subject)) _textOf(d)?.lower ?? '',
     ].join('\n');
   }
 
@@ -120,7 +133,9 @@ extension Dossiers on Council {
           SearchType.stuk,
           SearchType.vraag,
           SearchType.planning,
-        }));
+        }),
+        // A word somewhere in a long document says little about its subject.
+        false);
     final covered = {
       for (final e in _entries(subject)) e.about,
       for (final r in hits)

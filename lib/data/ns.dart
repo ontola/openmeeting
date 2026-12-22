@@ -17,6 +17,10 @@ abstract final class AtomicNs {
   /// The drive a resource is in, stamped on it by Atomic. The server derives
   /// it from the parent whenever a commit touches `parent` or `drive`.
   static const drive = 'https://atomicdata.dev/properties/drive';
+
+  /// The plain text in a `File`, for searching; the pages of a PDF are apart
+  /// by a form feed. Empty when the file was read and has no text.
+  static const textContent = 'https://atomicdata.dev/properties/textContent';
 }
 
 /// Atomic Canvas (`atomicdata.dev/ontology/canvas`): the drawings of the data

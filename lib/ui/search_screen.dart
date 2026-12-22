@@ -193,8 +193,9 @@ class _SearchScreenState extends State<SearchScreen> {
                         ),
                       ),
                       Card(
-                          child: Column(
-                              children: [for (final r in hits) _Hit(r: r)])),
+                          child: Column(children: [
+                        for (final r in hits) _Hit(r: r, query: _q.text)
+                      ])),
                     ],
                     if (remarks.isNotEmpty) ...[
                       SectionTitle('Reacties (${remarks.length})',
@@ -247,8 +248,9 @@ class _SearchScreenState extends State<SearchScreen> {
 }
 
 class _Hit extends StatelessWidget {
-  const _Hit({required this.r});
+  const _Hit({required this.r, required this.query});
   final Resource r;
+  final String query;
   @override
   Widget build(BuildContext context) {
     final c = context.council;
@@ -258,6 +260,7 @@ class _Hit extends StatelessWidget {
       return FollowUpTile(followUp: f);
     }
     if (c.planTopic(r.subject) case final t?) return PlanTopicTile(topic: t);
+    final match = r.isA(OmClass.document) ? c.fileMatch(Doc(r), query) : null;
     final (icon, kind, open) = switch (r) {
       _ when r.isA(AtomicNs.meeting) => (
           Icons.event_outlined,
@@ -277,7 +280,8 @@ class _Hit extends StatelessWidget {
               if (c.meetingOf(i) case final m?)
                 '${m.name} ${fmtShortDay(m.startsAt)}',
           ].join(' · '),
-          () => Navigator.of(context).push(DocumentScreen.route(r.subject))
+          () => Navigator.of(context)
+              .push(DocumentScreen.route(r.subject, page: match?.page ?? 1))
         ),
       _ => (
           Icons.description_outlined,
@@ -299,6 +303,20 @@ class _Hit extends StatelessWidget {
         if (r.isA(OmClass.agendaItem) &&
             AgendaItem(r).secrecy != Secrecy.openbaar)
           SecrecyTag(AgendaItem(r).secrecy),
+        if (match != null)
+          Text.rich(
+            TextSpan(children: [
+              if (match.page != null) TextSpan(text: 'Blz. ${match.page}: '),
+              TextSpan(text: match.before),
+              TextSpan(
+                  text: match.found,
+                  style: TextStyle(
+                      fontWeight: FontWeight.w800, color: context.om.ink)),
+              TextSpan(text: match.after),
+            ]),
+            maxLines: context.lines(3),
+            overflow: TextOverflow.ellipsis,
+          ),
       ]),
       onTap: open,
     );

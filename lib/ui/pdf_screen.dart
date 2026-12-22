@@ -164,7 +164,11 @@ class PdfScreen extends StatefulWidget {
       this.panel,
       this.panelBadge = false,
       this.focus,
+      this.page = 1,
       this.actions = const []});
+
+  /// The page it opens at.
+  final int page;
 
   /// A comment marked when the screen opens, in the panel on a wide screen.
   final String? focus;
@@ -530,17 +534,24 @@ class _PdfScreenState extends State<PdfScreen> {
       ],
     );
     final viewer = switch (widget.source) {
-      _UriSource(:final uri) =>
-        PdfViewer.uri(uri, controller: _controller, params: params),
-      _AssetSource(:final name) =>
-        PdfViewer.asset(name, controller: _controller, params: params),
+      _UriSource(:final uri) => PdfViewer.uri(uri,
+          initialPageNumber: widget.page,
+          controller: _controller,
+          params: params),
+      _AssetSource(:final name) => PdfViewer.asset(name,
+          initialPageNumber: widget.page,
+          controller: _controller,
+          params: params),
       _FileSource(:final subject) => FileBytes(
           file: subject,
           waiting: const Center(
               child:
                   Text('Het bestand komt nog binnen van je andere apparaat…')),
           builder: (context, bytes) => PdfViewer.data(bytes,
-              sourceName: subject, controller: _controller, params: params),
+              sourceName: subject,
+              initialPageNumber: widget.page,
+              controller: _controller,
+              params: params),
         ),
     };
     final panel = widget.panel;

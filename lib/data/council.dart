@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:atomic_sync/atomic_sync.dart';
 import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
 
 import 'annotations.dart';
+import 'file_text.dart';
 import 'meldingen.dart';
 import 'models.dart';
 import 'ns.dart';
@@ -14,6 +16,7 @@ import 'templates.dart';
 
 part 'dossiers.dart';
 part 'follow_ups.dart';
+part 'file_search.dart';
 part 'planning.dart';
 
 /// Where a council's data lives: two drives with their own rights.
@@ -43,7 +46,7 @@ class CouncilDrives {
 /// screens read from here synchronously and rebuild on [notifyListeners].
 /// Every write is one signed Atomic commit through [store].
 class Council extends ChangeNotifier {
-  Council(this.store, this.drives, {this.writing});
+  Council(this.store, this.drives, {this.writing, this.readText});
 
   final Store store;
   final CouncilDrives drives;
@@ -51,6 +54,13 @@ class Council extends ChangeNotifier {
   /// Where documents written together are made and edited; null where the
   /// app has no editor (the web demo, tests without one).
   final CoWriting? writing;
+
+  /// Reads the text of an uploaded file, to search in; null where files are
+  /// not read (most tests).
+  final FileTextReader? readText;
+
+  /// The text of each file as it was last searched.
+  final _texts = <String, _FileText>{};
 
   final Map<String, Resource> _all = {};
 
@@ -118,7 +128,10 @@ class Council extends ChangeNotifier {
     unawaited(_follow());
     unawaited(_migrateLegacy().then((_) => _migrateNotes()));
     // The clerk keeps every drive's lists in line with the member cards.
-    if (myAccess == MemberAccess.griffie) unawaited(applyRights());
+    if (myAccess == MemberAccess.griffie) {
+      unawaited(applyRights());
+      unawaited(readMissingText());
+    }
   }
 
   Future<void> _walk(String parent, int depth) async {
@@ -382,7 +395,8 @@ class Council extends ChangeNotifier {
 
   Gremium? gremium(String? subject) {
     final r = resource(subject);
-    return r == null ? null : Gremium(r);
+    // The class matters: a geheim agenda item is no geheim gremium.
+    return r == null || !r.isA(OmClass.gremium) ? null : Gremium(r);
   }
 
   /// The gremia I am a member of.
@@ -938,9 +952,11 @@ class Council extends ChangeNotifier {
   /// either enough; `-woord` excludes; `"twee woorden"` is a phrase. [filter]
   /// narrows by period, gremium, document kind and type. Works offline and
   /// in the demo; the Atomic index can take over for large councils. The
-  /// clerk's concepts are left out.
+  /// clerk's concepts are left out. The text of an uploaded file counts as
+  /// its document's, unless [inFiles] is false; it is in the same drive, so
+  /// who may not read the document has no text to find either.
   List<Resource> search(String query,
-      [SearchFilter filter = const SearchFilter()]) {
+      [SearchFilter filter = const SearchFilter(), bool inFiles = true]) {
     final q = SearchQuery.parse(query);
     if (q.isEmpty && !filter.isActive) return const [];
     final hits = <(Resource, DateTime)>[];
@@ -967,13 +983,18 @@ class Council extends ChangeNotifier {
               !when.isBefore(filter.to!.add(const Duration(days: 1))))) {
         continue;
       }
-      if (!q.matches([
-        r.getString(Props.name) ?? '',
-        r.getString(Props.description) ?? '',
-        r.getString(OmProp.body) ?? '',
-        r.getString(OmProp.followUpNote) ?? '',
-        if (type == SearchType.dossier) r.getString(OmProp.searchTerms) ?? '',
-      ].join('\n'))) {
+      if (!q.matches(
+          [
+            r.getString(Props.name) ?? '',
+            r.getString(Props.description) ?? '',
+            r.getString(OmProp.body) ?? '',
+            r.getString(OmProp.followUpNote) ?? '',
+            if (type == SearchType.dossier)
+              r.getString(OmProp.searchTerms) ?? '',
+          ].join('\n'),
+          type == SearchType.stuk && inFiles
+              ? _textOf(Doc(r))?.lower ?? ''
+              : '')) {
         continue;
       }
       hits.add((r, when ?? DateTime(2000)));
@@ -1676,6 +1697,7 @@ class Council extends ChangeNotifier {
     final r = _all[doc] ?? await store.getResource(doc);
     r.set(OmProp.file, LinkValue(subject));
     await _save(r);
+    unawaited(_readText(subject, file));
     return subject;
   }
 
@@ -2513,11 +2535,14 @@ class SearchQuery {
     return SearchQuery(groups, none);
   }
 
-  bool matches(String text) {
+  /// Whether [text] matches, together with [lower]: more text, in lower case
+  /// already.
+  bool matches(String text, [String lower = '']) {
     final t = text.toLowerCase();
-    if (none.any(t.contains)) return false;
+    bool has(String term) => t.contains(term) || lower.contains(term);
+    if (none.any(has)) return false;
     if (anyOf.isEmpty) return true;
-    return anyOf.any((g) => g.every(t.contains));
+    return anyOf.any((g) => g.every(has));
   }
 }
 
