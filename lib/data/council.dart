@@ -12,6 +12,7 @@ import 'file_text.dart';
 import 'meldingen.dart';
 import 'models.dart';
 import 'ns.dart';
+import 'ori.dart';
 import 'rights.dart';
 import 'templates.dart';
 import 'version_map.dart';
@@ -72,6 +73,10 @@ class Council extends ChangeNotifier {
   /// Reads the text of an uploaded file, to search in; null where files are
   /// not read (most tests).
   final FileTextReader? readText;
+
+  /// How many imported documents still wait for their text, while
+  /// [FileSearch.loadImportedText] runs.
+  int textsToLoad = 0;
 
   /// The text of each file as it was last searched.
   final _texts = <String, _FileText>{};
@@ -2219,14 +2224,6 @@ class Council extends ChangeNotifier {
     final r = await store.getResourceOrNull(drive);
     if (r != null) _all[drive] = r;
     await _walk(drive, 0);
-  }
-
-  /// Sets the text of [doc], fetched later from its source.
-  Future<void> setDocText(String doc, String text) async {
-    final r = _all[doc];
-    if (r == null || text.isEmpty) return;
-    r.set(Props.description, text);
-    await _save(r);
   }
 
   /// The clerk's markers on [recording]: the agenda items as chapters.

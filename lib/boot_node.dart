@@ -68,6 +68,7 @@ Future<Object?> fetchObv(String path) async {
         await Future<void>.delayed(Duration(seconds: wait.clamp(1, 30)));
         continue;
       }
+      if (res.statusCode == 404) throw ObvMissing(path);
       if (res.statusCode != 200) {
         throw HttpException('openbesluitvorming.nl gaf ${res.statusCode}',
             uri: req.uri);
@@ -357,6 +358,10 @@ class _NodeAppState extends State<NodeApp> {
     _loadCalendar(agent);
     viewAsClerk.value = council.isClerk;
     _set(_Phase.ready, council: council);
+    // On a server the documents are the clerk's to write to.
+    if (saved.source != null && (saved.server == null || council.isClerk)) {
+      unawaited(council.loadImportedText(_loader.text));
+    }
   }
 
   /// The searches of [agent], in a file of this device: another account on it

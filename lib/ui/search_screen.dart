@@ -183,6 +183,16 @@ class _SearchScreenState extends State<SearchScreen> {
                       const DossierList(),
                       const OverviewsCard(),
                     ],
+                    if (searching && c.textsToLoad > 0)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+                        child: Text(
+                            c.textsToLoad == 1
+                                ? 'De tekst van 1 stuk wordt nog opgehaald.'
+                                : 'De tekst van ${c.textsToLoad} stukken wordt '
+                                    'nog opgehaald.',
+                            style: TextStyle(color: om.muted, fontSize: 12)),
+                      ),
                     if (searching &&
                         hits.isEmpty &&
                         remarks.isEmpty &&

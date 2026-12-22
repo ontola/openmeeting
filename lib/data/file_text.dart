@@ -62,6 +62,18 @@ Future<String> _pdf(PickedFile file) async {
   }
 }
 
+/// The words of [markdown], without its marks, to search in.
+String plainMarkdown(String markdown) {
+  final text = tidyText(markdown
+      .replaceAllMapped(RegExp(r'!?\[([^\]]*)\]\([^)\s]*\)'), (m) => m[1]!)
+      .replaceAll(
+          RegExp(r'^[ \t]*\|?[ \t:|-]*-{3,}[ \t:|-]*$', multiLine: true), '')
+      .replaceAll(RegExp(r'^[ \t]*(#{1,6}|>|[*+-])[ \t]+', multiLine: true), '')
+      .replaceAll(RegExp(r'\*{1,3}|_{2,3}|`+'), '')
+      .replaceAll(RegExp(r'[ \t]*\|[ \t]*'), ' '));
+  return text.length <= maxFileText ? text : text.substring(0, maxFileText);
+}
+
 /// The paragraphs of a Word document.
 String docxText(Uint8List bytes) {
   final xml = _part(ZipDecoder().decodeBytes(bytes), 'word/document.xml');

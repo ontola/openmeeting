@@ -682,12 +682,11 @@ class _DocTextState extends State<_DocText> {
         _error == null &&
         widget.doc.description.isEmpty &&
         load != null &&
-        id.startsWith('document:')) {
+        context.council.lacksText(widget.doc)) {
       _loading = true;
       final c = context.council;
       load(id).then((text) async {
-        await c.setDocText(widget.doc.subject,
-            text.isEmpty ? 'Geen tekst beschikbaar.' : text);
+        await c.setImportedText(widget.doc.subject, text);
       }).catchError((Object e) {
         if (mounted) {
           setState(() =>

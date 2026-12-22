@@ -266,8 +266,11 @@ void main() {
     await t.pumpAndSettle(const Duration(milliseconds: 100));
     await t.tap(find.text('Zoeken').first);
     await t.pumpAndSettle(const Duration(milliseconds: 100));
+    c.textsToLoad = 12;
     await t.enterText(find.byType(TextField).first, 'kikkers');
     await t.pumpAndSettle(const Duration(milliseconds: 100));
+    expect(find.text('De tekst van 12 stukken wordt nog opgehaald.'),
+        findsOneWidget);
     final hit = find.textContaining('Blz. 2: over groene kikkers in de vijver',
         findRichText: true);
     expect(hit, findsOneWidget);

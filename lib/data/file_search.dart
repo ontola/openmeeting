@@ -30,12 +30,13 @@ class _FileText {
 /// always exactly as readable as the file.
 extension FileSearch on Council {
   _FileText? _textOf(Doc doc) {
-    final file = doc.file;
-    final raw = resource(file)?.getString(AtomicNs.textContent);
+    // An imported document has no file here, and keeps the text itself.
+    final from = doc.file ?? doc.subject;
+    final raw = resource(from)?.getString(AtomicNs.textContent);
     if (raw == null || raw.isEmpty) return null;
-    final known = _texts[file!];
+    final known = _texts[from];
     if (known != null && known.raw == raw) return known;
-    return _texts[file] = _FileText(raw);
+    return _texts[from] = _FileText(raw);
   }
 
   /// The first place in the file of [doc] with a word of [query] that is not
@@ -84,6 +85,74 @@ extension FileSearch on Council {
       await _save(f);
     } catch (e) {
       debugPrint('[council] no text from ${file.name}: $e');
+    }
+  }
+
+  /// Whether the source of the imported [doc] was not asked for its text yet.
+  bool lacksText(Doc doc) =>
+      doc.file == null &&
+      Ori.idOf(doc).startsWith('document:') &&
+      doc.r.getString(AtomicNs.textContent) == null;
+
+  /// Keeps [markdown], the text the source has of the imported [doc]: all of
+  /// it to search in, the start to read. Empty when the source has none, so
+  /// it is not asked again. Nobody did this, so it is not in the log.
+  Future<void> setImportedText(String doc, String markdown) async {
+    final r = _all[doc];
+    if (r == null) return;
+    final d = Doc(r);
+    r.set(AtomicNs.textContent, plainMarkdown(markdown));
+    // What earlier versions wrote for "none".
+    final none = d.description == 'Geen tekst beschikbaar.';
+    if (markdown.isEmpty) {
+      if (none) r.remove(Props.description);
+    } else if (none || d.description.isEmpty) {
+      r.set(
+          Props.description,
+          markdown.length <= 4000
+              ? markdown
+              : '${markdown.substring(0, 4000).trimRight()}…');
+    }
+    await r.save();
+    _notify();
+  }
+
+  /// Gets the text of every imported document that has none yet, the newest
+  /// meetings first, so all of them can be searched before anyone opened
+  /// them. [load] takes the id at the source. Stops when the source does not
+  /// answer, such as offline; the next start goes on.
+  Future<void> loadImportedText(Future<String> Function(String oriId) load,
+      {Duration pause = const Duration(milliseconds: 200)}) async {
+    final todo = [
+      for (final d in _of(OmClass.document).map(Doc.new))
+        if (lacksText(d)) (d, meetingOfDoc(d)?.startsAt ?? DateTime(2000))
+    ]..sort((a, b) => b.$2.compareTo(a.$2));
+    // The same document can be on more than one agenda.
+    final known = <String, String>{};
+    var failed = 0;
+    try {
+      for (final (i, (d, _)) in todo.indexed) {
+        if (_disposed) return;
+        textsToLoad = todo.length - i;
+        final now = doc(d.subject);
+        if (now == null || !lacksText(now)) continue;
+        final id = Ori.idOf(now);
+        try {
+          if (!known.containsKey(id)) {
+            known[id] = await load(id);
+            await Future<void>.delayed(pause);
+          }
+          if (_disposed) return;
+          await setImportedText(d.subject, known[id]!);
+          failed = 0;
+        } catch (e) {
+          debugPrint('[council] no text of $id: $e');
+          if (++failed == 3) return;
+        }
+      }
+    } finally {
+      textsToLoad = 0;
+      _notify();
     }
   }
 

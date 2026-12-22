@@ -41,6 +41,7 @@ Website: **[openmeeting.eu](https://openmeeting.eu)** · Demo aanvragen: [info@o
 - **Zoeken** door vergaderingen, agendapunten, stukken en opmerkingen, ook in
   de tekst van geüploade PDF-, Word-, Excel- en PowerPoint-bestanden. Je vindt alleen wat je mag
   lezen. Scans zonder tekstlaag worden niet gelezen.
+  De tekst van geïmporteerde stukken wordt na het laden op de achtergrond opgehaald.
 - **Wie is wie**: raadsleden en fracties met hun stemgedrag en wat ze
   indienden.
 - **Geheimhouding** (griffie): een register van alles wat geheim is, met

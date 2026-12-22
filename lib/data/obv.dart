@@ -8,6 +8,14 @@ import 'ori.dart';
 /// as `/api/sources`. The app passes an HTTP client, tests a recording.
 typedef FetchJson = Future<Object?> Function(String path);
 
+/// What [FetchJson] throws when the source does not have what was asked.
+class ObvMissing implements Exception {
+  const ObvMissing(this.path);
+  final String path;
+  @override
+  String toString() => 'openbesluitvorming.nl heeft $path niet';
+}
+
 /// An organization openbesluitvorming.nl has data of.
 class ObvSource {
   const ObvSource({required this.key, required this.label, required this.type});
@@ -170,13 +178,16 @@ class ObvLoader {
     );
   }
 
-  /// The text of a document, from its ORI id, cut to [max] characters; empty
-  /// when the source has none.
-  Future<String> text(String oriId, {int max = 4000}) async {
-    final json = await fetch('/api/entities/${Uri.encodeComponent(oriId)}')
-        as Map<String, Object?>;
-    final text = '${json['markdownText'] ?? ''}'.trim();
-    return text.length <= max ? text : '${text.substring(0, max).trimRight()}…';
+  /// The text of a document, from its ORI id, as Markdown; empty when the
+  /// source has none.
+  Future<String> text(String oriId) async {
+    try {
+      final json = await fetch('/api/entities/${Uri.encodeComponent(oriId)}')
+          as Map<String, Object?>;
+      return '${json['markdownText'] ?? ''}'.trim();
+    } on ObvMissing {
+      return '';
+    }
   }
 
   static String? _lastItemId(Map<String, Object?> meeting) {
