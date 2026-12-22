@@ -647,13 +647,8 @@ class Council extends ChangeNotifier {
     for (final r in _of(OmClass.recording)) {
       final rec = _recording(r);
       final m = meeting(rec.parent);
-      if (filter.gremium != null && m?.gremium != filter.gremium) continue;
       final at = m?.startsAt ?? DateTime(2000);
-      if (filter.from != null && at.isBefore(filter.from!)) continue;
-      if (filter.to != null &&
-          !at.isBefore(filter.to!.add(const Duration(days: 1)))) {
-        continue;
-      }
+      if (!_inFilter(m, at, filter)) continue;
       for (final s in rec.segments) {
         if (q.matches(s.text)) out.add((rec, s, at));
       }
@@ -664,6 +659,51 @@ class Council extends ChangeNotifier {
     });
     return [for (final h in out.take(limit)) (h.$1, h.$2)];
   }
+
+  /// Where in the recordings someone spoke or an agenda item was discussed,
+  /// newest meeting first. Words can be from the speaker, their party, the
+  /// agenda item and the meeting together: "de Vries begroting".
+  List<Moment> searchMoments(String query,
+      [SearchFilter filter = const SearchFilter(), int limit = 50]) {
+    final q = SearchQuery.parse(query);
+    if (q.isEmpty || filter.kinds.isNotEmpty) return const [];
+    if (filter.types.isNotEmpty &&
+        !filter.types.contains(SearchType.gesproken)) {
+      return const [];
+    }
+    final out = <(Moment, DateTime)>[];
+    for (final r in _of(OmClass.recording)) {
+      final rec = _recording(r);
+      final m = meeting(rec.parent);
+      final at = m?.startsAt ?? DateTime(2000);
+      if (!_inFilter(m, at, filter)) continue;
+      final where = m?.name ?? '';
+      for (final ch in rec.chapters) {
+        // Not on the name of the meeting alone: that is every chapter.
+        if (q.matches('${ch.title}\n$where') && !q.matches(where)) {
+          out.add((Moment(rec, ch.start, chapter: ch), at));
+        }
+      }
+      for (final s in rec.speakers) {
+        final ch = rec.chapterAt(s.start);
+        final around = '${ch?.title ?? ''}\n$where';
+        final who = '${s.name}\n${member(s.member)?.party ?? ''}';
+        if (q.matches('$who\n$around') && !q.matches(around)) {
+          out.add((Moment(rec, s.start, chapter: ch, speaker: s), at));
+        }
+      }
+    }
+    out.sort((a, b) {
+      final byDate = b.$2.compareTo(a.$2);
+      return byDate != 0 ? byDate : a.$1.start.compareTo(b.$1.start);
+    });
+    return [for (final h in out.take(limit)) h.$1];
+  }
+
+  bool _inFilter(Meeting? m, DateTime at, SearchFilter f) =>
+      (f.gremium == null || m?.gremium == f.gremium) &&
+      (f.from == null || !at.isBefore(f.from!)) &&
+      (f.to == null || at.isBefore(f.to!.add(const Duration(days: 1))));
 
   Doc? doc(String? subject) {
     final r = resource(subject);
@@ -2701,6 +2741,16 @@ class Council extends ChangeNotifier {
 }
 
 /// What a search is narrowed to, besides its words.
+/// A place in a recording: where someone takes the floor, or where an agenda
+/// item starts when there is no [speaker].
+class Moment {
+  const Moment(this.recording, this.start, {this.chapter, this.speaker});
+  final Recording recording;
+  final double start;
+  final Chapter? chapter;
+  final Speaker? speaker;
+}
+
 class SearchFilter {
   const SearchFilter({
     this.from,

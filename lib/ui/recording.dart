@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
 import 'package:video_player/video_player.dart';
 
+import '../data/council.dart';
 import '../data/models.dart';
 import '../data/webvtt.dart';
 import 'agenda_item_screen.dart';
@@ -127,6 +128,42 @@ class SpokenTile extends StatelessWidget {
           recording.subject,
           at: segment.start,
           search: query)),
+    );
+  }
+}
+
+/// A speaker or an agenda item found in a recording; it opens there.
+class MomentTile extends StatelessWidget {
+  const MomentTile({super.key, required this.moment});
+  final Moment moment;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.council;
+    final rec = moment.recording;
+    final m = c.meeting(rec.parent);
+    final speaker = moment.speaker;
+    final party = c.member(speaker?.member)?.party ?? '';
+    return ListTile(
+      leading: SizedBox(
+          width: 40,
+          child: Icon(
+              speaker != null
+                  ? Icons.person_outline
+                  : Icons.play_circle_outline,
+              color: context.om.muted)),
+      title: Text(speaker == null
+          ? moment.chapter?.title ?? ''
+          : party.isEmpty
+              ? speaker.name
+              : '${speaker.name} ($party)'),
+      subtitle: Text([
+        fmtSeconds(moment.start),
+        if (m != null) '${m.name} ${fmtShortDay(m.startsAt)}',
+        if (speaker != null && moment.chapter != null) moment.chapter!.title,
+      ].join(' · ')),
+      onTap: () => Navigator.of(context)
+          .push(RecordingScreen.route(rec.subject, at: moment.start)),
     );
   }
 }

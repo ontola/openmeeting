@@ -13,6 +13,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:openmeeting/data/council.dart';
 import 'package:openmeeting/data/meldingen.dart';
 import 'package:openmeeting/data/models.dart';
+import 'package:openmeeting/data/recent_searches.dart';
 import 'package:openmeeting/data/ns.dart';
 import 'package:openmeeting/data/seed.dart';
 import 'package:openmeeting/ui/agenda_item_screen.dart';
@@ -239,6 +240,17 @@ void screenTests({required bool fits}) {
     'Zoekresultaten': (t) async {
       await tap(t, find.text('Zoeken'));
       await t.enterText(find.byType(TextField).first, 'jeugd');
+      await t.pumpAndSettle(_step);
+    },
+    'Eerder gezocht': (t) async {
+      recentSearches.value = RecentSearches(
+          initial: ['omgevingsvisie', '"sociaal domein" -jeugd OR wmo']);
+      addTearDown(() => recentSearches.value = RecentSearches());
+      await tap(t, find.text('Zoeken'));
+    },
+    'Zoeken in opnames': (t) async {
+      await tap(t, find.text('Zoeken'));
+      await t.enterText(find.byType(TextField).first, 'de');
       await t.pumpAndSettle(_step);
     },
     'Zoekresultaten in een bestand': (t) async {

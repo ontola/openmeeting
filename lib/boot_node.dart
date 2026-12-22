@@ -15,6 +15,7 @@ import 'data/meldingen.dart';
 import 'data/rights.dart';
 import 'data/ns.dart';
 import 'data/obv.dart';
+import 'data/recent_searches.dart';
 import 'data/seed.dart';
 import 'push.dart';
 import 'ui/app.dart';
@@ -351,8 +352,33 @@ class _NodeAppState extends State<NodeApp> {
         await _followOne(d);
       }
     }
+    _loadSearches(agent);
     viewAsClerk.value = council.myAccess == MemberAccess.griffie;
     _set(_Phase.ready, council: council);
+  }
+
+  /// The searches of [agent], in a file of this device: another account on it
+  /// has its own.
+  void _loadSearches(String agent) {
+    final name = agent.replaceAll(RegExp(r'[^A-Za-z0-9]+'), '_');
+    final file = File('${widget.dir.path}/searches-$name.json');
+    var before = const <String>[];
+    try {
+      if (file.existsSync()) {
+        before = (jsonDecode(file.readAsStringSync()) as List).cast<String>();
+      }
+    } catch (e) {
+      debugPrint('[openmeeting] searches: $e');
+    }
+    recentSearches.value = RecentSearches(
+        initial: before,
+        save: (s) {
+          try {
+            file.writeAsStringSync(jsonEncode(s));
+          } catch (e) {
+            debugPrint('[openmeeting] searches: $e');
+          }
+        });
   }
 
   /// Puts this device's push endpoint in my Inbox, now and when the

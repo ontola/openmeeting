@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:atomic_sync/atomic_sync.dart';
 import 'package:flutter/material.dart';
 
 import '../data/council.dart';
 import '../data/models.dart';
 import '../data/ns.dart';
+import '../data/recent_searches.dart';
 import 'agenda_item_screen.dart';
 import 'document_screen.dart';
 import 'common.dart';
@@ -35,9 +38,25 @@ class _SearchScreenState extends State<SearchScreen> {
 
   @override
   void dispose() {
+    _remember?.cancel();
     _q.dispose();
     super.dispose();
   }
+
+  /// A search counts once you stop typing.
+  Timer? _remember;
+
+  void _typed() {
+    setState(() {});
+    _remember?.cancel();
+    final history = recentSearches.value;
+    _remember = Timer(const Duration(seconds: 2), () => history.add(_q.text));
+  }
+
+  void _again(String query) => setState(() {
+        _q.text = query;
+        recentSearches.value.add(query);
+      });
 
   SearchFilter get _filter => SearchFilter(
         from: _period?.start,
@@ -57,6 +76,7 @@ class _SearchScreenState extends State<SearchScreen> {
     final hits = c.search(_q.text, filter);
     final remarks = c.searchRemarks(_q.text, filter);
     final spoken = c.searchSpoken(_q.text, filter);
+    final moments = c.searchMoments(_q.text, filter);
     final searching = _q.text.trim().isNotEmpty || filter.isActive;
     final narrow = MediaQuery.sizeOf(context).width < 600;
     final typeMenu = MenuChip<SearchType?>(
@@ -117,7 +137,8 @@ class _SearchScreenState extends State<SearchScreen> {
                         child: TextField(
                           focusNode: searchFocus,
                           controller: _q,
-                          onChanged: (_) => setState(() {}),
+                          onChanged: (_) => _typed(),
+                          onSubmitted: recentSearches.value.add,
                           decoration: InputDecoration(
                             prefixIcon: const Icon(Icons.search),
                             hintText:
@@ -165,12 +186,14 @@ class _SearchScreenState extends State<SearchScreen> {
                     ],
                     const SizedBox(height: 12),
                     if (!searching) ...[
+                      _Recent(onPick: _again),
                       const DossierList(),
                       const OverviewsCard(),
                     ],
                     if (searching &&
                         hits.isEmpty &&
                         remarks.isEmpty &&
+                        moments.isEmpty &&
                         spoken.isEmpty)
                       Padding(
                         padding: const EdgeInsets.all(24),
@@ -203,6 +226,14 @@ class _SearchScreenState extends State<SearchScreen> {
                       Card(
                           child: Column(children: [
                         for (final r in remarks) RemarkTile(remark: r)
+                      ])),
+                    ],
+                    if (moments.isNotEmpty) ...[
+                      SectionTitle('In opnames (${moments.length})',
+                          icon: Icons.play_circle_outline),
+                      Card(
+                          child: Column(children: [
+                        for (final m in moments) MomentTile(moment: m)
                       ])),
                     ],
                     if (spoken.isNotEmpty) ...[
@@ -245,6 +276,40 @@ class _SearchScreenState extends State<SearchScreen> {
     );
     if (picked != null) setState(() => _period = picked);
   }
+}
+
+/// What was searched before on this device, to search again.
+class _Recent extends StatelessWidget {
+  const _Recent({required this.onPick});
+  final void Function(String query) onPick;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+        valueListenable: recentSearches,
+        builder: (context, history, _) => ValueListenableBuilder(
+          valueListenable: history,
+          builder: (context, searches, _) => searches.isEmpty
+              ? const SizedBox.shrink()
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                      const SectionTitle('Eerder gezocht', icon: Icons.history),
+                      Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            for (final s in searches)
+                              ActionChip(
+                                  label: Text(s), onPressed: () => onPick(s)),
+                            TextButton(
+                                onPressed: history.clear,
+                                child: const Text('Wissen')),
+                          ]),
+                      const SizedBox(height: 8),
+                    ]),
+        ),
+      );
 }
 
 class _Hit extends StatelessWidget {
