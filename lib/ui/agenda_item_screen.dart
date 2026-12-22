@@ -68,8 +68,8 @@ class AgendaItemPane extends StatelessWidget {
                           onPick: (s) => c.setItemSecrecy(i.subject, s)),
                   ]),
                   const SizedBox(height: 4),
-                  Text(i.name,
-                      style: Theme.of(context).textTheme.headlineSmall),
+                  Heading(Text(i.name,
+                      style: Theme.of(context).textTheme.headlineSmall)),
                   if (c.recordingOf(i) != null) ...[
                     const SizedBox(height: 12),
                     WatchItemButton(item: i),

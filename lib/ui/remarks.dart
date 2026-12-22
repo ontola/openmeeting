@@ -31,21 +31,25 @@ class RemarksButton extends StatelessWidget {
     final n = context.council.remarkCount(about);
     return Tooltip(
       message: n == 0 ? 'Reageren' : '$n ${n == 1 ? 'reactie' : 'reacties'}',
-      child: InkWell(
-        borderRadius: BorderRadius.circular(8),
-        onTap: () =>
-            showRemarks(context, about: about, title: title, onSpot: onSpot),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
-          child: n == 0
-              ? Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: Icon(Icons.chat_bubble_outline,
-                      color: context.om.ink, size: 22),
-                )
-              : RemarkCount(n, large: true),
-        ),
-      ),
+      child: Semantics(
+          button: true,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(8),
+            onTap: () => showRemarks(context,
+                about: about, title: title, onSpot: onSpot),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              child: Center(
+                widthFactor: 1,
+                heightFactor: 1,
+                child: n == 0
+                    ? Icon(Icons.chat_bubble_outline,
+                        color: context.om.ink, size: 22)
+                    // The tooltip already says how many.
+                    : ExcludeSemantics(child: RemarkCount(n, large: true)),
+              ),
+            ),
+          )),
     );
   }
 }
@@ -61,25 +65,28 @@ class RemarkCount extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final om = context.om;
-    return Container(
-      padding: EdgeInsets.symmetric(
-          horizontal: large ? 10 : 8, vertical: large ? 6 : 3),
-      decoration: BoxDecoration(
-        color: om.caucus,
-        borderRadius: BorderRadius.circular(large ? 10 : 6),
-      ),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(Icons.chat_bubble_outline,
-            size: large ? 16 : 13, color: om.caucusInk),
-        const SizedBox(width: 4),
-        Text('$n',
-            style: TextStyle(
-                fontSize: large ? 14 : 12,
-                fontWeight: FontWeight.w700,
-                color: om.caucusInk,
-                height: 1.2)),
-      ]),
-    );
+    return Semantics(
+        label: '$n ${n == 1 ? 'reactie' : 'reacties'}',
+        excludeSemantics: true,
+        child: Container(
+          padding: EdgeInsets.symmetric(
+              horizontal: large ? 10 : 8, vertical: large ? 6 : 3),
+          decoration: BoxDecoration(
+            color: om.caucus,
+            borderRadius: BorderRadius.circular(large ? 10 : 6),
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(Icons.chat_bubble_outline,
+                size: large ? 16 : 13, color: om.caucusInk),
+            const SizedBox(width: 4),
+            Text('$n',
+                style: TextStyle(
+                    fontSize: large ? 14 : 12,
+                    fontWeight: FontWeight.w700,
+                    color: om.caucusInk,
+                    height: 1.2)),
+          ]),
+        ));
   }
 }
 
@@ -145,10 +152,10 @@ class _RemarksPanel extends StatelessWidget {
               child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Reacties',
-                        style: Theme.of(context).textTheme.titleLarge),
+                    Heading(Text('Reacties',
+                        style: Theme.of(context).textTheme.titleLarge)),
                     Text(title,
-                        maxLines: 1,
+                        maxLines: context.lines(1),
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(color: context.om.muted)),
                   ]),
@@ -468,7 +475,6 @@ class _RemarksThreadState extends State<RemarksThread> {
                   style: TextStyle(color: om.muted, fontSize: 13)),
             ),
             IconButton(
-              visualDensity: VisualDensity.compact,
               tooltip: 'Annuleren',
               onPressed: () => setState(() {
                 if (_editing != null) _text.clear();
@@ -481,7 +487,7 @@ class _RemarksThreadState extends State<RemarksThread> {
         ),
       if (suggestions.isNotEmpty)
         SizedBox(
-          height: 40,
+          height: 48 * context.textScale,
           child: ListView(scrollDirection: Axis.horizontal, children: [
             for (final m in suggestions)
               Padding(
@@ -495,18 +501,21 @@ class _RemarksThreadState extends State<RemarksThread> {
           ]),
         ),
       if (blind.isNotEmpty)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 4),
-          child: Row(children: [
-            Icon(Icons.visibility_off_outlined, size: 16, color: om.live),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Text(
-                  '${blind.map((m) => m.name).join(', ')} ${blind.length == 1 ? 'kan' : 'kunnen'} een reactie in ${channel.label} niet lezen.',
-                  style: TextStyle(color: om.live, fontSize: 13)),
-            ),
-          ]),
-        ),
+        Semantics(
+            container: true,
+            liveRegion: true,
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Row(children: [
+                Icon(Icons.visibility_off_outlined, size: 16, color: om.live),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                      '${blind.map((m) => m.name).join(', ')} ${blind.length == 1 ? 'kan' : 'kunnen'} een reactie in ${channel.label} niet lezen.',
+                      style: TextStyle(color: om.live, fontSize: 13)),
+                ),
+              ]),
+            )),
       Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
         _ChannelMenu(
           channel: channel,
@@ -516,21 +525,27 @@ class _RemarksThreadState extends State<RemarksThread> {
         ),
         const SizedBox(width: 2),
         Expanded(
-          child: TextField(
-            controller: _text,
-            focusNode: _field,
-            minLines: 1,
-            maxLines: 5,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: InputDecoration(
-              isDense: true,
-              hintText: 'Reactie, @ om iemand te noemen',
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              filled: true,
-              fillColor: om.card,
-            ),
-          ),
+          child: Named(
+              _editing != null
+                  ? 'Reactie bewerken'
+                  : _replyTo != null
+                      ? 'Antwoord schrijven'
+                      : 'Reactie schrijven',
+              child: TextField(
+                controller: _text,
+                focusNode: _field,
+                minLines: 1,
+                maxLines: 5,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: InputDecoration(
+                  isDense: true,
+                  hintText: 'Reactie, @ om iemand te noemen',
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+                  filled: true,
+                  fillColor: om.card,
+                ),
+              )),
         ),
         const SizedBox(width: 6),
         IconButton.filled(
@@ -594,7 +609,6 @@ class _ChannelMenu extends StatelessWidget {
           tooltip: locked
               ? 'Een antwoord blijft in ${channel.label}'
               : '${channel.label}: ${channelHint(channel).toLowerCase()}',
-          visualDensity: VisualDensity.compact,
           color: ink,
           disabledColor: ink.withValues(alpha: 0.6),
           onPressed: onPressed,
@@ -732,7 +746,7 @@ class _BubbleState extends State<_Bubble> {
                           Flexible(
                             child: Text(
                                 '$who · ${fmtShortDay(r.at)} ${fmtTime(r.at)}${r.editedAt != null ? ' · bewerkt' : ''}',
-                                maxLines: 1,
+                                maxLines: context.lines(1),
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                     fontSize: 12,
@@ -741,28 +755,36 @@ class _BubbleState extends State<_Bubble> {
                           ),
                           // A note: where on the PDF, on the same line.
                           if (r.spot case final spot?)
-                            InkWell(
-                              onTap: widget.onSpot == null
-                                  ? null
-                                  : () => widget.onSpot!(r),
-                              borderRadius: BorderRadius.circular(4),
-                              child: Padding(
-                                padding:
-                                    const EdgeInsets.symmetric(horizontal: 6),
-                                child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(Icons.place_outlined,
-                                          size: 13, color: om.seal),
-                                      const SizedBox(width: 2),
-                                      Text('blz. ${spot.page}',
-                                          style: TextStyle(
-                                              fontSize: 12,
-                                              color: om.seal,
-                                              fontWeight: FontWeight.w600)),
-                                    ]),
-                              ),
-                            ),
+                            Semantics(
+                                button: widget.onSpot != null,
+                                label: 'Plek op bladzijde ${spot.page}',
+                                excludeSemantics: true,
+                                onTap: widget.onSpot == null
+                                    ? null
+                                    : () => widget.onSpot!(r),
+                                child: InkWell(
+                                  onTap: widget.onSpot == null
+                                      ? null
+                                      : () => widget.onSpot!(r),
+                                  borderRadius: BorderRadius.circular(4),
+                                  child: Padding(
+                                    // At least 24 high (WCAG 2.5.8).
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 6, vertical: 6),
+                                    child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(Icons.place_outlined,
+                                              size: 13, color: om.seal),
+                                          const SizedBox(width: 2),
+                                          Text('blz. ${spot.page}',
+                                              style: TextStyle(
+                                                  fontSize: 12,
+                                                  color: om.seal,
+                                                  fontWeight: FontWeight.w600)),
+                                        ]),
+                                  ),
+                                )),
                         ]),
                       ),
                       Tooltip(
@@ -783,7 +805,7 @@ class _BubbleState extends State<_Bubble> {
                           Expanded(
                             child: Text(
                               'Antwoord aan ${to.mine ? 'jou' : to.member?.name ?? 'onbekend'}: ${to.text.replaceAll('\n', ' ')}',
-                              maxLines: 1,
+                              maxLines: context.lines(1),
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                   fontSize: 12,
@@ -794,7 +816,7 @@ class _BubbleState extends State<_Bubble> {
                         ]),
                       ),
                     Text.rich(TextSpan(children: remarkSpans(context, r.text))),
-                    Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+                    Wrap(alignment: WrapAlignment.end, children: [
                       if (r.mine)
                         MenuAnchor(
                           controller: menu,
@@ -811,17 +833,14 @@ class _BubbleState extends State<_Bubble> {
                             ),
                           ],
                           builder: (context, _, __) => TextButton(
-                            style: TextButton.styleFrom(
-                                visualDensity: VisualDensity.compact,
-                                foregroundColor: om.muted),
+                            style:
+                                TextButton.styleFrom(foregroundColor: om.muted),
                             onPressed: () =>
                                 menu.isOpen ? menu.close() : menu.open(),
                             child: const Text('Meer'),
                           ),
                         ),
                       TextButton(
-                        style: TextButton.styleFrom(
-                            visualDensity: VisualDensity.compact),
                         onPressed: onReply,
                         child: const Text('Reageren'),
                       ),
@@ -1008,15 +1027,17 @@ class RemarkTile extends StatelessWidget {
       leading: Initials(r.member, size: 36),
       title: Text.rich(
         TextSpan(children: remarkSpans(context, r.text)),
-        maxLines: 2,
+        maxLines: context.lines(2),
         overflow: TextOverflow.ellipsis,
       ),
       subtitle: Text(
           '${r.mine ? 'Jij' : r.member?.name ?? 'Onbekend'} $why · ${titleOf(context, r.about)} · ${fmtShortDay(r.at)}',
-          maxLines: 1,
+          maxLines: context.lines(1),
           overflow: TextOverflow.ellipsis),
       trailing: Icon(channelIcon(r.channel),
-          size: 18, color: channelInk(context, r.channel)),
+          semanticLabel: r.channel.label,
+          size: 18,
+          color: channelInk(context, r.channel)),
       onTap: () => openRemark(context, r),
       tileColor: Colors.transparent,
       iconColor: om.muted,

@@ -23,6 +23,17 @@ String fmtSeconds(double seconds) {
   return h > 0 ? '$h:${two(m)}:${two(sec)}' : '$m:${two(sec)}';
 }
 
+/// `1 uur 2 minuten 3 seconden`, for a screen reader.
+String spokenSeconds(double seconds) {
+  final s = seconds.floor();
+  final h = s ~/ 3600, m = (s % 3600) ~/ 60, sec = s % 60;
+  return [
+    if (h > 0) '$h uur',
+    if (m > 0) '$m ${m == 1 ? 'minuut' : 'minuten'}',
+    if (sec > 0 || s == 0) '$sec ${sec == 1 ? 'seconde' : 'seconden'}',
+  ].join(' ');
+}
+
 /// The meeting's recording as a card: open it, from the start.
 class RecordingCard extends StatelessWidget {
   const RecordingCard({super.key, required this.recording});
@@ -102,14 +113,15 @@ class SpokenTile extends StatelessWidget {
       leading: SizedBox(
           width: 40,
           child: Icon(Icons.record_voice_over_outlined, color: om.muted)),
-      title: Text(segment.text, maxLines: 3, overflow: TextOverflow.ellipsis),
+      title: Text(segment.text,
+          maxLines: context.lines(3), overflow: TextOverflow.ellipsis),
       subtitle: Text(
           [
             fmtSeconds(segment.start),
             if (m != null) '${m.name} ${fmtShortDay(m.startsAt)}',
             if (chapter != null) chapter.title,
           ].join(' · '),
-          maxLines: 1,
+          maxLines: context.lines(1),
           overflow: TextOverflow.ellipsis),
       onTap: () => Navigator.of(context).push(RecordingScreen.route(
           recording.subject,
@@ -312,7 +324,10 @@ class _RecordingScreenState extends State<RecordingScreen> {
         ),
       );
     }
-    final wide = MediaQuery.sizeOf(context).width >= 900;
+    // Beside each other on a tablet, and on a phone on its side.
+    final size = MediaQuery.sizeOf(context);
+    final wide =
+        size.width >= 900 || (size.width >= 640 && size.width > size.height);
     final player =
         Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _screen(rec),
@@ -358,15 +373,24 @@ class _RecordingScreenState extends State<RecordingScreen> {
               VerticalDivider(width: 1, color: context.om.line),
               Expanded(flex: 2, child: panes),
             ])
-          : Column(children: [
-              player,
-              Expanded(child: panes),
-            ]),
+          : LayoutBuilder(builder: (context, box) {
+              // Large text or a low window leaves no room for the list under
+              // the player: then the whole page scrolls.
+              final low = context.largeText ||
+                  box.maxHeight < (context.clerk ? 700 : 560);
+              return low
+                  ? SingleChildScrollView(
+                      child: Column(children: [
+                        player,
+                        SizedBox(height: box.maxHeight, child: panes),
+                      ]),
+                    )
+                  : Column(children: [player, Expanded(child: panes)]);
+            }),
     );
   }
 
   Widget _screen(Recording rec) {
-    final om = context.om;
     final v = _video;
     final segment = _captions ? rec.segmentAt(_position) : null;
     final chapter = rec.chapterAt(_position);
@@ -401,8 +425,9 @@ class _RecordingScreenState extends State<RecordingScreen> {
       );
     } else if (rec.isAudio || _audioOnly) {
       body = Container(
-        height: 140,
-        color: om.ink,
+        constraints: const BoxConstraints(minHeight: 140),
+        // Black in both themes, for the white text on it.
+        color: Colors.black,
         padding: const EdgeInsets.all(16),
         child: Row(children: [
           const Icon(Icons.graphic_eq, color: Colors.white, size: 48),
@@ -413,13 +438,13 @@ class _RecordingScreenState extends State<RecordingScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(chapter?.title ?? 'Alleen geluid',
-                      maxLines: 2,
+                      maxLines: context.lines(2),
                       overflow: TextOverflow.ellipsis,
                       style:
                           const TextStyle(color: Colors.white, fontSize: 18)),
                   if (speaker != null)
                     Text('Aan het woord: ${_who(speaker)}',
-                        maxLines: 1,
+                        maxLines: context.lines(1),
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(color: Colors.white70)),
                 ]),
@@ -441,7 +466,9 @@ class _RecordingScreenState extends State<RecordingScreen> {
         aspectRatio: 16 / 9,
         child: ColoredBox(
             color: Colors.black,
-            child: Center(child: CircularProgressIndicator())),
+            child: Center(
+                child:
+                    CircularProgressIndicator(semanticsLabel: 'Opname laden'))),
       );
     }
     final showTag = speaker != null && !(rec.isAudio || _audioOnly);
@@ -504,56 +531,78 @@ class _RecordingScreenState extends State<RecordingScreen> {
         ? v.value.duration.inMilliseconds / 1000
         : rec.duration.inSeconds.toDouble();
     final playing = ready && v.value.isPlaying;
+    final slider = MergeSemantics(
+      child: Semantics(
+        label: 'Plek in de opname',
+        child: Slider(
+          value: _position.clamp(0, total > 0 ? total : 1).toDouble(),
+          max: total > 0 ? total : 1,
+          semanticFormatterCallback: (x) =>
+              '${spokenSeconds(x)} van ${spokenSeconds(total)}',
+          onChanged: ready ? (x) => setState(() => _position = x) : null,
+          onChangeEnd: ready ? _seek : null,
+        ),
+      ),
+    );
+    final time = ExcludeSemantics(
+      // The slider says it.
+      child: Text('${fmtSeconds(_position)} / ${fmtSeconds(total)}',
+          style:
+              TextStyle(color: _full ? Colors.white : om.muted, fontSize: 12)),
+    );
+    final play = [
+      IconButton(
+        tooltip: '10 seconden terug',
+        icon: const Icon(Icons.replay_10),
+        onPressed: ready ? () => _seek((_position - 10).clamp(0, total)) : null,
+      ),
+      IconButton.filled(
+        tooltip: playing ? 'Pauze' : 'Afspelen',
+        icon: Icon(playing ? Icons.pause : Icons.play_arrow),
+        onPressed: ready ? () => playing ? v.pause() : v.play() : null,
+      ),
+      IconButton(
+        tooltip: '10 seconden vooruit',
+        icon: const Icon(Icons.forward_10),
+        onPressed: ready ? () => _seek((_position + 10).clamp(0, total)) : null,
+      ),
+    ];
+    final more = [
+      PopupMenuButton<double>(
+        tooltip: 'Snelheid',
+        enabled: ready,
+        icon: const Icon(Icons.speed),
+        onSelected: (s) => v?.setPlaybackSpeed(s),
+        itemBuilder: (_) => [
+          for (final s in [1.0, 1.25, 1.5, 2.0])
+            CheckedPopupMenuItem(
+                value: s,
+                checked: ready && v.value.playbackSpeed == s,
+                child: Text('${s}x'.replaceAll('.0x', 'x'))),
+        ],
+      ),
+      if (!rec.isAudio)
+        IconButton(
+          tooltip: _full ? 'Volledig scherm uit' : 'Volledig scherm',
+          icon: Icon(_full ? Icons.fullscreen_exit : Icons.fullscreen),
+          onPressed: () => _setFull(!_full),
+        ),
+    ];
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
-      child: Row(children: [
-        IconButton(
-          tooltip: '15 seconden terug',
-          icon: const Icon(Icons.replay_10),
-          onPressed:
-              ready ? () => _seek((_position - 15).clamp(0, total)) : null,
-        ),
-        IconButton.filled(
-          tooltip: playing ? 'Pauze' : 'Afspelen',
-          icon: Icon(playing ? Icons.pause : Icons.play_arrow),
-          onPressed: ready ? () => playing ? v.pause() : v.play() : null,
-        ),
-        IconButton(
-          tooltip: '15 seconden vooruit',
-          icon: const Icon(Icons.forward_10),
-          onPressed:
-              ready ? () => _seek((_position + 15).clamp(0, total)) : null,
-        ),
-        Expanded(
-          child: Slider(
-            value: _position.clamp(0, total > 0 ? total : 1).toDouble(),
-            max: total > 0 ? total : 1,
-            onChanged: ready ? (x) => setState(() => _position = x) : null,
-            onChangeEnd: ready ? _seek : null,
-          ),
-        ),
-        Text('${fmtSeconds(_position)} / ${fmtSeconds(total)}',
-            style: TextStyle(color: om.muted, fontSize: 12)),
-        PopupMenuButton<double>(
-          tooltip: 'Snelheid',
-          enabled: ready,
-          icon: const Icon(Icons.speed),
-          onSelected: (s) => v?.setPlaybackSpeed(s),
-          itemBuilder: (_) => [
-            for (final s in [1.0, 1.25, 1.5, 2.0])
-              CheckedPopupMenuItem(
-                  value: s,
-                  checked: ready && v.value.playbackSpeed == s,
-                  child: Text('${s}x'.replaceAll('.0x', 'x'))),
-          ],
-        ),
-        if (!rec.isAudio)
-          IconButton(
-            tooltip: _full ? 'Volledig scherm uit' : 'Volledig scherm',
-            icon: Icon(_full ? Icons.fullscreen_exit : Icons.fullscreen),
-            onPressed: () => _setFull(!_full),
-          ),
-      ]),
+      // On a phone the slider gets a line of its own: beside five buttons
+      // there is nothing left to drag.
+      child: LayoutBuilder(
+        builder: (context, box) => box.maxWidth < 520 * context.textScale
+            ? Column(children: [
+                slider,
+                Wrap(
+                    alignment: WrapAlignment.center,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [...play, time, ...more]),
+              ])
+            : Row(children: [...play, Expanded(child: slider), time, ...more]),
+      ),
     );
   }
 
@@ -561,24 +610,19 @@ class _RecordingScreenState extends State<RecordingScreen> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-        child: SegmentedButton<_Pane>(
-          showSelectedIcon: false,
-          segments: [
-            ButtonSegment(
-                value: _Pane.agenda,
-                icon: const Icon(Icons.list_alt),
-                label: Text('Agenda (${rec.chapters.length})')),
-            ButtonSegment(
-                value: _Pane.speakers,
-                icon: const Icon(Icons.record_voice_over_outlined),
-                label: Text('Sprekers (${_people(rec).length})')),
-            ButtonSegment(
-                value: _Pane.transcript,
-                icon: const Icon(Icons.subject),
-                label: const Text('Transcript')),
+        child: PickOne<_Pane>(
+          segment: 118,
+          options: [
+            (_Pane.agenda, 'Agenda (${rec.chapters.length})', Icons.list_alt),
+            (
+              _Pane.speakers,
+              'Sprekers (${_people(rec).length})',
+              Icons.record_voice_over_outlined
+            ),
+            (_Pane.transcript, 'Transcript', Icons.subject),
           ],
-          selected: {_pane},
-          onSelectionChanged: (s) => setState(() => _pane = s.first),
+          selected: _pane,
+          onPick: (p) => setState(() => _pane = p),
         ),
       ),
       Expanded(
@@ -605,7 +649,7 @@ class _RecordingScreenState extends State<RecordingScreen> {
           selected: identical(ch, now),
           selectedTileColor: om.seal.withValues(alpha: 0.08),
           leading: SizedBox(
-            width: 56,
+            width: 56 * context.textScale,
             child: Text(fmtSeconds(ch.start),
                 style: const TextStyle(
                     fontFeatures: [FontFeature.tabularFigures()])),
@@ -652,23 +696,27 @@ class _RecordingScreenState extends State<RecordingScreen> {
                 (rec.speakerAt(s.start)?.name.toLowerCase().contains(q) ??
                     false))
             .toList();
-    return Column(children: [
+    // One list, so the search field scrolls away in a low window.
+    return ListView(padding: const EdgeInsets.only(bottom: 24), children: [
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-        child: TextField(
-          controller: _search,
-          onChanged: (_) => setState(() {}),
-          decoration: InputDecoration(
-            isDense: true,
-            prefixIcon: const Icon(Icons.search),
-            hintText: 'Zoek in wat er gezegd is, of op spreker',
-            suffixIcon: q.isEmpty
-                ? null
-                : IconButton(
-                    icon: const Icon(Icons.clear),
-                    onPressed: () => setState(_search.clear)),
-          ),
-        ),
+        child: Named('Zoek in het transcript',
+            child: TextField(
+              controller: _search,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                isDense: true,
+                prefixIcon: const Icon(Icons.search),
+                hintText: 'Zoek in wat er gezegd is, of op spreker',
+                hintMaxLines: 3,
+                suffixIcon: q.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: 'Wissen',
+                        icon: const Icon(Icons.clear),
+                        onPressed: () => setState(_search.clear)),
+              ),
+            )),
       ),
       if (rec.machineTranscript && segments.isNotEmpty)
         Padding(
@@ -677,39 +725,25 @@ class _RecordingScreenState extends State<RecordingScreen> {
               'Automatisch uitgeschreven met spraakherkenning: namen en leestekens kunnen fout zijn.',
               style: TextStyle(color: om.muted, fontSize: 12)),
         ),
-      Expanded(
-        child: segments.isEmpty
-            ? Center(
-                child: Text('Geen transcript bij deze opname.',
-                    style: TextStyle(color: om.muted)))
-            : ListView(padding: const EdgeInsets.only(bottom: 24), children: [
-                for (final s in shown)
-                  ListTile(
-                    selected: identical(s, now),
-                    selectedTileColor: om.seal.withValues(alpha: 0.08),
-                    leading: SizedBox(
-                      width: 56,
-                      child: Text(fmtSeconds(s.start),
-                          style: TextStyle(color: om.muted)),
-                    ),
-                    title: Text.rich(
-                        TextSpan(children: _highlight(context, s.text, q))),
-                    subtitle: switch (rec.speakerAt(s.start)) {
-                      final sp? => Text.rich(
-                          TextSpan(children: _highlight(context, _who(sp), q))),
-                      null => null,
-                    },
-                    onTap: () => _seek(s.start),
-                  ),
-                if (shown.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Center(
-                        child: Text('Niets gevonden.',
-                            style: TextStyle(color: om.muted))),
-                  ),
-              ]),
-      ),
+      if (segments.isEmpty) _empty('Geen transcript bij deze opname.'),
+      for (final s in shown)
+        ListTile(
+          selected: identical(s, now),
+          selectedTileColor: om.seal.withValues(alpha: 0.08),
+          leading: SizedBox(
+            width: 56 * context.textScale,
+            child: Text(fmtSeconds(s.start), style: TextStyle(color: om.muted)),
+          ),
+          title: Text.rich(TextSpan(children: _highlight(context, s.text, q))),
+          subtitle: switch (rec.speakerAt(s.start)) {
+            final sp? =>
+              Text.rich(TextSpan(children: _highlight(context, _who(sp), q))),
+            null => null,
+          },
+          onTap: () => _seek(s.start),
+        ),
+      if (segments.isNotEmpty && shown.isEmpty)
+        Semantics(liveRegion: true, child: _empty('Niets gevonden.')),
     ]);
   }
 
@@ -756,7 +790,7 @@ class _RecordingScreenState extends State<RecordingScreen> {
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       SizedBox(
-        height: 48,
+        height: 48 * context.textScale,
         child: ListView(
           scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -780,7 +814,7 @@ class _RecordingScreenState extends State<RecordingScreen> {
               selected: identical(s, now),
               selectedTileColor: om.seal.withValues(alpha: 0.08),
               leading: SizedBox(
-                width: 56,
+                width: 56 * context.textScale,
                 child: Text(fmtSeconds(s.start),
                     style: const TextStyle(
                         fontFeatures: [FontFeature.tabularFigures()])),
@@ -796,7 +830,7 @@ class _RecordingScreenState extends State<RecordingScreen> {
                     fmtSeconds(endOf(s) - s.start),
                     if (rec.chapterAt(s.start) case final ch?) ch.title,
                   ].join(' · '),
-                  maxLines: 1,
+                  maxLines: context.lines(1),
                   overflow: TextOverflow.ellipsis),
               trailing: context.clerk
                   ? _MarkMenu(
@@ -946,7 +980,7 @@ class _SpeakerTag extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-          color: Colors.black.withValues(alpha: 0.65),
+          color: Colors.black.withValues(alpha: 0.75),
           borderRadius: BorderRadius.circular(4)),
       child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1030,9 +1064,9 @@ class _MarkSheetState extends State<_MarkSheet> {
             .toList();
     Widget head(String text) => Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-          child: Text(text,
+          child: Heading(Text(text,
               style: TextStyle(
-                  color: om.muted, fontWeight: FontWeight.w700, fontSize: 13)),
+                  color: om.muted, fontWeight: FontWeight.w700, fontSize: 13))),
         );
     return DraggableScrollableSheet(
       expand: false,
@@ -1041,25 +1075,25 @@ class _MarkSheetState extends State<_MarkSheet> {
       builder: (context, scroll) => ListView(controller: scroll, children: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Text('Markeren op ${fmtSeconds(widget.at)}',
-              style: Theme.of(context).textTheme.titleLarge),
+          child: Heading(Text('Markeren op ${fmtSeconds(widget.at)}',
+              style: Theme.of(context).textTheme.titleLarge)),
         ),
         head('Het woord krijgt'),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-          child: TextField(
-            controller: _query,
-            onChanged: (_) => setState(() {}),
-            decoration: const InputDecoration(
-                isDense: true,
-                prefixIcon: Icon(Icons.search),
-                hintText: 'Naam of partij'),
-          ),
+          child: Named('Zoek een spreker op naam of partij',
+              child: TextField(
+                controller: _query,
+                onChanged: (_) => setState(() {}),
+                decoration: const InputDecoration(
+                    isDense: true,
+                    prefixIcon: Icon(Icons.search),
+                    hintText: 'Naam of partij'),
+              )),
         ),
         for (final m in people)
           ListTile(
-            dense: true,
-            leading: CircleAvatar(radius: 16, child: Text(m.initials)),
+            leading: Initials(m),
             title: Text(m.name),
             subtitle: Text(m.party.isNotEmpty ? m.party : m.role),
             onTap: () => Navigator.of(context).pop(m),
@@ -1068,15 +1102,14 @@ class _MarkSheetState extends State<_MarkSheet> {
           head('Agendapunt begint'),
           for (final i in widget.items)
             ListTile(
-              dense: true,
-              leading: SizedBox(width: 32, child: Text(i.number)),
+              leading: SizedBox(
+                  width: 32 * context.textScale, child: Text(i.number)),
               title: Text(i.name),
               onTap: () => Navigator.of(context).pop(i),
             ),
           head('Anders'),
           for (final t in ['Schorsing', 'Heropening', 'Sluiting'])
             ListTile(
-              dense: true,
               leading: const Icon(Icons.pause_circle_outline),
               title: Text(t),
               onTap: () => Navigator.of(context).pop(t),

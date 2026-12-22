@@ -107,24 +107,26 @@ class _SearchScreenState extends State<SearchScreen> {
               child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text('Zoeken',
-                        style: Theme.of(context).textTheme.headlineMedium),
+                    Heading(Text('Zoeken',
+                        style: Theme.of(context).textTheme.headlineMedium)),
                     const SizedBox(height: 12),
-                    TextField(
-                      focusNode: searchFocus,
-                      controller: _q,
-                      onChanged: (_) => setState(() {}),
-                      decoration: InputDecoration(
-                        prefixIcon: const Icon(Icons.search),
-                        hintText: 'Zoek in vergaderingen, stukken en reacties',
-                        suffixIcon: _q.text.isEmpty
-                            ? null
-                            : IconButton(
-                                tooltip: 'Wissen',
-                                icon: const Icon(Icons.close),
-                                onPressed: () => setState(_q.clear)),
-                      ),
-                    ),
+                    Named('Zoek in vergaderingen, stukken en reacties',
+                        child: TextField(
+                          focusNode: searchFocus,
+                          controller: _q,
+                          onChanged: (_) => setState(() {}),
+                          decoration: InputDecoration(
+                            prefixIcon: const Icon(Icons.search),
+                            hintText:
+                                'Zoek in vergaderingen, stukken en reacties',
+                            suffixIcon: _q.text.isEmpty
+                                ? null
+                                : IconButton(
+                                    tooltip: 'Wissen',
+                                    icon: const Icon(Icons.close),
+                                    onPressed: () => setState(_q.clear)),
+                          ),
+                        )),
                     const SizedBox(height: 6),
                     Text(
                         'Alle woorden moeten voorkomen. OR voor een van beide, -woord om uit te sluiten, "aanhalingstekens" voor een zin.',
@@ -166,15 +168,22 @@ class _SearchScreenState extends State<SearchScreen> {
                       Padding(
                         padding: const EdgeInsets.all(24),
                         child: Center(
-                            child: Text('Niets gevonden.',
-                                style: TextStyle(color: om.muted))),
+                            child: Semantics(
+                                liveRegion: true,
+                                child: Text('Niets gevonden.',
+                                    style: TextStyle(color: om.muted)))),
                       ),
                     if (hits.isNotEmpty) ...[
                       Padding(
                         padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
-                        child: Text(
-                            '${hits.length}${hits.length == 100 ? '+' : ''} resultaten, nieuwste eerst',
-                            style: TextStyle(color: om.muted, fontSize: 12)),
+                        // Said out loud while you type (WCAG 4.1.3).
+                        child: Semantics(
+                          container: true,
+                          liveRegion: true,
+                          child: Text(
+                              '${hits.length}${hits.length == 100 ? '+' : ''} ${hits.length == 1 ? 'resultaat' : 'resultaten, nieuwste eerst'}',
+                              style: TextStyle(color: om.muted, fontSize: 12)),
+                        ),
                       ),
                       Card(
                           child: Column(
@@ -295,20 +304,16 @@ class _Hit extends StatelessWidget {
       leading: r.isA(OmClass.document)
           ? DocThumb(doc: Doc(r), width: 40)
           : SizedBox(width: 40, child: Icon(icon)),
-      title: Text(name, maxLines: 2, overflow: TextOverflow.ellipsis),
-      subtitle: Row(children: [
-        Flexible(
-            child: Text(kind, maxLines: 1, overflow: TextOverflow.ellipsis)),
+      title: Text(name,
+          maxLines: context.lines(2), overflow: TextOverflow.ellipsis),
+      subtitle: Wrap(spacing: 6, runSpacing: 4, children: [
+        Text(kind, maxLines: context.lines(1), overflow: TextOverflow.ellipsis),
         if (r.isA(OmClass.document) &&
-            c.secrecyOfDoc(Doc(r)) != Secrecy.openbaar) ...[
-          const SizedBox(width: 6),
+            c.secrecyOfDoc(Doc(r)) != Secrecy.openbaar)
           SecrecyTag(c.secrecyOfDoc(Doc(r))),
-        ],
         if (r.isA(OmClass.agendaItem) &&
-            AgendaItem(r).secrecy != Secrecy.openbaar) ...[
-          const SizedBox(width: 6),
+            AgendaItem(r).secrecy != Secrecy.openbaar)
           SecrecyTag(AgendaItem(r).secrecy),
-        ],
       ]),
       onTap: open,
     );

@@ -244,79 +244,89 @@ class AgendaRow extends StatelessWidget {
     final sub = c.resource(item.parent)?.isA(OmClass.agendaItem) ?? false;
     return Material(
       color: selected ? om.seal.withValues(alpha: 0.07) : Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(sub ? 36 : 14, 12, 12, 12),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            SizedBox(
-              width: 30,
-              child: Text(item.number,
-                  style: TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 15,
-                      color: om.muted)),
-            ),
-            Expanded(
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(item.name,
-                        style: TextStyle(
-                            fontWeight:
-                                heading ? FontWeight.w500 : FontWeight.w700,
-                            fontSize: 15,
-                            color: heading ? om.muted : om.ink)),
-                    if (docs.isNotEmpty ||
-                        watch != null ||
-                        item.secrecy != Secrecy.openbaar ||
-                        item.kind == ItemKind.hamerstuk ||
-                        item.decision.isNotEmpty) ...[
-                      const SizedBox(height: 6),
-                      Wrap(spacing: 6, runSpacing: 4, children: [
-                        if (item.secrecy != Secrecy.openbaar)
-                          SecrecyTag(item.secrecy),
-                        if (item.kind == ItemKind.hamerstuk)
-                          const Tag('Hamerstuk', icon: Icons.gavel),
-                        if (docs.isNotEmpty)
-                          Tag('${docs.length} ${docs.length == 1 ? 'stuk' : 'stukken'}',
-                              icon: Icons.description_outlined),
-                        if (openVotes > 0)
-                          Tag('Stemming open',
-                              icon: Icons.how_to_vote_outlined, color: om.live),
-                        if (comments > 0) RemarkCount(comments),
-                        if (watch != null)
-                          Tag(fmtSeconds(watch.$2.start),
-                              icon: Icons.play_circle_outline, color: om.seal),
-                        if (item.decision.isNotEmpty)
-                          Tag('Afgehandeld',
-                              icon: Icons.task_alt, color: om.done),
+      child: Semantics(
+          button: onTap != null,
+          header: heading,
+          // On a tablet: this item is open beside the list.
+          selected: selected ? true : null,
+          child: InkWell(
+            onTap: onTap,
+            child: Container(
+              // The menu is 48 high, and only works inside the row.
+              constraints: const BoxConstraints(minHeight: 48),
+              padding: EdgeInsets.fromLTRB(sub ? 36 : 14, 12, 12, 12),
+              child:
+                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                SizedBox(
+                  width: 30 * context.textScale,
+                  child: Text(item.number,
+                      style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 15,
+                          color: om.muted)),
+                ),
+                Expanded(
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(item.name,
+                            style: TextStyle(
+                                fontWeight:
+                                    heading ? FontWeight.w500 : FontWeight.w700,
+                                fontSize: 15,
+                                color: heading ? om.muted : om.ink)),
+                        if (docs.isNotEmpty ||
+                            watch != null ||
+                            item.secrecy != Secrecy.openbaar ||
+                            item.kind == ItemKind.hamerstuk ||
+                            item.decision.isNotEmpty) ...[
+                          const SizedBox(height: 6),
+                          Wrap(spacing: 6, runSpacing: 4, children: [
+                            if (item.secrecy != Secrecy.openbaar)
+                              SecrecyTag(item.secrecy),
+                            if (item.kind == ItemKind.hamerstuk)
+                              const Tag('Hamerstuk', icon: Icons.gavel),
+                            if (docs.isNotEmpty)
+                              Tag('${docs.length} ${docs.length == 1 ? 'stuk' : 'stukken'}',
+                                  icon: Icons.description_outlined),
+                            if (openVotes > 0)
+                              Tag('Stemming open',
+                                  icon: Icons.how_to_vote_outlined,
+                                  color: om.live),
+                            if (comments > 0) RemarkCount(comments),
+                            if (watch != null)
+                              Tag(fmtSeconds(watch.$2.start),
+                                  icon: Icons.play_circle_outline,
+                                  color: om.seal),
+                            if (item.decision.isNotEmpty)
+                              Tag('Afgehandeld',
+                                  icon: Icons.task_alt, color: om.done),
+                          ]),
+                        ],
+                        if (docs.isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          Row(children: [
+                            for (final d in docs.take(4))
+                              Padding(
+                                padding: const EdgeInsets.only(right: 6),
+                                child: DocThumb(doc: d, width: 34),
+                              ),
+                            if (docs.length > 4)
+                              Text('+${docs.length - 4}',
+                                  style: TextStyle(color: om.muted)),
+                          ]),
+                        ],
                       ]),
-                    ],
-                    if (docs.isNotEmpty) ...[
-                      const SizedBox(height: 8),
-                      Row(children: [
-                        for (final d in docs.take(4))
-                          Padding(
-                            padding: const EdgeInsets.only(right: 6),
-                            child: DocThumb(doc: d, width: 34),
-                          ),
-                        if (docs.length > 4)
-                          Text('+${docs.length - 4}',
-                              style: TextStyle(color: om.muted)),
-                      ]),
-                    ],
-                  ]),
+                ),
+                if (menu != null)
+                  SizedBox(
+                      width: 48,
+                      height: 24,
+                      child: OverflowBox(maxHeight: 48, child: menu)),
+                if (onTap != null) Icon(Icons.chevron_right, color: om.muted),
+              ]),
             ),
-            if (menu != null)
-              SizedBox(
-                  width: 40,
-                  height: 22,
-                  child: OverflowBox(maxHeight: 48, child: menu)),
-            if (onTap != null) Icon(Icons.chevron_right, color: om.muted),
-          ]),
-        ),
-      ),
+          )),
     );
   }
 }

@@ -1,0 +1,282 @@
+// Accessibility of every other screen, sheet and dialog (WCAG 2.2 AA, as far
+// as a widget test can see): the recording, comments, votes, the calendar,
+// notifications and the clerk's tools. The main tabs are in a11y_test.dart.
+import 'dart:io';
+
+import 'package:atomic_sync/atomic_sync.dart';
+import 'package:atomic_sync/testing.dart';
+import 'package:flutter/material.dart';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:openmeeting/data/council.dart';
+import 'package:openmeeting/data/meldingen.dart';
+import 'package:openmeeting/data/models.dart';
+import 'package:openmeeting/data/seed.dart';
+import 'package:openmeeting/ui/app.dart';
+import 'package:openmeeting/ui/doc_thumb.dart';
+import 'package:openmeeting/ui/document_screen.dart';
+import 'package:openmeeting/ui/drafts_screen.dart';
+import 'package:openmeeting/ui/manage.dart';
+import 'package:openmeeting/ui/meeting_screen.dart';
+import 'package:openmeeting/ui/meldingen_screen.dart';
+import 'package:openmeeting/ui/people_screen.dart';
+import 'package:openmeeting/ui/recording.dart';
+import 'package:openmeeting/ui/remarks.dart';
+import 'package:openmeeting/ui/role.dart';
+
+import 'a11y.dart';
+
+const _step = Duration(milliseconds: 100);
+
+/// The screens, and per screen either the guidelines or whether it fits.
+/// Apart, because the contrast check wants the test font's solid letters and
+/// what fits needs real ones.
+void screenTests({required bool fits}) {
+  late InMemoryBackend backend;
+  late Council c;
+  late Doc voted, plain;
+  late String pdf;
+
+  setUpAll(() async {
+    DocThumb.renderPdfs = false;
+    if (fits) await loadRoboto();
+    await initializeDateFormatting('nl');
+  });
+
+  setUp(() async {
+    FakeVideo.install();
+    FakePdf.install();
+    // The PDF reader asks where to keep its files.
+    TestWidgetsFlutterBinding.ensureInitialized()
+        .defaultBinaryMessenger
+        .setMockMethodCallHandler(
+            const MethodChannel('plugins.flutter.io/path_provider'),
+            (_) async => Directory.systemTemp.path);
+    backend = InMemoryBackend();
+    final store = Store(backend: backend);
+    final drives = await seedDemo(store, now: DateTime.now());
+    backend.agent = drives.me;
+    final home = (await store.createDrive('Sanne')).subject;
+    c = Council(store, drives);
+    await c.load();
+    final m = Meldingen(store, home, drives: () => c.followDrives);
+    c.meldingen = m;
+    await m.load();
+    // A document with an open vote, one with a closed vote, and a PDF. The
+    // first two get a file that is no PDF, so they open as a page.
+    final raad = c.gremia.firstWhere((g) => g.name == 'Gemeenteraad');
+    final meeting = await c.createMeeting(
+        gremium: raad.subject,
+        name: 'Raadsvergadering over de begroting',
+        start: DateTime.now().add(const Duration(days: 1)),
+        location: 'Raadzaal');
+    final item = await c.addItem(meeting,
+        name: 'Programmabegroting', description: 'Bespreken en vaststellen');
+    PickedFile file(String name) =>
+        PickedFile(name, Uint8List.fromList('%PDF-1.4'.codeUnits));
+    final a = await c.addDoc(item, name: '', file: file('Begroting.docx'));
+    final b = await c.addDoc(item, name: '', file: file('Verslag.docx'));
+    pdf = await c.addDoc(item, name: "", file: file("Voorstel.pdf"));
+    await c.openVote(a);
+    await c.recordVote(b, {
+      for (final (i, m) in c.members.indexed) m.subject: Choice.values[i % 3],
+    });
+    await c.postRemark(a, 'Kan dit eerder?', channel: c.defaultChannel(a));
+    voted = c.doc(a)!;
+    plain = c.doc(b)!;
+  });
+
+  tearDown(() {
+    viewAsClerk.value = false;
+    c.dispose();
+    backend.dispose();
+  });
+
+  Future<void> pumpApp(WidgetTester tester, Size size,
+      {Brightness brightness = Brightness.light, double textScale = 1}) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.platformBrightnessTestValue = brightness;
+    tester.platformDispatcher.textScaleFactorTestValue = textScale;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    await tester.pumpWidget(OpenMeetingApp(
+        council: c,
+        invite: (claim) async => (server: 'https://example.org', invite: 'x')));
+    await tester.pumpAndSettle(_step);
+  }
+
+  /// A context under the app's navigator, on the page shown last.
+  BuildContext top(WidgetTester tester) =>
+      tester.element(find.byType(Scaffold).last);
+
+  Future<void> push(WidgetTester tester, Route<Object?> route) async {
+    Navigator.of(top(tester)).push(route).ignore();
+    await tester.pumpAndSettle(_step);
+  }
+
+  Future<void> tap(WidgetTester tester, Finder f) async {
+    await tester.ensureVisible(f.first);
+    await tester.pumpAndSettle(_step);
+    await tester.tap(f.first);
+    await tester.pumpAndSettle(_step);
+  }
+
+  Recording recording() => c.meetings
+      .expand((m) => c.recordings(m.subject))
+      .firstWhere((r) => r.chapters.isNotEmpty);
+
+  Future<void> calendar(WidgetTester tester, String mode) async {
+    await tap(tester, find.text('Lijst'));
+    await tap(tester, find.text(mode));
+  }
+
+  Future<void> openRecording(WidgetTester tester, [String? pane]) async {
+    await push(tester, RecordingScreen.route(recording().subject, at: 100));
+    if (pane != null) await tap(tester, find.textContaining(pane));
+  }
+
+  final screens = <String, Future<void> Function(WidgetTester)>{
+    'Kalender dag': (t) => calendar(t, 'Dag'),
+    'Kalender week': (t) => calendar(t, 'Week'),
+    'Kalender maand': (t) => calendar(t, 'Maand'),
+    'Opname agenda': (t) => openRecording(t),
+    'Opname sprekers': (t) => openRecording(t, 'Sprekers'),
+    'Opname transcript': (t) => openRecording(t, 'Transcript'),
+    'Opname griffie': (t) async {
+      viewAsClerk.value = true;
+      await openRecording(t);
+    },
+    'Opname markeren': (t) async {
+      viewAsClerk.value = true;
+      await openRecording(t);
+      await tap(t, find.textContaining('Markeer op'));
+    },
+    'Stuk met open stemming': (t) =>
+        push(t, DocumentScreen.route(voted.subject)),
+    'Stuk met gestemd': (t) async {
+      final v = c.votes(voted.subject).single;
+      await t.runAsync(() => c.castBallot(v.subject, Choice.tegen));
+      await push(t, DocumentScreen.route(voted.subject));
+    },
+    'Stuk met uitslag': (t) => push(t, DocumentScreen.route(plain.subject)),
+    'Stuk als griffie': (t) async {
+      viewAsClerk.value = true;
+      await push(t, DocumentScreen.route(voted.subject));
+    },
+    'PDF': (t) => push(t, DocumentScreen.route(pdf)),
+    'PDF pen': (t) async {
+      await push(t, DocumentScreen.route(pdf));
+      await tap(t, find.byTooltip('Pen'));
+    },
+    'PDF reactie op een plek': (t) async {
+      await push(t, DocumentScreen.route(pdf));
+      await tap(t, find.byTooltip('Reactie op een plek'));
+    },
+    'Uitslag invoeren': (t) => push(
+        t,
+        MaterialPageRoute<void>(
+            builder: (_) => ManualVoteScreen(doc: plain.subject))),
+    'Reacties': (t) async {
+      showRemarks(top(t), about: voted.subject, title: voted.name).ignore();
+      await t.pumpAndSettle(_step);
+    },
+    'Reactie typen': (t) async {
+      showRemarks(top(t), about: voted.subject, title: voted.name).ignore();
+      await t.pumpAndSettle(_step);
+      await t.enterText(find.byType(TextField).last, 'Eens');
+      await t.pumpAndSettle(_step);
+    },
+    'Zoekresultaten': (t) async {
+      await tap(t, find.text('Zoeken'));
+      await t.enterText(find.byType(TextField).first, 'jeugd');
+      await t.pumpAndSettle(_step);
+    },
+    'Meldingen instellen': (t) =>
+        push(t, MeldingenSettingsScreen.route(c.meldingen!)),
+    'Attendering sturen': (t) async {
+      showAttenderen(top(t), about: voted.subject, title: voted.name).ignore();
+      await t.pumpAndSettle(_step);
+    },
+    'Leden en rollen': (t) =>
+        push(t, MaterialPageRoute<void>(builder: (_) => const PeopleScreen())),
+    'Vergadering als griffie': (t) async {
+      viewAsClerk.value = true;
+      final m = c.meetings.firstWhere((m) => m.name == 'Commissie Ruimte');
+      await push(t, MeetingScreen.route(m.subject));
+    },
+    'Nieuwe vergadering': (t) => push(t, MeetingEditor.route()),
+    'Geheime commissie': (t) => push(t, GremiumEditor.route()),
+    'Agendapunt toevoegen': (t) async {
+      showItemEditor(top(t), meeting: c.meetings.first.subject).ignore();
+      await t.pumpAndSettle(_step);
+    },
+    'Stuk toevoegen': (t) async {
+      showDocEditor(top(t), item: voted.agendaItem!).ignore();
+      await t.pumpAndSettle(_step);
+    },
+    'Kies een agendapunt': (t) async {
+      pickAgendaItem(top(t)).ignore();
+      await t.pumpAndSettle(_step);
+    },
+  };
+
+  for (final MapEntry(key: name, value: open) in screens.entries) {
+    group(name, () {
+      for (final (device, size) in [
+        if (!fits) ...[
+          ('phone', const Size(400, 860)),
+          ('desktop', const Size(1280, 800)),
+        ],
+      ]) {
+        for (final brightness in Brightness.values) {
+          testWidgets('meets the guidelines: $device, ${brightness.name}',
+              (tester) async {
+            final handle = tester.ensureSemantics();
+            await pumpApp(tester, size, brightness: brightness);
+            await open(tester);
+            final found = await audit(tester, name,
+                dense: name == 'Kalender week' && device == 'phone');
+            handle.dispose();
+            expect(found, isEmpty, reason: found.join('\n\n'));
+          });
+        }
+      }
+
+      // 1.4.4 text at 200%, 1.4.10 a window as narrow as 320, and 1.3.4 a
+      // phone on its side: nothing overflows, and what fits at the usual
+      // size is not cut off with larger text.
+      for (final (what, size, scale) in [
+        if (fits) ...[
+          ('text at 200%, phone', const Size(400, 860), 2.0),
+          ('text at 200%, desktop', const Size(1280, 800), 2.0),
+          ('320 wide', const Size(320, 640), 1.0),
+          ('phone on its side', const Size(860, 400), 1.0),
+        ],
+      ]) {
+        testWidgets('fits: $what', (tester) async {
+          final errors = <String>[];
+          final old = FlutterError.onError;
+          FlutterError.onError =
+              (d) => errors.add(d.toString().split('\n').take(12).join('\n'));
+          var before = <String>{};
+          if (scale > 1) {
+            await pumpApp(tester, size);
+            await open(tester);
+            before = cutOff();
+            await tester.pumpWidget(const SizedBox());
+            viewAsClerk.value = false;
+          }
+          await pumpApp(tester, size, textScale: scale);
+          await open(tester);
+          FlutterError.onError = old;
+          expect(errors, isEmpty, reason: errors.join('\n\n'));
+          final lost = scale > 1 ? cutOff().difference(before) : const {};
+          expect(lost, isEmpty, reason: 'cut off: $lost');
+        });
+      }
+    });
+  }
+}
