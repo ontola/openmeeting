@@ -48,6 +48,8 @@ Website: **[openmeeting.eu](https://openmeeting.eu)** · Demo aanvragen: [info@o
   en verwijderen, en per persoon zien wat er is vastgelegd.
 - **Logboek** (griffie): wie wat heeft gewijzigd en wanneer, doorzoekbaar en op
   te slaan als bestand.
+- **Archiefpakket** (griffie): de gehouden vergaderingen van een jaar met hun
+  openbare stukken, en bij elk stuk de metadata in MDTO.
 - **Export**: alles wat openbaar is als tabellen (CSV), JSON of XML.
 - **Kalender**: ook aankondigingen en evenementen, met aan- en afmelden. Een
   bijeenkomst zet je met een agendabestand in je eigen agenda.

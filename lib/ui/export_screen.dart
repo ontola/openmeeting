@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
+import '../data/archive_export.dart';
 import '../data/open_export.dart';
 import 'common.dart';
 import 'theme.dart';
@@ -69,9 +70,57 @@ class ExportScreen extends StatelessWidget {
                             'openmeeting.xml', (e) => e.xml()),
                       ]),
                     ),
+                    if (ArchiveExport.years(c) case final years
+                        when years.isNotEmpty) ...[
+                      const SectionTitle('Voor het archief'),
+                      Text(
+                          'Gehouden vergaderingen met hun stukken, en bij elk '
+                          'stuk de metadata in MDTO. De bestanden zijn zoals ze '
+                          'zijn geüpload. Van een opname gaat alleen het adres '
+                          'mee.',
+                          style: TextStyle(color: context.om.muted)),
+                      const SizedBox(height: 12),
+                      Card(
+                        clipBehavior: Clip.antiAlias,
+                        child: Column(children: [
+                          for (final (n, y) in years.entries.indexed) ...[
+                            if (n > 0) const Divider(),
+                            ListTile(
+                              leading: const SizedBox(
+                                  width: 40,
+                                  child: Icon(Icons.inventory_2_outlined)),
+                              title: Text('${y.key}',
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.w700)),
+                              subtitle: Text(y.value == 1
+                                  ? '1 vergadering'
+                                  : '${y.value} vergaderingen'),
+                              trailing: const Icon(Icons.download_outlined),
+                              onTap: () => _archive(context, y.key),
+                            ),
+                          ],
+                        ]),
+                      ),
+                    ],
                   ]),
             ),
           ]),
     );
   }
+
+  Future<void> _archive(BuildContext context, int year) =>
+      act(context, () async {
+        final messenger = ScaffoldMessenger.of(context);
+        final export = ArchiveExport(context.council);
+        final bytes = await export.year(year);
+        await FilePicker.saveFile(
+            dialogTitle: 'Archiefpakket opslaan',
+            fileName: 'archief-$year.zip',
+            bytes: bytes);
+        final n = export.missing.length;
+        if (n == 0) return;
+        messenger.showSnackBar(SnackBar(
+            content: Text('Van ${n == 1 ? '1 stuk' : '$n stukken'} is hier '
+                'geen bestand. Welke dat zijn, staat in ontbreekt.txt.')));
+      });
 }
