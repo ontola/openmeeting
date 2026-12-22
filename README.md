@@ -27,9 +27,9 @@ Website: **[openmeeting.eu](https://openmeeting.eu)** · Demo aanvragen: [info@o
   alleen de griffie ziet. Meerdere stukken tegelijk toevoegen, agendapunten
   verslepen en samenvoegen, deelnemers kiezen, zien wat nog ontbreekt en dan
   publiceren. Met vergaderreeksen, een standaardagenda per gremium en punten
-  overnemen uit een andere vergadering, met kopieën van de stukken. Een
-  vergadering is openbaar, besloten of geheim; geheim is alleen te zien voor de
-  deelnemers en de griffie.
+  overnemen uit een andere vergadering. Een stuk kan op meer agenda's staan,
+  zonder kopie. Een vergadering is openbaar, besloten of geheim; geheim is
+  alleen te zien voor de deelnemers en de griffie.
   Een los stuk kan ook concept blijven, of zonder agendapunt bij de vergadering
   staan.
 - **Besluitenlijst**: na afloop per agendapunt het besluit, met de uitslag van

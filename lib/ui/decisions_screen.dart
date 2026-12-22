@@ -33,7 +33,7 @@ const _usual = [
 /// The closed votes on the documents of [item], each with its result.
 List<(Doc, Vote)> _votesOf(Council c, AgendaItem item) => [
       for (final d in c.docs(item.subject))
-        for (final v in c.votes(d.subject))
+        for (final v in c.votesAt(item.subject, d))
           if (!v.isOpen && !v.isCancelled) (d, v)
     ];
 

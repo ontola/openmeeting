@@ -88,7 +88,7 @@ extension AgendaWork on Council {
     }
     String join(String a, String b) =>
         a == b ? a : [a, b].where((s) => s.isNotEmpty).join('\n\n');
-    final moving = docs(from, withHeld: true);
+    final moving = docs(from, withHeld: true, linked: false);
     var docAt = docs(into, withHeld: true)
         .fold(0, (n, d) => math.max(n, d.sortOrder + 1));
     var subAt = _of(OmClass.agendaItem)
@@ -107,6 +107,9 @@ extension AgendaWork on Council {
     }
     t.r.set(
         OmProp.mergedFrom, {...t.mergedFrom, ...f.mergedFrom, from}.toList());
+    if ({...t.linkedDocs, ...f.linkedDocs} case final all when all.isNotEmpty) {
+      t.r.set(OmProp.linkedDocuments, all.toList());
+    }
     await _save(t.r);
 
     for (final d in moving) {
@@ -246,9 +249,11 @@ extension AgendaWork on Council {
 
   /// Adds copies of [items] of another meeting to the end of [meeting]'s
   /// agenda, with their explanation, sub-items among [items] and documents.
-  /// Files are copied, so neither meeting depends on the other. Decisions,
-  /// votes and comments stay where they were made. Returns the names of the
-  /// documents that were left out or came without their file.
+  /// A document is the same one on both agendas ([linkDoc]), so what is
+  /// written on it and a new version show on both. Only one of a concept is
+  /// copied with its file: the clerk may still change or drop it. Decisions
+  /// and votes stay with the meeting they were made in. Returns the names of
+  /// the documents that were left out or came without their file.
   Future<List<String>> copyItems(List<String> items, String meeting) async {
     final target = this.meeting(meeting);
     final from = [
@@ -272,6 +277,10 @@ extension AgendaWork on Council {
           description: i.description,
           secrecy: _levelToCopy(i));
       for (final d in docs(i.subject)) {
+        if (linkBlocked(d.subject, copy) == null) {
+          await linkDoc(d.subject, copy);
+          continue;
+        }
         final secrecy = secrecyOf(d);
         // One written in the app has its text in the document itself.
         if (secrecy == Secrecy.geheim || d.r.isA(Classes.documentV2)) {

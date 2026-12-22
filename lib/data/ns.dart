@@ -162,6 +162,11 @@ abstract final class OmProp {
   /// comments and drafts of others still point at them, and are shown here.
   static const mergedFrom = '${_p}mergedFrom';
 
+  /// The documents of another agenda that are on this one too. On the item or
+  /// meeting, not on the document: whoever reads the document may not know of
+  /// a concept or closed meeting.
+  static const linkedDocuments = '${_p}linkedDocuments';
+
   /// ODS-like confidentiality of a meeting, agenda item or document: `openbaar`
   /// (default), `besloten` or `geheim`. See [Secrecy].
   static const secrecy = '${_p}secrecy';

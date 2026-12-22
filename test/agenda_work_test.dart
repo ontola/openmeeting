@@ -430,7 +430,7 @@ void main() {
   group('taking over items', () {
     final bytes = Uint8List.fromList('Tekst van het voorstel'.codeUnits);
 
-    test('copies documents with their file, not decisions or votes', () async {
+    test('puts the same documents on it, not decisions or votes', () async {
       final a = await meeting();
       final i = await c.addItem(a, name: 'Zwembad', description: 'Uitleg');
       final doc = await c.addDoc(i,
@@ -448,11 +448,25 @@ void main() {
       expect((copy.name, copy.description, copy.decision),
           ('Zwembad', 'Uitleg', ''));
       final d = c.docs(copy.subject).single;
-      expect(d.kind, DocKind.voorstel);
-      expect(c.votes(d.subject), isEmpty);
-      expect(d.file, isNot(c.doc(doc)!.file));
+      expect(d.subject, doc);
+      expect(c.votesAt(copy.subject, d), isEmpty);
+      expect(c.votesAt(i, d), hasLength(1));
+      // It outlives the agenda it came from.
+      await c.deleteTree(a);
+      expect(c.docs(copy.subject).single.subject, doc);
+      expect(c.votesAt(copy.subject, c.doc(doc)!), isEmpty);
       expect(await c.fileBytes(d.file!), bytes);
-      // Neither depends on the other.
+    });
+
+    test('copies the documents of a concept, with their file', () async {
+      final a = await meeting(concept: true);
+      final i = await c.addItem(a, name: 'Zwembad');
+      final doc = await c.addDoc(i,
+          name: 'Voorstel', file: PickedFile('voorstel.txt', bytes));
+      final b = await meeting(concept: true);
+      expect(await c.copyItems([i], b), isEmpty);
+      final d = c.docs(c.agenda(b).single.subject).single;
+      expect(d.file, isNot(c.doc(doc)!.file));
       await c.deleteTree(a);
       expect(await c.fileBytes(d.file!), bytes);
     });

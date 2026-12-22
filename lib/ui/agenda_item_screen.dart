@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../data/council.dart';
 import '../data/models.dart';
 import 'common.dart';
 import 'doc_thumb.dart';
@@ -123,7 +124,7 @@ class AgendaItemPane extends StatelessWidget {
                     child: Column(children: [
                       for (final (n, d) in docs.indexed) ...[
                         if (n > 0) const Divider(),
-                        DocRow(doc: d),
+                        DocRow(doc: d, at: i.subject),
                       ],
                       if (docs.isEmpty && !context.clerk)
                         ListTile(
@@ -147,6 +148,14 @@ class AgendaItemPane extends StatelessWidget {
                               style: TextStyle(
                                   color: om.seal, fontWeight: FontWeight.w700)),
                           onTap: () => addManyDocs(context, item: i.subject),
+                        ),
+                      if (context.clerk)
+                        ListTile(
+                          leading: Icon(Icons.link, color: om.seal),
+                          title: Text('Stuk van een andere agenda',
+                              style: TextStyle(
+                                  color: om.seal, fontWeight: FontWeight.w700)),
+                          onTap: () => linkExistingDoc(context, i.subject),
                         ),
                     ]),
                   ),
@@ -179,15 +188,21 @@ class AgendaItemPane extends StatelessWidget {
 /// A document in a list: kind, pages, and whether there is a vote or caucus
 /// talk about it.
 class DocRow extends StatelessWidget {
-  const DocRow({super.key, required this.doc});
+  const DocRow({super.key, required this.doc, this.at});
   final Doc doc;
+
+  /// The agenda item or meeting it is listed on. When that is not its own,
+  /// the row says where it comes from.
+  final String? at;
   @override
   Widget build(BuildContext context) {
     final c = context.council;
     final om = context.om;
-    final votes = c.votes(doc.subject);
+    final votes = at == null ? c.votes(doc.subject) : c.votesAt(at!, doc);
     final open = votes.any((v) => v.isOpen);
     final comments = c.remarkCount(doc.subject);
+    final linked = at != null && at != doc.agendaItem;
+    final from = linked ? c.meetingOfDoc(doc) : null;
     return ListTile(
       leading: DocThumb(doc: doc),
       title:
@@ -201,6 +216,9 @@ class DocRow extends StatelessWidget {
             children: [
               Text(
                   '${docKindLabel(doc.kind)}${doc.pages > 0 ? ' · ${doc.pages} blz.' : ''}'),
+              if (from != null)
+                Tag('Uit ${from.name}, ${fmtShortDay(from.startsAt)}',
+                    icon: Icons.link),
               if (c.secrecyOfDoc(doc) != Secrecy.openbaar)
                 SecrecyTag(c.secrecyOfDoc(doc)),
               if (doc.heldBack)
@@ -220,8 +238,15 @@ class DocRow extends StatelessWidget {
               if (comments > 0) RemarkCount(comments),
             ]),
       ),
-      trailing:
-          context.clerk ? DocMenu(doc: doc) : const Icon(Icons.chevron_right),
+      trailing: !context.clerk
+          ? const Icon(Icons.chevron_right)
+          : linked
+              ? IconButton(
+                  tooltip: 'Van deze agenda halen',
+                  icon: Icon(Icons.link_off, color: om.muted),
+                  onPressed: () =>
+                      act(context, () => c.unlinkDoc(doc.subject, at!)))
+              : DocMenu(doc: doc),
       onTap: () =>
           Navigator.of(context).push(DocumentScreen.route(doc.subject)),
     );

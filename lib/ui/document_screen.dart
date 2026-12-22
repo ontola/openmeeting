@@ -170,7 +170,11 @@ class _DocDetails extends StatelessWidget {
                     ]),
                     const SizedBox(height: 8),
                   ],
-                  _Where(item: item, meeting: c.meetingOfDoc(d)),
+                  if (c.placesOf(d) case final places when places.length > 1)
+                    for (final (p, m) in places)
+                      _Where(item: c.item(p), meeting: m)
+                  else
+                    _Where(item: item, meeting: c.meetingOfDoc(d)),
                   Heading(Text(d.name,
                       style: withText
                           ? Theme.of(context).textTheme.headlineSmall
@@ -575,6 +579,10 @@ class VoteResultCard extends StatelessWidget {
                     fontWeight: FontWeight.w700,
                     decoration:
                         vote.isCancelled ? TextDecoration.lineThrough : null)),
+          if (c.doc(vote.about) case final d? when c.placesOf(d).length > 1)
+            if (c.meetingAbout(vote.subject) case final m?)
+              Text('${m.name}, ${fmtShortDay(m.startsAt)}',
+                  style: TextStyle(color: om.muted, fontSize: 13)),
           if (vote.isCancelled)
             Text(
                 'Geannuleerd ${fmtDay(vote.cancelledAt!)} ${fmtTime(vote.cancelledAt!)}',

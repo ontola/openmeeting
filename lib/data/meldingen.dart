@@ -226,6 +226,7 @@ String? changeLabel(InboxItem item) {
   if (p.contains(OmProp.file) || p.contains(OmProp.documentUrl)) {
     return 'Nieuwe versie';
   }
+  if (p.contains(OmProp.linkedDocuments)) return 'Ander stuk erbij';
   if (p.contains(OmProp.decision)) return 'Besluit';
   if (p.contains(OmProp.voteOutcome)) return 'Uitslag';
   return 'Gewijzigd';

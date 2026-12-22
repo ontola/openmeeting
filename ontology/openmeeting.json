@@ -297,7 +297,8 @@
     "https://atomicdata.dev/properties/recommends": [
       "https://openmeeting.nl/ns/properties/itemKind",
       "https://openmeeting.nl/ns/properties/decision",
-      "https://openmeeting.nl/ns/properties/mergedFrom"
+      "https://openmeeting.nl/ns/properties/mergedFrom",
+      "https://openmeeting.nl/ns/properties/linkedDocuments"
     ],
     "https://atomicdata.dev/properties/shortname": "agendapunt"
   },
@@ -550,6 +551,15 @@
       "https://atomicdata.dev/classes/Property"
     ],
     "https://atomicdata.dev/properties/shortname": "merged-from"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/linkedDocuments",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/resourceArray",
+    "https://atomicdata.dev/properties/description": "Stukken van een andere agenda die ook op deze agenda staan, zonder kopie.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "linked-documents"
   },
   {
     "@id": "https://openmeeting.nl/ns/properties/heldBack",

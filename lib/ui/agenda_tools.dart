@@ -48,8 +48,9 @@ Future<void> showCopyItems(BuildContext context, String meeting) async {
   if (from == null || !context.mounted) return;
   final items = await pickItems(context, from.subject,
       title: 'Agendapunten overnemen',
-      explanation: 'De stukken gaan als kopie mee. Besluiten, stemmingen en '
-          'reacties blijven bij ${from.name}. Wat geheim is kan niet mee.',
+      explanation: 'De stukken staan daarna op beide agenda\'s, zonder kopie. '
+          'Besluiten en stemmingen blijven bij ${from.name}. Wat geheim is '
+          'kan niet mee.',
       action: 'Overnemen',
       allow: c.canCopy,
       ticked: (_) => false);

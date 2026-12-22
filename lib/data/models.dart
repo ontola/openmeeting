@@ -26,6 +26,9 @@ abstract class View {
   String? link(String prop) => r.getLink(prop);
   List<String> links(String prop) => r.getLinks(prop);
 
+  /// On an agenda item or a meeting: documents of another agenda.
+  List<String> get linkedDocs => links(OmProp.linkedDocuments);
+
   static int? _int(Value? v) => switch (v) {
         IntegerValue i => i.value,
         FloatValue f => f.value.round(),
@@ -488,6 +491,10 @@ enum Choice { voor, tegen, onthouden }
 class Vote extends View {
   Vote(super.r);
   String? get about => link(OmProp.about);
+
+  /// The agenda item or meeting it was held in, when that is not the
+  /// document's own.
+  String? get agendaItem => link(OmProp.agendaItem);
   DateTime? get openedAt => time(OmProp.openedAt);
   DateTime? get closedAt => time(OmProp.closedAt);
   DateTime? get cancelledAt => time(OmProp.cancelledAt);

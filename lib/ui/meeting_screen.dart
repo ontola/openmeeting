@@ -299,7 +299,7 @@ class _AgendaList extends StatelessWidget {
               child: Column(children: [
                 for (final (n, d) in loose.indexed) ...[
                   if (n > 0) const Divider(),
-                  DocRow(doc: d),
+                  DocRow(doc: d, at: meeting.subject),
                 ],
                 if (editing) ...[
                   if (loose.isNotEmpty) const Divider(),

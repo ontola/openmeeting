@@ -73,7 +73,7 @@ extension SecrecyRegister on Council {
     for (final m in _meetings.reversed) {
       add(m, ofMeeting(m));
       void docsOf(String at, View? closed) {
-        for (final d in docs(at, withHeld: true)) {
+        for (final d in docs(at, withHeld: true, linked: false)) {
           add(d, d.secrecy == Secrecy.geheim ? d : closed);
         }
       }

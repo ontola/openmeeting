@@ -1023,6 +1023,85 @@ Future<void> _moveDocTo(BuildContext context, Doc doc) async {
   await act(context, () => c.moveDocTo(doc.subject, target));
 }
 
+/// Picks a document of another agenda to put on [item] as well.
+Future<void> linkExistingDoc(BuildContext context, String item) async {
+  final c = context.council;
+  final docs = c.linkableDocs(item);
+  final picked = await showDialog<Doc>(
+    context: context,
+    builder: (_) => _LinkDocDialog(docs: docs, council: c),
+  );
+  if (picked == null || !context.mounted) return;
+  await act(context, () => c.linkDoc(picked.subject, item));
+}
+
+class _LinkDocDialog extends StatefulWidget {
+  const _LinkDocDialog({required this.docs, required this.council});
+  final List<Doc> docs;
+  final Council council;
+
+  @override
+  State<_LinkDocDialog> createState() => _LinkDocDialogState();
+}
+
+class _LinkDocDialogState extends State<_LinkDocDialog> {
+  String _query = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final om = context.om;
+    final words = _query.toLowerCase().split(' ');
+    final found = [
+      for (final d in widget.docs)
+        if (widget.council.meetingOfDoc(d) case final m?)
+          if (words.every('${d.name} ${m.name}'.toLowerCase().contains)) (d, m)
+    ];
+    return AlertDialog(
+      title: const Text('Stuk van een andere agenda'),
+      content: SizedBox(
+        width: 480,
+        child: CustomScrollView(shrinkWrap: true, slivers: [
+          SliverList.list(children: [
+            Text(
+                'Het stuk staat daarna op beide agenda\'s, zonder kopie. '
+                'Wie het mag lezen verandert niet.',
+                style: TextStyle(color: om.muted, fontSize: 13)),
+            const SizedBox(height: 12),
+            TextField(
+              decoration: const InputDecoration(
+                  labelText: 'Zoeken', prefixIcon: Icon(Icons.search)),
+              onChanged: (q) => setState(() => _query = q.trim()),
+            ),
+            if (found.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                child: Text('Geen stukken gevonden.',
+                    style: TextStyle(color: om.muted)),
+              ),
+          ]),
+          SliverList.builder(
+            itemCount: found.length,
+            itemBuilder: (_, n) {
+              final (d, m) = found[n];
+              return ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(d.name),
+                subtitle: Text('${m.name}, ${fmtShortDay(m.startsAt)}'),
+                onTap: () => Navigator.pop(context, d),
+              );
+            },
+          ),
+        ]),
+      ),
+      actions: [
+        TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Annuleren')),
+      ],
+    );
+  }
+}
+
 /// The clerk's menu on a document in the list of its agenda item.
 class DocMenu extends StatelessWidget {
   const DocMenu({super.key, required this.doc});

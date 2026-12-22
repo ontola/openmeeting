@@ -19,6 +19,7 @@ part 'calendar_items.dart';
 part 'dossiers.dart';
 part 'follow_ups.dart';
 part 'file_search.dart';
+part 'linked_docs.dart';
 part 'my_notes.dart';
 part 'note_groups.dart';
 part 'saved_docs.dart';
@@ -513,20 +514,29 @@ class Council extends ChangeNotifier {
   /// [item] can also be a meeting: the documents that are not on its agenda.
   ///
   /// What the clerk holds back on a published agenda is only there [withHeld],
-  /// so no list or export shows it by accident.
-  List<Doc> docs(String item, {bool withHeld = false}) {
+  /// so no list or export shows it by accident. Those of another agenda that
+  /// are also on this one ([linkDoc]) come last, unless [linked] is false.
+  List<Doc> docs(String item, {bool withHeld = false, bool linked = true}) {
     final all = withHeld || isConcept(item);
-    return _sorted(_of(OmClass.document)
-        .where((r) =>
-            (r.getLink(OmProp.agendaItem) ?? r.getLink(Props.parent)) == item)
-        .map(Doc.new)
-        .where((d) => all || !d.heldBack));
+    return [
+      ..._sorted(_of(OmClass.document)
+          .where((r) => _placeOf(r) == item)
+          .map(Doc.new)
+          .where((d) => all || !d.heldBack)),
+      if (linked) ..._linkedDocs(item),
+    ];
   }
 
+  String? _placeOf(Resource doc) =>
+      doc.getLink(OmProp.agendaItem) ?? doc.getLink(Props.parent);
+
   /// Every document of [meeting]: its own and those on its agenda.
-  List<Doc> meetingDocs(String meeting, {bool withHeld = false}) => [
-        ...docs(meeting, withHeld: withHeld),
-        for (final i in agenda(meeting)) ...docs(i.subject, withHeld: withHeld),
+  List<Doc> meetingDocs(String meeting,
+          {bool withHeld = false, bool linked = true}) =>
+      [
+        ...docs(meeting, withHeld: withHeld, linked: linked),
+        for (final i in agenda(meeting))
+          ...docs(i.subject, withHeld: withHeld, linked: linked),
       ];
 
   /// The meeting [doc] belongs to, on its agenda or not.
@@ -1103,7 +1113,11 @@ class Council extends ChangeNotifier {
   Meeting? meetingAbout(String? subject) {
     final r = resource(subject);
     if (r == null) return null;
-    if (r.isA(OmClass.vote)) return meetingAbout(r.getLink(Props.parent));
+    if (r.isA(OmClass.vote)) {
+      final at = r.getLink(OmProp.agendaItem);
+      return _meetingAt(at == null ? null : current(at)) ??
+          meetingAbout(r.getLink(Props.parent));
+    }
     return _meetingFor(r);
   }
 
@@ -1428,7 +1442,7 @@ class Council extends ChangeNotifier {
   /// never readable for more people; the others come along.
   Future<void> _rehome(Resource meeting, String home) async {
     final to = _levelOf(driveOf(home) ?? home);
-    final all = meetingDocs(meeting.subject, withHeld: true);
+    final all = meetingDocs(meeting.subject, withHeld: true, linked: false);
     for (final d in all) {
       await _place(d, within: to);
     }
@@ -1633,8 +1647,14 @@ class Council extends ChangeNotifier {
     if (m.state == MeetingState.ended) {
       return 'Deze vergadering is al gehouden.';
     }
-    if (meetingDocs(meeting).any((d) => votes(d.subject).isNotEmpty)) {
+    final places = [meeting, for (final i in agenda(meeting)) i.subject];
+    if (places.any((p) => docs(p).any((d) => votesAt(p, d).isNotEmpty))) {
       return 'Er is al gestemd over een stuk op deze agenda.';
+    }
+    for (final d in meetingDocs(meeting, linked: false)) {
+      if (linkedFrom(d.subject).isNotEmpty) {
+        return '${d.name} staat ook op een andere agenda.';
+      }
     }
     return null;
   }
@@ -1656,6 +1676,9 @@ class Council extends ChangeNotifier {
     final d = this.doc(doc);
     if (d == null) return 'Dit stuk bestaat niet meer.';
     if (votes(doc).isNotEmpty) return 'Er is al gestemd over dit stuk.';
+    if (linkedFrom(doc).isNotEmpty) {
+      return 'Dit stuk staat ook op een andere agenda.';
+    }
     if (meetingOfDoc(d)?.state == MeetingState.ended) {
       return 'De vergadering is al gehouden.';
     }
@@ -1689,6 +1712,7 @@ class Council extends ChangeNotifier {
             .fold<int>(0, (n, d) => math.max(n, d.sortOrder + 1)));
     r.set(OmProp.agendaItem, LinkValue(target));
     if (!await _place(Doc(r))) await _save(r);
+    await unlinkDoc(doc, target);
   }
 
   /// Moves [r] under [parent], with everything below it. A move changes only
@@ -1731,7 +1755,10 @@ class Council extends ChangeNotifier {
   /// Deletes [subject] and everything under it (agenda items, documents,
   /// votes), deepest first, and the caucus' comments and annotations on
   /// those documents.
+  ///
+  /// A document that is also on another agenda stays, and moves there.
   Future<void> deleteTree(String subject) async {
+    await _keepLinkedDocs(subject);
     final under = <String>[];
     void collect(String parent) {
       for (final r in _all.values.toList()) {
@@ -1969,7 +1996,7 @@ class Council extends ChangeNotifier {
     final d = this.doc(doc);
     final item = d?.agendaItem;
     if (d == null || item == null) return;
-    final list = docs(item, withHeld: true);
+    final list = docs(item, withHeld: true, linked: false);
     final at = list.indexOf(d), to = at + by;
     if (at < 0 || to < 0 || to >= list.length) return;
     list.insert(to, list.removeAt(at));
@@ -2234,8 +2261,9 @@ class Council extends ChangeNotifier {
           ? 'Publiceer eerst het stuk'
           : 'Publiceer eerst de vergadering');
     }
+    final at = votingPlace(doc, DateTime.now());
     final voters = [
-      for (final m in votersOf(doc))
+      for (final m in _votersIn(_meetingAt(at)))
         if (member(m) != null && agentOf(member(m)!) != null)
           agentOf(member(m)!)!,
     ]..sort();
@@ -2243,6 +2271,8 @@ class Council extends ChangeNotifier {
       Props.name: 'Stemming over ${this.doc(doc)?.name ?? 'stuk'}',
       OmProp.about: LinkValue(doc),
       OmProp.openedAt: DateTime.now(),
+      if (at != null && at != this.doc(doc)?.agendaItem)
+        OmProp.agendaItem: LinkValue(at),
       if (voters.isNotEmpty) Props.append: voters,
     });
     return Vote(r);
@@ -2284,6 +2314,9 @@ class Council extends ChangeNotifier {
       Props.name: 'Stemming over ${this.doc(doc)?.name ?? 'stuk'}',
       OmProp.about: LinkValue(doc),
       OmProp.openedAt: when,
+      if (votingPlace(doc, when) case final place?
+          when place != this.doc(doc)?.agendaItem)
+        OmProp.agendaItem: LinkValue(place),
       OmProp.manual: true,
     });
     for (final e in choices.entries) {
@@ -2430,7 +2463,7 @@ class Council extends ChangeNotifier {
           if (i.parent == item) i
     ];
     for (final i in under) {
-      for (final d in docs(i.subject, withHeld: true)) {
+      for (final d in docs(i.subject, withHeld: true, linked: false)) {
         await _place(d, readers: readers);
       }
     }
@@ -2621,9 +2654,10 @@ class Council extends ChangeNotifier {
 
   /// The member cards that vote in [vote]: the members of the gremium of its
   /// meeting; for the raad (or without one) every council member.
-  List<String> votersOf(String vote) {
-    final about = resource(vote)?.getLink(OmProp.about);
-    final g = gremium(meetingAbout(about ?? vote)?.gremium);
+  List<String> votersOf(String vote) => _votersIn(meetingAbout(vote));
+
+  List<String> _votersIn(Meeting? meeting) {
+    final g = gremium(meeting?.gremium);
     if (g != null && g.kind != GremiumKind.raad && g.members.isNotEmpty) {
       return g.members;
     }
