@@ -179,6 +179,7 @@ ThemeData omTheme(Brightness brightness) {
           color: s.contains(WidgetState.selected) ? c.seal : c.ink)),
       labelTextStyle: WidgetStateProperty.resolveWith((s) => TextStyle(
           fontSize: 12,
+          letterSpacing: 0,
           fontWeight: s.contains(WidgetState.selected)
               ? FontWeight.w800
               : FontWeight.w600,

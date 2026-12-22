@@ -140,6 +140,12 @@ class _AgendaList extends StatelessWidget {
     return ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
         children: [
+          // The top bar has one line for the name, too little for large text.
+          if (context.largeText) ...[
+            Heading(Text(meeting.name,
+                style: Theme.of(context).textTheme.titleLarge)),
+            const SizedBox(height: 8),
+          ],
           // Wraps, so large text (200%) never runs off the screen.
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Expanded(

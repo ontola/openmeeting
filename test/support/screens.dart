@@ -15,13 +15,16 @@ import 'package:openmeeting/data/meldingen.dart';
 import 'package:openmeeting/data/models.dart';
 import 'package:openmeeting/data/seed.dart';
 import 'package:openmeeting/ui/app.dart';
+import 'package:openmeeting/ui/decisions_screen.dart';
 import 'package:openmeeting/ui/doc_thumb.dart';
 import 'package:openmeeting/ui/document_screen.dart';
+import 'package:openmeeting/ui/dossiers.dart';
 import 'package:openmeeting/ui/drafts_screen.dart';
 import 'package:openmeeting/ui/manage.dart';
 import 'package:openmeeting/ui/meeting_screen.dart';
 import 'package:openmeeting/ui/meldingen_screen.dart';
 import 'package:openmeeting/ui/people_screen.dart';
+import 'package:openmeeting/ui/publish.dart';
 import 'package:openmeeting/ui/recording.dart';
 import 'package:openmeeting/ui/remarks.dart';
 import 'package:openmeeting/ui/role.dart';
@@ -36,6 +39,7 @@ const _step = Duration(milliseconds: 100);
 void screenTests({required bool fits}) {
   late InMemoryBackend backend;
   late Council c;
+  late String meeting;
   late Doc voted, plain;
   late String pdf;
 
@@ -67,7 +71,7 @@ void screenTests({required bool fits}) {
     // A document with an open vote, one with a closed vote, and a PDF. The
     // first two get a file that is no PDF, so they open as a page.
     final raad = c.gremia.firstWhere((g) => g.name == 'Gemeenteraad');
-    final meeting = await c.createMeeting(
+    meeting = await c.createMeeting(
         gremium: raad.subject,
         name: 'Raadsvergadering over de begroting',
         start: DateTime.now().add(const Duration(days: 1)),
@@ -128,6 +132,12 @@ void screenTests({required bool fits}) {
       .expand((m) => c.recordings(m.subject))
       .firstWhere((r) => r.chapters.isNotEmpty);
 
+  /// The one with the longest timeline.
+  String dossier() => ([...c.dossiers()]..sort((a, b) =>
+          c.timeline(b.subject).length.compareTo(c.timeline(a.subject).length)))
+      .first
+      .subject;
+
   Future<void> calendar(WidgetTester tester, String mode) async {
     await tap(tester, find.text('Lijst'));
     await tap(tester, find.text(mode));
@@ -136,6 +146,22 @@ void screenTests({required bool fits}) {
   Future<void> openRecording(WidgetTester tester, [String? pane]) async {
     await push(tester, RecordingScreen.route(recording().subject, at: 100));
     if (pane != null) await tap(tester, find.textContaining(pane));
+  }
+
+  /// A meeting only the clerk sees yet, with something missing.
+  Future<String> concept(WidgetTester tester) async {
+    viewAsClerk.value = true;
+    return (await tester.runAsync(() async {
+      final m = await c.createMeeting(
+          gremium: c.gremia.firstWhere((g) => g.name == 'Gemeenteraad').subject,
+          name: 'Raad van december',
+          start: DateTime.now().add(const Duration(days: 2)),
+          concept: true);
+      final i = await c.addItem(m, name: 'Vaststellen begroting');
+      await c.addDoc(i, name: 'Raadsvoorstel begroting');
+      await c.addItem(m, name: 'Kwartelplein');
+      return m;
+    }))!;
   }
 
   final screens = <String, Future<void> Function(WidgetTester)>{
@@ -215,6 +241,33 @@ void screenTests({required bool fits}) {
     },
     'Stuk toevoegen': (t) async {
       showDocEditor(top(t), item: voted.agendaItem!).ignore();
+      await t.pumpAndSettle(_step);
+    },
+    'Concept': (t) async => push(t, MeetingScreen.route(await concept(t))),
+    'Concept publiceren': (t) async {
+      final m = await concept(t);
+      showPublish(top(t), m).ignore();
+      await t.pumpAndSettle(_step);
+    },
+    'Besluitenlijst': (t) => push(t, DecisionsScreen.route(meeting)),
+    'Besluitenlijst invullen': (t) async {
+      viewAsClerk.value = true;
+      await push(t, DecisionsScreen.route(meeting));
+    },
+    'Dossier': (t) => push(t, DossierScreen.route(dossier())),
+    'Dossier als griffie': (t) async {
+      viewAsClerk.value = true;
+      await push(t, DossierScreen.route(dossier()));
+    },
+    'Dossier zoeken zonder resultaat': (t) async {
+      await push(t, DossierScreen.route(dossier()));
+      await t.enterText(find.byType(TextField).last, 'xyzzy');
+      await t.pumpAndSettle(_step);
+    },
+    'In dossier zetten': (t) async {
+      viewAsClerk.value = true;
+      await t.pumpAndSettle(_step);
+      showDossierPicker(top(t), voted.agendaItem!).ignore();
       await t.pumpAndSettle(_step);
     },
     'Kies een agendapunt': (t) async {

@@ -471,7 +471,10 @@ class _RecordingScreenState extends State<RecordingScreen> {
                     CircularProgressIndicator(semanticsLabel: 'Opname laden'))),
       );
     }
-    final showTag = speaker != null && !(rec.isAudio || _audioOnly);
+    // Large text fills the video with the caption; who speaks is in the list.
+    final showTag = speaker != null &&
+        !(rec.isAudio || _audioOnly) &&
+        !(context.largeText && segment != null);
     return Stack(alignment: Alignment.bottomCenter, children: [
       body,
       if (showTag)

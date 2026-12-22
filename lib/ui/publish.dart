@@ -24,8 +24,8 @@ class ConceptCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('Concept',
-            style: TextStyle(color: om.mineInk, fontWeight: FontWeight.w800)),
+        Heading(Text('Concept',
+            style: TextStyle(color: om.mineInk, fontWeight: FontWeight.w800))),
         const SizedBox(height: 4),
         Text('Alleen de griffie ziet deze vergadering.',
             style: TextStyle(color: om.ink)),
@@ -153,8 +153,8 @@ class _PublishDialog extends StatelessWidget {
                       'in te zien.')),
             ])
           else ...[
-            const Text('Nog nakijken',
-                style: TextStyle(fontWeight: FontWeight.w800)),
+            const Heading(Text('Nog nakijken',
+                style: TextStyle(fontWeight: FontWeight.w800))),
             for (final gap in gaps)
               ListTile(
                 contentPadding: EdgeInsets.zero,

@@ -101,13 +101,17 @@ List<SemanticsNode> semanticsNodes(WidgetTester tester) {
   return out;
 }
 
-/// The texts on screen that are cut off with an ellipsis.
-Set<String> cutOff() => {
-      for (final e in find.byType(RichText).evaluate())
-        if (e.renderObject case final RenderParagraph p
-            when p.hasSize && p.didExceedMaxLines)
-          p.text.toPlainText()
-    };
+/// The texts on screen that are cut off with an ellipsis, and that do not
+/// stand in full somewhere else on it.
+Set<String> cutOff() {
+  final cut = <String>{}, whole = <String>{};
+  for (final e in find.byType(RichText).evaluate()) {
+    if (e.renderObject case final RenderParagraph p when p.hasSize) {
+      (p.didExceedMaxLines ? cut : whole).add(p.text.toPlainText());
+    }
+  }
+  return cut.difference(whole);
+}
 
 /// A player that "plays" a ten minute video of 16:9, without a platform.
 class FakeVideo extends VideoPlayerPlatform {

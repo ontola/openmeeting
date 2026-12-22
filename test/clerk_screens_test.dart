@@ -73,7 +73,7 @@ void main() {
       'a new meeting starts as a concept, and is published after a check',
       (tester) async {
     await pumpApp(tester, const Size(1280, 900));
-    await tester.tap(find.byTooltip('Nieuwe vergadering'));
+    await tester.tap(find.byType(FloatingActionButton));
     await settle(tester);
     expect(find.textContaining('begint als concept'), findsOneWidget);
     await tester.tap(find.text('Bewaren'));
