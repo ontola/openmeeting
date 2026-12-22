@@ -352,4 +352,89 @@ void main() {
     expect(c.doc(d.subject), isNull);
     expect(c.doc(taxatie.subject), isNull);
   });
+
+  test('the register has all that is geheim, and why, for the clerks only',
+      () async {
+    final m = await concept();
+    final i = await c.addItem(m, name: 'Grondaankoop');
+    await c.addDocs(i, [pdf('Voorstel.pdf'), pdf('Taxatie.pdf')]);
+    await c.addDoc(m, name: 'Presentatie');
+    await c.publish(m);
+    List<SecrecyEntry> here() => [
+          for (final e in c.secrecyRegister)
+            if (c.meetingAbout(e.view.subject)?.subject == m) e
+        ];
+    expect(here(), isEmpty);
+
+    final taxatie = c.docs(i).last.subject;
+    await c.setDocSecrecy(taxatie, Secrecy.geheim);
+    var e = here().single;
+    expect(e.view.name, 'Taxatie');
+    expect(e.since, isNotNull);
+    expect(e.complete, isFalse);
+    await c.describeSecrecy(taxatie,
+        ground: 'Woo 5.1 lid 2 b',
+        reason: 'De onderhandelingen lopen.',
+        by: 'College',
+        since: DateTime(2026, 11, 3),
+        until: DateTime(2026, 12, 1));
+    e = here().single;
+    expect(e.complete, isTrue);
+    expect(e.since, DateTime(2026, 11, 3));
+    expect(e.overdue(DateTime(2026, 11, 30)), isFalse);
+    expect(e.overdue(DateTime(2026, 12, 2)), isTrue);
+    // Past its term it is still geheim, and the reason is with the clerks.
+    expect(c.secrecyOfDoc(c.doc(taxatie)!), Secrecy.geheim);
+    expect(c.isConcept(e.record!.subject), isTrue);
+    final raadslid = await as('Pieter de Graaf');
+    expect(raadslid.secrecyRecord(taxatie), isNull);
+
+    // The item geheim: its documents too, through it.
+    await c.setItemSecrecy(i, Secrecy.geheim);
+    expect({
+      for (final e in here()) e.view.name: e.source.name
+    }, {
+      'Grondaankoop': 'Grondaankoop',
+      'Voorstel': 'Grondaankoop',
+      'Taxatie': 'Taxatie',
+    });
+    await c.setMeetingSecrecy(m, Secrecy.geheim);
+    expect(here(), hasLength(5));
+    expect(here().first.view.subject, m);
+
+    // Lifted: off the list, kept as history. Again is a new record.
+    await c.setMeetingSecrecy(m, Secrecy.openbaar);
+    await c.setItemSecrecy(i, Secrecy.openbaar);
+    await c.setDocSecrecy(taxatie, Secrecy.openbaar);
+    expect(here(), isEmpty);
+    expect(c.liftedSecrecy.single.about, taxatie);
+    await c.setDocSecrecy(taxatie, Secrecy.geheim);
+    expect(here().single.record, isNull);
+    expect(here().single.since!.year, DateTime.now().year);
+  });
+
+  test('how members and a fractie voted, closed votes only', () async {
+    final m = await concept();
+    final i = await c.addItem(m, name: 'Moties');
+    await c.addDocs(i, [pdf('A.pdf'), pdf('B.pdf'), pdf('C.pdf')]);
+    await c.publish(m);
+    final [a, b, open] = [for (final d in c.docs(i)) d.subject];
+    final party = c.membersByParty['Eemdal Lokaal']!;
+    final (one, other) = (party[0].subject, party[1].subject);
+    final before = c.votingRecord({one, other}).length;
+    await c.recordVote(a, {one: Choice.voor, other: Choice.voor});
+    await c.recordVote(b, {one: Choice.tegen, other: Choice.voor});
+    final v = await c.openVote(open);
+    await c.castBallot(v.subject, Choice.voor, voter: one);
+
+    final mine = c.votingRecord({one}).take(2).toList();
+    expect({for (final l in mine) l.doc.name: l.cast[Choice.voor]},
+        {'A': 1, 'B': 0});
+    final all = c.votingRecord({one, other});
+    expect(all, hasLength(before + 2));
+    final onB = all.firstWhere((l) => l.doc.subject == b);
+    expect(onB.cast[Choice.voor], 1);
+    expect(onB.cast[Choice.tegen], 1);
+    expect(all.any((l) => l.doc.subject == open), isFalse);
+  });
 }

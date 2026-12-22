@@ -53,6 +53,9 @@ abstract final class OmClass {
   /// card. See join.dart.
   static const claim = '${_c}Koppeling';
 
+  /// Why a meeting, agenda item or document is geheim, for the register.
+  static const secrecyRecord = '${_c}Geheimhouding';
+
   /// A video or audio registration of a meeting (ORI `Recording`), under
   /// that meeting. The media stay at the supplier; we keep the URLs, the
   /// chapters per agenda item and the transcript.
@@ -128,6 +131,17 @@ abstract final class OmProp {
   /// On a document: the clerk keeps it back. It stays in the [conceptDrive]
   /// when its meeting is published, until it is published by itself.
   static const heldBack = '${_p}heldBack';
+
+  // Geheimhouding
+  /// On what is geheim: since when. On its record too, where the clerk can
+  /// correct it.
+  static const secrecySince = '${_p}secrecySince';
+  static const secrecyGround = '${_p}secrecyGround';
+  static const secrecyReason = '${_p}secrecyReason';
+  static const secrecyBy = '${_p}secrecyBy';
+  static const secrecyUntil = '${_p}secrecyUntil';
+  static const secrecyEndsWhen = '${_p}secrecyEndsWhen';
+  static const secrecyLiftedAt = '${_p}secrecyLiftedAt';
 
   // Agendapunt
   static const itemNumber = '${_p}itemNumber';

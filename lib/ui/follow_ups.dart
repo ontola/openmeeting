@@ -12,7 +12,9 @@ import 'manage.dart';
 import 'planning.dart';
 import 'role.dart';
 import 'submissions.dart';
+import 'secrecy_register.dart';
 import 'theme.dart';
+import 'who.dart';
 
 /// What the council waits for: toezeggingen, carried motions and answers to
 /// written questions, with who
@@ -75,6 +77,14 @@ class OverviewsCard extends StatelessWidget {
               'Langetermijnagenda',
               'Wat er de komende maanden en jaren aankomt',
               LongTermScreen.route),
+          tile(Icons.groups_outlined, 'Wie is wie',
+              'Raadsleden, fracties en hun stemgedrag', WhoScreen.route),
+          if (context.clerk)
+            tile(
+                Icons.visibility_off_outlined,
+                'Geheimhouding',
+                'Wat geheim is, waarom en tot wanneer',
+                SecrecyRegisterScreen.route),
         ]),
       ),
     ]);

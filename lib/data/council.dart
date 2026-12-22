@@ -20,6 +20,8 @@ part 'follow_ups.dart';
 part 'file_search.dart';
 part 'my_notes.dart';
 part 'planning.dart';
+part 'secrecy_register.dart';
+part 'voting_record.dart';
 
 /// Where a council's data lives: two drives with their own rights.
 class CouncilDrives {
@@ -1433,6 +1435,7 @@ class Council extends ChangeNotifier {
       if (_ownList(gremium, participants) case final own?)
         OmProp.participants: own,
       if (secrecy != Secrecy.openbaar) OmProp.secrecy: secrecy.name,
+      if (secrecy == Secrecy.geheim) OmProp.secrecySince: DateTime.now(),
     });
     return r.subject;
   }
@@ -1461,7 +1464,7 @@ class Council extends ChangeNotifier {
           ? r.remove(OmProp.participants)
           : r.set(OmProp.participants, own);
     }
-    if (secrecy != null) r.set(OmProp.secrecy, secrecy.name);
+    if (secrecy != null) _setSecrecy(r, secrecy);
     r.set(OmProp.gremium, LinkValue(gremium));
     r.set(OmProp.startsAt, start);
     if (end != null) {
@@ -1475,6 +1478,7 @@ class Council extends ChangeNotifier {
       r.set(OmProp.location, location.trim());
     }
     await _saveMeeting(r);
+    await _closeSecrecy(r);
   }
 
   /// Sets who may read [meeting] with its whole agenda: everyone, only the
@@ -1482,8 +1486,9 @@ class Council extends ChangeNotifier {
   Future<void> setMeetingSecrecy(String meeting, Secrecy secrecy) async {
     final r = _all[meeting];
     if (r == null || Meeting(r).secrecy == secrecy) return;
-    r.set(OmProp.secrecy, secrecy.name);
+    _setSecrecy(r, secrecy);
     await _saveMeeting(r);
+    await _closeSecrecy(r);
   }
 
   /// Saves [r], a meeting, and moves it with its agenda when it now has
@@ -1862,6 +1867,7 @@ class Council extends ChangeNotifier {
       Props.name: title,
       if (apart) OmProp.agendaItem: LinkValue(item),
       if (secrecy != Secrecy.openbaar) OmProp.secrecy: secrecy.name,
+      if (secrecy == Secrecy.geheim) OmProp.secrecySince: DateTime.now(),
       if (heldBack) OmProp.heldBack: true,
       OmProp.docKind: kind.name,
       if (url.trim().isNotEmpty) OmProp.documentUrl: url.trim(),
@@ -2367,8 +2373,9 @@ class Council extends ChangeNotifier {
       {List<String>? readers}) async {
     final r = _all[item];
     if (r == null) return;
-    r.set(OmProp.secrecy, secrecy.name);
+    _setSecrecy(r, secrecy);
     await _save(r);
+    await _closeSecrecy(r);
     final under = [
       AgendaItem(r),
       if (meetingOf(AgendaItem(r)) case final m?)
@@ -2389,8 +2396,9 @@ class Council extends ChangeNotifier {
       {List<String>? readers}) async {
     final r = _all[doc];
     if (r == null) return;
-    r.set(OmProp.secrecy, secrecy.name);
+    _setSecrecy(r, secrecy);
     await _save(r);
+    await _closeSecrecy(r);
     await _place(Doc(r), readers: readers);
   }
 

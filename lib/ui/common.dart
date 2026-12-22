@@ -31,6 +31,12 @@ Future<void> act(BuildContext context, Future<void> Function() run) async {
   }
 }
 
+String choiceLabel(Choice c) => switch (c) {
+      Choice.voor => 'Voor',
+      Choice.tegen => 'Tegen',
+      Choice.onthouden => 'Onthouden',
+    };
+
 final _dayFmt = DateFormat('EEEE d MMMM', 'nl');
 final _shortDay = DateFormat('EEE d MMM', 'nl');
 final _dateFmt = DateFormat('d MMM y', 'nl');

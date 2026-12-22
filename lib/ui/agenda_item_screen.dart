@@ -11,6 +11,7 @@ import 'follow_ups.dart';
 import 'manage.dart';
 import 'remarks.dart';
 import 'role.dart';
+import 'secrecy_register.dart';
 import 'theme.dart';
 
 class AgendaItemScreen extends StatelessWidget {
@@ -67,7 +68,12 @@ class AgendaItemPane extends StatelessWidget {
                     if (context.clerk && !c.inSecretMeeting(i.subject))
                       SecrecyMenu(
                           current: i.secrecy,
-                          onPick: (s) => c.setItemSecrecy(i.subject, s)),
+                          onPick: (s) async {
+                            await c.setItemSecrecy(i.subject, s);
+                            if (s == Secrecy.geheim && context.mounted) {
+                              await showSecrecyEditor(context, i.subject);
+                            }
+                          }),
                   ]),
                   const SizedBox(height: 4),
                   Heading(Text(i.name,

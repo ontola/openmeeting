@@ -489,6 +489,89 @@
     "https://atomicdata.dev/properties/shortname": "held-back"
   },
   {
+    "@id": "https://openmeeting.nl/ns/properties/secrecySince",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/timestamp",
+    "https://atomicdata.dev/properties/description": "Sinds wanneer geheimhouding rust op dit onderdeel.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "secrecy-since"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/secrecyGround",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/string",
+    "https://atomicdata.dev/properties/description": "De grondslag van de geheimhouding.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "secrecy-ground"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/secrecyReason",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/string",
+    "https://atomicdata.dev/properties/description": "De motivering van de geheimhouding.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "secrecy-reason"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/secrecyBy",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/string",
+    "https://atomicdata.dev/properties/description": "Het orgaan dat de geheimhouding oplegde.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "secrecy-by"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/secrecyUntil",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/timestamp",
+    "https://atomicdata.dev/properties/description": "De verwachte einddatum van de geheimhouding.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "secrecy-until"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/secrecyEndsWhen",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/string",
+    "https://atomicdata.dev/properties/description": "Wat er moet gebeuren voordat de geheimhouding eindigt.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "secrecy-ends-when"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/secrecyLiftedAt",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/timestamp",
+    "https://atomicdata.dev/properties/description": "Wanneer de geheimhouding is opgeheven.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "secrecy-lifted-at"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/classes/Geheimhouding",
+    "https://atomicdata.dev/properties/description": "Waarom een vergadering, agendapunt of stuk geheim is, voor het geheimhoudingsregister van de griffie.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Class"
+    ],
+    "https://atomicdata.dev/properties/requires": [
+      "https://openmeeting.nl/ns/properties/about"
+    ],
+    "https://atomicdata.dev/properties/recommends": [
+      "https://openmeeting.nl/ns/properties/secrecySince",
+      "https://openmeeting.nl/ns/properties/secrecyGround",
+      "https://openmeeting.nl/ns/properties/secrecyReason",
+      "https://openmeeting.nl/ns/properties/secrecyBy",
+      "https://openmeeting.nl/ns/properties/secrecyUntil",
+      "https://openmeeting.nl/ns/properties/secrecyEndsWhen",
+      "https://openmeeting.nl/ns/properties/secrecyLiftedAt"
+    ],
+    "https://atomicdata.dev/properties/shortname": "geheimhouding"
+  },
+  {
     "@id": "https://openmeeting.nl/ns/properties/conceptDrive",
     "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/atomicURL",
     "https://atomicdata.dev/properties/description": "Op de gemeente-drive: de drive met vergaderingen die nog niet gepubliceerd zijn, alleen leesbaar voor de griffie.",

@@ -17,6 +17,7 @@ import 'meeting_screen.dart';
 import 'pdf_screen.dart';
 import 'remarks.dart';
 import 'role.dart';
+import 'secrecy_register.dart';
 import 'theme.dart';
 
 /// A document. With a PDF it opens in the reader, its votes and comments in
@@ -58,7 +59,13 @@ class DocumentScreen extends StatelessWidget {
         ),
       if (context.clerk && !c.inSecretMeeting(d.subject))
         SecrecyMenu(
-            current: d.secrecy, onPick: (s) => c.setDocSecrecy(d.subject, s)),
+            current: d.secrecy,
+            onPick: (s) async {
+              await c.setDocSecrecy(d.subject, s);
+              if (s == Secrecy.geheim && context.mounted) {
+                await showSecrecyEditor(context, d.subject);
+              }
+            }),
       if (context.clerk)
         IconButton(
           tooltip: 'Stuk verwijderen',
@@ -477,7 +484,7 @@ class _BallotButtons extends StatelessWidget {
 
   Widget _button(BuildContext context, Choice ch) {
     final on = mine == ch;
-    final label = Text(_choiceLabel(ch));
+    final label = Text(choiceLabel(ch));
     return Semantics(
       container: true,
       inMutuallyExclusiveGroup: true,
@@ -519,12 +526,6 @@ class _BallotButtons extends StatelessWidget {
         ]);
       });
 }
-
-String _choiceLabel(Choice c) => switch (c) {
-      Choice.voor => 'Voor',
-      Choice.tegen => 'Tegen',
-      Choice.onthouden => 'Onthouden',
-    };
 
 Color _choiceColor(BuildContext context, Choice c) => switch (c) {
       Choice.voor => context.om.done,
@@ -853,7 +854,7 @@ class _ChoicePicker extends StatelessWidget {
         label: 'Stem van $name',
         child: PickOne<Choice?>(
           options: [
-            for (final ch in Choice.values) (ch, _choiceLabel(ch), null),
+            for (final ch in Choice.values) (ch, choiceLabel(ch), null),
             (null, 'Afwezig', null),
           ],
           selected: value,

@@ -29,6 +29,8 @@ import 'package:openmeeting/ui/manage.dart';
 import 'package:openmeeting/ui/meeting_screen.dart';
 import 'package:openmeeting/ui/meldingen_screen.dart';
 import 'package:openmeeting/ui/my_notes.dart';
+import 'package:openmeeting/ui/secrecy_register.dart';
+import 'package:openmeeting/ui/who.dart';
 import 'package:openmeeting/ui/participants.dart';
 import 'package:openmeeting/ui/people_screen.dart';
 import 'package:openmeeting/ui/planning.dart';
@@ -155,6 +157,19 @@ void screenTests({required bool fits}) {
   Future<void> openRecording(WidgetTester tester, [String? pane]) async {
     await push(tester, RecordingScreen.route(recording().subject, at: 100));
     if (pane != null) await tap(tester, find.textContaining(pane));
+  }
+
+  /// A geheim document with a term that passed, on an item with another.
+  Future<void> secret() async {
+    await c.setDocSecrecy(voted.subject, Secrecy.geheim);
+    await c.describeSecrecy(voted.subject,
+        ground: 'Woo 5.1 lid 2 b: economische of financiële belangen',
+        reason: 'De onderhandelingen over de grondprijs lopen nog.',
+        by: 'College',
+        since: DateTime(2026, 1, 5),
+        until: DateTime(2026, 6, 1),
+        endsWhen: 'De koop is gesloten');
+    await c.setDocSecrecy(plain.subject, Secrecy.geheim);
   }
 
   /// A meeting only the clerk sees yet, with something missing.
@@ -285,6 +300,20 @@ void screenTests({required bool fits}) {
     },
     'Stuk toevoegen': (t) async {
       showDocEditor(top(t), item: voted.agendaItem!).ignore();
+      await t.pumpAndSettle(_step);
+    },
+    'Wie is wie': (t) => push(t, WhoScreen.route()),
+    'Profiel': (t) => push(t, ProfileScreen.ofMember(c.drives.me)),
+    'Stemgedrag fractie': (t) => push(t, ProfileScreen.ofParty(c.me.party)),
+    'Geheimhouding': (t) async {
+      viewAsClerk.value = true;
+      await t.runAsync(secret);
+      await push(t, SecrecyRegisterScreen.route());
+    },
+    'Geheimhouding vastleggen': (t) async {
+      viewAsClerk.value = true;
+      await t.runAsync(secret);
+      showSecrecyEditor(top(t), voted.subject).ignore();
       await t.pumpAndSettle(_step);
     },
     'Stuk verplaatsen': (t) async {

@@ -36,6 +36,11 @@ Website: **[openmeeting.eu](https://openmeeting.eu)** · Demo aanvragen: [info@o
 - **Zoeken** door vergaderingen, agendapunten, stukken en opmerkingen, ook in
   de tekst van geüploade PDF- en Word-bestanden. Je vindt alleen wat je mag
   lezen. Scans zonder tekstlaag worden niet gelezen.
+- **Wie is wie**: raadsleden en fracties met hun stemgedrag en wat ze
+  indienden.
+- **Geheimhouding** (griffie): een register van alles wat geheim is, met
+  grondslag, motivering en termijn. Een termijn die voorbij is, valt op; opheffen
+  blijft een besluit.
 - **Themadossiers**: de griffie bundelt een onderwerp over vergaderingen heen in
   één tijdlijn, met besluiten, stukken, stemmingen en het fragment in de opname.
 - **Moties, toezeggingen en schriftelijke vragen** volgen tot ze zijn afgedaan:

@@ -213,6 +213,7 @@ extension AgendaWork on Council {
       Props.sortOrder: order,
       if (description.isNotEmpty) Props.description: description,
       if (secrecy != Secrecy.openbaar) OmProp.secrecy: secrecy.name,
+      if (secrecy == Secrecy.geheim) OmProp.secrecySince: DateTime.now(),
     });
     return r.subject;
   }
