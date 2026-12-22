@@ -1,8 +1,10 @@
 import 'package:file_picker/file_picker.dart';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 
 import '../data/council.dart';
-import '../data/csv.dart';
+import '../data/listing.dart';
 import '../data/models.dart';
 import '../data/rights.dart';
 import 'agenda_item_screen.dart';
@@ -12,6 +14,7 @@ import 'manage.dart';
 import 'planning.dart';
 import 'role.dart';
 import 'submissions.dart';
+import 'documents_list.dart';
 import 'secrecy_register.dart';
 import 'theme.dart';
 import 'who.dart';
@@ -70,8 +73,10 @@ class OverviewsCard extends StatelessWidget {
           tile(
               Icons.edit_document,
               'Ingediend',
-              'Moties, amendementen en schriftelijke vragen',
+              'Moties, amendementen, initiatiefvoorstellen en vragen',
               SubmissionsScreen.route),
+          tile(Icons.description_outlined, 'Stukken',
+              'Alle stukken per soort en periode', DocumentsListScreen.route),
           tile(
               Icons.calendar_month_outlined,
               'Langetermijnagenda',
@@ -117,6 +122,7 @@ class _FollowUpsScreenState extends State<FollowUpsScreen> {
   _Kind? _kind;
   String? _who;
   bool _perMeeting = false;
+  DateTimeRange? _period;
 
   static const _shows = [
     (_Show.open, 'Niet afgedaan'),
@@ -145,7 +151,13 @@ class _FollowUpsScreenState extends State<FollowUpsScreen> {
               _Show.all => true,
             } &&
             (_kind == null || _kindOf(f) == _kind) &&
-            (_who == null || f.responsible == _who))
+            (_who == null || f.responsible == _who) &&
+            (_period == null ||
+                inPeriod(
+                    f.isQuestion
+                        ? Question(f.r).submittedAt
+                        : c.meetingAbout(f.subject)?.startsAt,
+                    _period)))
           f
     ];
     final people = {
@@ -180,11 +192,11 @@ class _FollowUpsScreenState extends State<FollowUpsScreen> {
               if (c.exportable(f.r))
                 [
                   _kindLabel(f),
-                  f.name,
+                  LinkCell.of(f.name, f.isMotion ? Doc(f.r).url : ''),
                   followUpLabel(f),
                   c.member(f.responsible)?.name ?? '',
-                  if (f.due != null) fmtDate(f.due!) else '',
-                  if (f.settledAt != null) fmtDate(f.settledAt!) else '',
+                  f.due ?? '',
+                  f.settledAt ?? '',
                   f.note,
                   if (c.meetingAbout(f.subject) case final m?)
                     '${m.name}, ${fmtDate(m.startsAt)}'
@@ -225,6 +237,10 @@ class _FollowUpsScreenState extends State<FollowUpsScreen> {
                       for (final m in people) (m.subject, m.name),
                     ],
                     onPick: (w) => setState(() => _who = w),
+                  ),
+                  PeriodChip(
+                    period: _period,
+                    onPick: (p) => setState(() => _period = p),
                   ),
                   MenuChip<bool>(
                     icon: Icons.sort,
@@ -391,7 +407,7 @@ class CommitmentsSection extends StatelessWidget {
   }
 }
 
-/// On a motion or amendment: who submitted it, and for a carried motion how
+/// On what a member submitted, such as a motion: who submitted it, and for a carried motion how
 /// it is being carried out.
 class MotionSection extends StatelessWidget {
   const MotionSection({super.key, required this.doc});
@@ -399,7 +415,7 @@ class MotionSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (doc.kind != DocKind.motie && doc.kind != DocKind.amendement) {
+    if (!doc.kind.submitted) {
       return const SizedBox.shrink();
     }
     final c = context.council;
@@ -671,22 +687,45 @@ String memberNames(List<Member> who) => [
       for (final m in who) m.party.isEmpty ? m.name : '${m.name} (${m.party})'
     ].join(', ');
 
-/// Saves the list on screen as a file for a spreadsheet. What is besloten or
-/// geheim is not in [rows]: a file goes where the app cannot guard it.
+/// Saves the list on screen as a file. What is besloten or geheim is not in
+/// [rows], unless the list is [secret] itself: a file goes where the app
+/// cannot guard it.
 class ExportButton extends StatelessWidget {
-  const ExportButton({super.key, required this.name, required this.rows});
+  const ExportButton(
+      {super.key, required this.name, required this.rows, this.secret = false});
   final String name;
-  final List<List<String>> Function() rows;
+  final bool secret;
+
+  /// See [Listing.rows].
+  final List<List<Object>> Function() rows;
 
   @override
-  Widget build(BuildContext context) => IconButton(
-        tooltip: 'Opslaan voor Excel (alleen openbaar)',
+  Widget build(BuildContext context) {
+    void save(String type, Uint8List Function(Listing) bytes) =>
+        act(context, () async {
+          final title = name[0].toUpperCase() + name.substring(1);
+          await FilePicker.saveFile(
+              dialogTitle: 'Lijst opslaan',
+              fileName: '$name.$type',
+              bytes: bytes(Listing(title, rows())));
+        });
+    return MenuAnchor(
+      menuChildren: [
+        MenuItemButton(
+            onPressed: () => save('xlsx', (l) => l.xlsx()),
+            child: const Text('Excel (.xlsx)')),
+        MenuItemButton(
+            onPressed: () => save('docx', (l) => l.docx()),
+            child: const Text('Word (.docx)')),
+        MenuItemButton(
+            onPressed: () => save('csv', (l) => l.csv()),
+            child: const Text('CSV')),
+      ],
+      builder: (context, menu, _) => IconButton(
+        tooltip: secret ? 'Register opslaan' : 'Opslaan (alleen openbaar)',
         icon: const Icon(Icons.download_outlined),
-        onPressed: () => act(
-            context,
-            () => FilePicker.saveFile(
-                dialogTitle: 'Lijst opslaan',
-                fileName: '$name.csv',
-                bytes: csvBytes(rows()))),
-      );
+        onPressed: () => menu.isOpen ? menu.close() : menu.open(),
+      ),
+    );
+  }
 }

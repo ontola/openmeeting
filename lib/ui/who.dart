@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/council.dart';
+import '../data/listing.dart';
 import '../data/models.dart';
 import 'agenda_item_screen.dart';
 import 'common.dart';
@@ -115,8 +116,8 @@ class ProfileScreen extends StatelessWidget {
               for (final v in votes)
                 if (c.exportable(v.doc.r))
                   [
-                    fmtDate(v.vote.closedAt!),
-                    v.doc.name,
+                    v.vote.closedAt!,
+                    LinkCell.of(v.doc.name, v.doc.url),
                     v.vote.result,
                     for (final choice in Choice.values)
                       '${v.cast[choice] ?? 0}',

@@ -110,16 +110,9 @@ class _SearchScreenState extends State<SearchScreen> {
         ],
         onPick: (k) => setState(() => _kind = k),
       ),
-      InputChip(
-        avatar: const Icon(Icons.date_range, size: 18),
-        label: Text(_period == null
-            ? 'Elke periode'
-            : '${fmtShortDay(_period!.start)} tot ${fmtShortDay(_period!.end)}'),
-        selected: _period != null,
-        showCheckmark: false,
-        onPressed: _pickPeriod,
-        onDeleted:
-            _period == null ? null : () => setState(() => _period = null),
+      PeriodChip(
+        period: _period,
+        onPick: (p) => setState(() => _period = p),
       ),
     ];
     return SafeArea(
@@ -264,18 +257,6 @@ class _SearchScreenState extends State<SearchScreen> {
     (SearchType.opmerking, 'Reacties'),
     (SearchType.gesproken, 'Gesproken'),
   ];
-
-  Future<void> _pickPeriod() async {
-    final now = DateTime.now();
-    final picked = await showDateRangePicker(
-      context: context,
-      firstDate: DateTime(2000),
-      lastDate: DateTime(now.year + 2),
-      initialDateRange: _period,
-      helpText: 'Periode',
-    );
-    if (picked != null) setState(() => _period = picked);
-  }
 }
 
 /// What was searched before on this device, to search again.

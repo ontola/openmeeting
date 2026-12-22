@@ -437,4 +437,23 @@ void main() {
     expect(onB.cast[Choice.tegen], 1);
     expect(all.any((l) => l.doc.subject == open), isFalse);
   });
+
+  test('all documents: newest meeting first, no concept, no fractie', () async {
+    for (final d in c.allDocs) {
+      expect(c.gremium(c.meetingOfDoc(d)!.gremium)?.kind,
+          isNot(GremiumKind.fractie));
+    }
+    final before = c.allDocs.length;
+    final m = await concept();
+    final i = await c.addItem(m, name: 'Speeltuin');
+    final d = await c.addDoc(i, name: 'Plan', kind: DocKind.initiatiefvoorstel);
+    expect(c.allDocs, hasLength(before));
+    await c.publish(m);
+    expect(c.allDocs, hasLength(before + 1));
+    expect(c.allDocs.first.subject, d);
+    expect(c.submissions.any((s) => s.view.subject == d), isTrue);
+    expect(c.exportable(c.resource(d)!), isTrue);
+    await c.setItemSecrecy(i, Secrecy.besloten);
+    expect(c.exportable(c.resource(d)!), isFalse);
+  });
 }

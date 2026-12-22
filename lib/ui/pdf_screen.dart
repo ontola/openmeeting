@@ -35,6 +35,7 @@ PdfSource? pdfSourceOf(BuildContext context, Doc doc) {
   }
   return PdfSource.asset(switch (doc.kind) {
     DocKind.voorstel ||
+    DocKind.initiatiefvoorstel ||
     DocKind.besluitvormingsstuk =>
       'assets/stukken/raadsvoorstel.pdf',
     DocKind.motie || DocKind.amendement => 'assets/stukken/motie.pdf',

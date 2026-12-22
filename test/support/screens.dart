@@ -28,6 +28,7 @@ import 'package:openmeeting/ui/follow_ups.dart';
 import 'package:openmeeting/ui/manage.dart';
 import 'package:openmeeting/ui/meeting_screen.dart';
 import 'package:openmeeting/ui/meldingen_screen.dart';
+import 'package:openmeeting/ui/documents_list.dart';
 import 'package:openmeeting/ui/my_notes.dart';
 import 'package:openmeeting/ui/secrecy_register.dart';
 import 'package:openmeeting/ui/who.dart';
@@ -302,6 +303,7 @@ void screenTests({required bool fits}) {
       showDocEditor(top(t), item: voted.agendaItem!).ignore();
       await t.pumpAndSettle(_step);
     },
+    'Stukken per soort': (t) => push(t, DocumentsListScreen.route()),
     'Wie is wie': (t) => push(t, WhoScreen.route()),
     'Profiel': (t) => push(t, ProfileScreen.ofMember(c.drives.me)),
     'Stemgedrag fractie': (t) => push(t, ProfileScreen.ofParty(c.me.party)),

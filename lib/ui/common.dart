@@ -274,6 +274,7 @@ String docKindLabel(DocKind k) => switch (k) {
       DocKind.mededeling => 'Mededeling',
       DocKind.motie => 'Motie',
       DocKind.amendement => 'Amendement',
+      DocKind.initiatiefvoorstel => 'Initiatiefvoorstel',
       DocKind.bijlage => 'Bijlage',
     };
 
@@ -443,6 +444,42 @@ class MenuChip<T> extends StatelessWidget {
           onSelected: (_) =>
               controller.isOpen ? controller.close() : controller.open(),
         ),
+      );
+}
+
+/// Whether [day] is in [period], its last day included.
+bool inPeriod(DateTime? day, DateTimeRange? period) =>
+    period == null ||
+    (day != null &&
+        !day.isBefore(period.start) &&
+        day.isBefore(
+            DateTime(period.end.year, period.end.month, period.end.day + 1)));
+
+/// A filter on a period, picked in a calendar.
+class PeriodChip extends StatelessWidget {
+  const PeriodChip({super.key, required this.period, required this.onPick});
+  final DateTimeRange? period;
+  final void Function(DateTimeRange?) onPick;
+
+  @override
+  Widget build(BuildContext context) => InputChip(
+        avatar: const Icon(Icons.date_range, size: 18),
+        label: Text(period == null
+            ? 'Elke periode'
+            : '${fmtDate(period!.start)} tot en met ${fmtDate(period!.end)}'),
+        selected: period != null,
+        showCheckmark: false,
+        onPressed: () async {
+          final picked = await showDateRangePicker(
+            context: context,
+            firstDate: DateTime(1990),
+            lastDate: DateTime(DateTime.now().year + 2),
+            initialDateRange: period,
+            helpText: 'Periode',
+          );
+          if (picked != null) onPick(picked);
+        },
+        onDeleted: period == null ? null : () => onPick(null),
       );
 }
 

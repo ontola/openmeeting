@@ -1,10 +1,9 @@
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart' hide View;
 
 import '../data/council.dart';
-import '../data/csv.dart';
 import '../data/models.dart';
 import 'common.dart';
+import 'follow_ups.dart';
 import 'remarks.dart' show routeFor;
 import 'theme.dart';
 
@@ -53,15 +52,10 @@ class SecrecyRegisterScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Geheimhouding'), actions: [
         if (entries.isNotEmpty || lifted.isNotEmpty)
-          IconButton(
-            tooltip: 'Register opslaan voor Excel',
-            icon: const Icon(Icons.download_outlined),
-            onPressed: () => act(
-                context,
-                () => FilePicker.saveFile(
-                    dialogTitle: 'Register opslaan',
-                    fileName: 'geheimhoudingsregister.csv',
-                    bytes: csvBytes(_rows(c, entries, lifted)))),
+          ExportButton(
+            name: 'geheimhoudingsregister',
+            secret: true,
+            rows: () => _rows(c, entries, lifted),
           ),
       ]),
       body: ListView(
@@ -128,7 +122,7 @@ String _kind(View v) => switch (v) {
       _ => '',
     };
 
-List<List<String>> _rows(
+List<List<Object>> _rows(
         Council c, List<SecrecyEntry> entries, List<SecrecyRecord> lifted) =>
     [
       const [
@@ -157,15 +151,15 @@ List<List<String>> _rows(
           '',
         ],
       for (final r in lifted)
-        ['', r.name, '', ..._details(r, r.since), '', fmtDate(r.liftedAt!)],
+        ['', r.name, '', ..._details(r, r.since), '', r.liftedAt!],
     ];
 
-List<String> _details(SecrecyRecord? r, DateTime? since) => [
+List<Object> _details(SecrecyRecord? r, DateTime? since) => [
       r?.ground ?? '',
       r?.reason ?? '',
       r?.by ?? '',
-      since == null ? '' : fmtDate(since),
-      r?.until == null ? '' : fmtDate(r!.until!),
+      since ?? '',
+      r?.until ?? '',
       r?.endsWhen ?? '',
     ];
 

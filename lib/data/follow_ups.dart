@@ -155,14 +155,14 @@ extension FollowUps on Council {
     await _save(r);
   }
 
-  /// Every motion, amendment and set of written questions submitted to the
+  /// Every motion, amendment, initiatiefvoorstel and set of written questions submitted to the
   /// whole council, newest first.
   List<Submission> get submissions => [
         for (final r in _all.values)
           if (r.isA(OmClass.question))
             Submission(Question(r), Question(r).submittedAt)
           else if (r.isA(OmClass.document) &&
-              const {DocKind.motie, DocKind.amendement}.contains(Doc(r).kind) &&
+              Doc(r).kind.submitted &&
               _forCouncil(_meetingFor(r)))
             Submission(Doc(r), _meetingFor(r)?.startsAt)
       ]..sort((a, b) {
@@ -170,6 +170,25 @@ extension FollowUps on Council {
               (b.when ?? DateTime(0)).compareTo(a.when ?? DateTime(0));
           return byDate != 0 ? byDate : a.view.name.compareTo(b.view.name);
         });
+
+  /// The documents of the whole council's meetings that are on an agenda, the
+  /// latest meeting first.
+  List<Doc> get allDocs {
+    final at = {
+      for (final r in _all.values)
+        if (r.isA(OmClass.document) && !isConcept(r.subject))
+          if (Doc(r) case final d)
+            if (meetingOfDoc(d) case final m?)
+              if (_forCouncil(m) && !isConcept(m.subject)) d: m
+    };
+    return at.keys.toList()
+      ..sort((a, b) {
+        final byDate = at[b]!.startsAt.compareTo(at[a]!.startsAt);
+        if (byDate != 0) return byDate;
+        final byMeeting = at[a]!.subject.compareTo(at[b]!.subject);
+        return byMeeting != 0 ? byMeeting : a.name.compareTo(b.name);
+      });
+  }
 
   /// Whether [m] is of the whole council: not a fractie's, not geheim.
   bool _forCouncil(Meeting? m) {
@@ -181,7 +200,18 @@ extension FollowUps on Council {
   bool exportable(Resource r) => isPublic(r) && _forCouncil(_meetingFor(r));
 }
 
-/// A motion, amendment ([Doc]) or written questions ([Question]).
+extension SubmittedKind on DocKind {
+  /// Of a kind that council members submit, so it has submitters.
+  bool get submitted => switch (this) {
+        DocKind.motie ||
+        DocKind.amendement ||
+        DocKind.initiatiefvoorstel =>
+          true,
+        _ => false,
+      };
+}
+
+/// A motion, amendment, initiatiefvoorstel ([Doc]) or written questions ([Question]).
 class Submission {
   Submission(this.view, this.when);
   final View view;

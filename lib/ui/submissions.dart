@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/council.dart';
+import '../data/listing.dart';
 import '../data/models.dart';
 import 'agenda_item_screen.dart';
 import 'common.dart';
@@ -17,6 +18,7 @@ import 'theme.dart';
 enum _Kind {
   motie('Moties'),
   amendement('Amendementen'),
+  initiatief('Initiatiefvoorstellen'),
   vraag('Schriftelijke vragen');
 
   const _Kind(this.label);
@@ -25,6 +27,7 @@ enum _Kind {
 
 _Kind _kindOf(Submission s) => switch (s.view) {
       Doc(kind: DocKind.amendement) => _Kind.amendement,
+      Doc(kind: DocKind.initiatiefvoorstel) => _Kind.initiatief,
       Doc() => _Kind.motie,
       _ => _Kind.vraag,
     };
@@ -43,6 +46,7 @@ class _SubmissionsScreenState extends State<SubmissionsScreen> {
   _Kind? _kind;
   String? _who;
   bool _byName = false;
+  DateTimeRange? _period;
 
   @override
   Widget build(BuildContext context) {
@@ -53,6 +57,7 @@ class _SubmissionsScreenState extends State<SubmissionsScreen> {
     final shown = [
       for (final s in all)
         if ((_kind == null || _kindOf(s) == _kind) &&
+            inPeriod(s.when, _period) &&
             (_who == null ||
                 c.submittersOf(s.view).any((m) => m.subject == _who)))
           s
@@ -89,8 +94,9 @@ class _SubmissionsScreenState extends State<SubmissionsScreen> {
               if (c.exportable(s.view.r))
                 [
                   _kindOf(s).label,
-                  s.view.name,
-                  if (s.when != null) fmtDate(s.when!) else '',
+                  LinkCell.of(
+                      s.view.name, switch (s.view) { Doc d => d.url, _ => '' }),
+                  s.when ?? '',
                   memberNames(c.submittersOf(s.view)),
                   _result(c, s),
                 ],
@@ -124,6 +130,10 @@ class _SubmissionsScreenState extends State<SubmissionsScreen> {
                       for (final m in people) (m.subject, m.name),
                     ],
                     onPick: (w) => setState(() => _who = w),
+                  ),
+                  PeriodChip(
+                    period: _period,
+                    onPick: (p) => setState(() => _period = p),
                   ),
                   MenuChip<bool>(
                     icon: Icons.sort,

@@ -199,8 +199,8 @@ class AgendaItem extends View {
   Secrecy get secrecy => secrecyOf(this);
 }
 
-/// ODS `Informatieobjecttype`, plus [bijlage] for an attachment ODS gives no
-/// type of its own.
+/// ODS `Informatieobjecttype`, plus [initiatiefvoorstel] and [bijlage], which
+/// ODS gives no type of their own.
 enum DocKind {
   voorstel,
   besluitvormingsstuk,
@@ -209,6 +209,7 @@ enum DocKind {
   mededeling,
   motie,
   amendement,
+  initiatiefvoorstel,
   bijlage,
 }
 

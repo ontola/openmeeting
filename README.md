@@ -41,6 +41,8 @@ Website: **[openmeeting.eu](https://openmeeting.eu)** · Demo aanvragen: [info@o
 - **Geheimhouding** (griffie): een register van alles wat geheim is, met
   grondslag, motivering en termijn. Een termijn die voorbij is, valt op; opheffen
   blijft een besluit.
+- **Stukken**: alle stukken per soort, gremium en periode. Elk overzicht gaat mee
+  naar Excel, Word of CSV, alleen met wat openbaar is.
 - **Themadossiers**: de griffie bundelt een onderwerp over vergaderingen heen in
   één tijdlijn, met besluiten, stukken, stemmingen en het fragment in de opname.
 - **Moties, toezeggingen en schriftelijke vragen** volgen tot ze zijn afgedaan:
