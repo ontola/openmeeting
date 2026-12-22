@@ -14,6 +14,7 @@ import 'data/join.dart';
 import 'data/meldingen.dart';
 import 'data/ns.dart';
 import 'data/obv.dart';
+import 'data/recent_docs.dart';
 import 'data/recent_searches.dart';
 import 'data/seed.dart';
 import 'push.dart';
@@ -354,7 +355,7 @@ class _NodeAppState extends State<NodeApp> {
         await _followOne(d);
       }
     }
-    _loadSearches(agent);
+    _loadHistory(agent);
     _loadCalendar(agent);
     viewAsClerk.value = council.isClerk;
     _set(_Phase.ready, council: council);
@@ -364,28 +365,39 @@ class _NodeAppState extends State<NodeApp> {
     }
   }
 
-  /// The searches of [agent], in a file of this device: another account on it
-  /// has its own.
-  void _loadSearches(String agent) {
+  /// The searches of [agent] and the documents they opened, in files of this
+  /// device: another account on it has its own.
+  void _loadHistory(String agent) {
+    final (searches, saveSearches) = _keptList('searches', agent);
+    recentSearches.value =
+        RecentSearches(initial: searches, save: saveSearches);
+    final (docs, saveDocs) = _keptList('recent-docs', agent);
+    recentDocs.value = RecentDocs(initial: docs, save: saveDocs);
+  }
+
+  /// The list [what] of [agent] as it was, and how to keep a new one.
+  (List<String>, void Function(List<String>)) _keptList(
+      String what, String agent) {
     final name = agent.replaceAll(RegExp(r'[^A-Za-z0-9]+'), '_');
-    final file = File('${widget.dir.path}/searches-$name.json');
+    final file = File('${widget.dir.path}/$what-$name.json');
     var before = const <String>[];
     try {
       if (file.existsSync()) {
         before = (jsonDecode(file.readAsStringSync()) as List).cast<String>();
       }
     } catch (e) {
-      debugPrint('[openmeeting] searches: $e');
+      debugPrint('[openmeeting] $what: $e');
     }
-    recentSearches.value = RecentSearches(
-        initial: before,
-        save: (s) {
-          try {
-            file.writeAsStringSync(jsonEncode(s));
-          } catch (e) {
-            debugPrint('[openmeeting] searches: $e');
-          }
-        });
+    return (
+      before,
+      (list) {
+        try {
+          file.writeAsStringSync(jsonEncode(list));
+        } catch (e) {
+          debugPrint('[openmeeting] $what: $e');
+        }
+      }
+    );
   }
 
   /// How [agent] looked at the calendar last, as with the searches.

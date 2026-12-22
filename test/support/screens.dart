@@ -13,6 +13,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:openmeeting/data/council.dart';
 import 'package:openmeeting/data/meldingen.dart';
 import 'package:openmeeting/data/models.dart';
+import 'package:openmeeting/data/recent_docs.dart';
 import 'package:openmeeting/data/recent_searches.dart';
 import 'package:openmeeting/data/ns.dart';
 import 'package:openmeeting/data/office_view.dart';
@@ -215,6 +216,12 @@ void screenTests({required bool fits}) {
   FollowUp question() => c.followUps.firstWhere((f) => f.isQuestion);
 
   final screens = <String, Future<void> Function(WidgetTester)>{
+    'Zijbalk met laatst geopend': (t) async {
+      recentDocs.value =
+          RecentDocs(initial: [voted.subject, plain.subject, pdf]);
+      addTearDown(() => recentDocs.value = RecentDocs());
+      await t.pumpAndSettle(_step);
+    },
     'Kalender dag': (t) => calendar(t, 'Dag'),
     'Kalender week': (t) => calendar(t, 'Week'),
     'Kalender maand': (t) => calendar(t, 'Maand'),

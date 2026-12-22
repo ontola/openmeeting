@@ -482,6 +482,17 @@ class Council extends ChangeNotifier {
         .toList();
   }
 
+  /// The meeting that is on or comes first after [now], of mine or of [all].
+  /// Without an end time a meeting counts as on for three hours.
+  Meeting? nextMeeting(DateTime now, {bool all = false}) => (all
+          ? meetings
+          : myMeetings)
+      .where((m) =>
+          m.kind == CalendarKind.vergadering &&
+          m.state == MeetingState.planned &&
+          (m.endsAt ?? m.startsAt.add(const Duration(hours: 3))).isAfter(now))
+      .firstOrNull;
+
   Meeting? meeting(String? subject) {
     final r = resource(subject);
     return r == null || !r.isA(AtomicNs.meeting) ? null : Meeting(r);

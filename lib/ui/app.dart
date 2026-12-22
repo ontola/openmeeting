@@ -10,12 +10,15 @@ import '../data/council.dart';
 import '../data/meldingen.dart';
 import 'call/call.dart';
 import 'common.dart';
+import 'document_screen.dart';
 import 'drafts_screen.dart';
 import 'focus_ring.dart';
 import 'role.dart';
 import 'remarks.dart';
 import 'search_screen.dart';
+import 'meeting_screen.dart';
 import 'picture.dart';
+import 'side_bar.dart';
 import 'theme.dart';
 import 'week_screen.dart';
 
@@ -310,13 +313,43 @@ class _HomeShellState extends State<HomeShell> {
     }
   }
 
+  /// Opens [page] of [subject] from the side bar, on top of the current tab.
+  /// One opened from there before makes place, so going back leads to where
+  /// you were and not through every shortcut.
+  void _shortcut(String subject, Widget page) {
+    final nav = _navs[_tab].currentState;
+    if (nav == null) return;
+    late RouteSettings top;
+    nav.popUntil((r) {
+      top = r.settings;
+      return true;
+    });
+    if (top.name == 'shortcut' && top.arguments == subject) return;
+    final route = MaterialPageRoute<void>(
+        settings: RouteSettings(name: 'shortcut', arguments: subject),
+        builder: (_) => page);
+    top.name == 'shortcut'
+        ? unawaited(nav.pushReplacement(route))
+        : unawaited(nav.push(route));
+  }
+
+  void _openMeeting(String meeting) {
+    if (_tab != 0) _select(0);
+    _shortcut(meeting, MeetingScreen(meeting: meeting));
+  }
+
+  void _openDoc(String doc) =>
+      _shortcut(doc, RememberOpened(doc: doc, child: DocumentScreen(doc: doc)));
+
   @override
   Widget build(BuildContext context) {
     final council = context.council;
     if (!council.loaded) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
-    final wide = MediaQuery.sizeOf(context).width >= 900;
+    final width = MediaQuery.sizeOf(context).width;
+    final wide = width >= 900;
+    final account = AppConfig.of(context).account;
     final week = DateTime.now().subtract(const Duration(days: 7));
     final tabs = _tabs(council.forMe.where((r) => r.at.isAfter(week)).length +
         (council.meldingen?.unread ?? 0));
@@ -379,33 +412,42 @@ class _HomeShellState extends State<HomeShell> {
                     policy: ReadingOrderTraversalPolicy(),
                     child: Focus(
                       focusNode: _rail,
-                      child: NavigationRail(
-                        selectedIndex: _tab,
-                        onDestinationSelected: _select,
-                        labelType: NavigationRailLabelType.all,
-                        backgroundColor: context.om.card,
-                        trailing: AppConfig.of(context).account == null
-                            ? null
-                            : Expanded(
-                                child: Align(
-                                  alignment: Alignment.bottomCenter,
-                                  child: Padding(
-                                    padding: const EdgeInsets.only(bottom: 16),
-                                    child: AppConfig.of(context).account,
-                                  ),
-                                ),
-                              ),
-                        leading: const Padding(
-                            padding: EdgeInsets.symmetric(vertical: 16),
-                            child: CouncilMark()),
-                        destinations: [
-                          for (final t in tabs)
-                            NavigationRailDestination(
-                                icon: t.icon,
-                                selectedIcon: t.selectedIcon,
-                                label: Text(t.label)),
-                        ],
-                      ),
+                      child: width >= SideBar.minWindow
+                          ? SideBar(
+                              tabs: tabs,
+                              selected: _tab,
+                              onSelect: _select,
+                              onMeeting: _openMeeting,
+                              onDoc: _openDoc,
+                              account: account)
+                          : NavigationRail(
+                              selectedIndex: _tab,
+                              onDestinationSelected: _select,
+                              labelType: NavigationRailLabelType.all,
+                              backgroundColor: context.om.card,
+                              trailing: account == null
+                                  ? null
+                                  : Expanded(
+                                      child: Align(
+                                        alignment: Alignment.bottomCenter,
+                                        child: Padding(
+                                          padding:
+                                              const EdgeInsets.only(bottom: 16),
+                                          child: account,
+                                        ),
+                                      ),
+                                    ),
+                              leading: const Padding(
+                                  padding: EdgeInsets.symmetric(vertical: 16),
+                                  child: CouncilMark()),
+                              destinations: [
+                                for (final t in tabs)
+                                  NavigationRailDestination(
+                                      icon: t.icon,
+                                      selectedIcon: t.selectedIcon,
+                                      label: Text(t.label)),
+                              ],
+                            ),
                     ),
                   ),
                 ),

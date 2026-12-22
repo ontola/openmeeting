@@ -21,6 +21,7 @@ import 'remarks.dart';
 import 'role.dart';
 import 'secrecy_register.dart';
 import 'saved_docs.dart';
+import 'side_bar.dart';
 import 'theme.dart';
 
 /// A document. With a PDF it opens in the reader, its votes and comments in
@@ -39,7 +40,9 @@ class DocumentScreen extends StatelessWidget {
 
   static Route<void> route(String doc, {String? focus, int page = 1}) =>
       MaterialPageRoute(
-          builder: (_) => DocumentScreen(doc: doc, focus: focus, page: page));
+          builder: (_) => RememberOpened(
+              doc: doc,
+              child: DocumentScreen(doc: doc, focus: focus, page: page)));
 
   @override
   Widget build(BuildContext context) {

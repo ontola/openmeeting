@@ -10,6 +10,7 @@ import 'my_notes.dart';
 import 'remarks.dart';
 import 'role.dart';
 import 'saved_docs.dart';
+import 'side_bar.dart';
 import 'theme.dart';
 
 /// The caucus's documents: start one from a template, write it together,
@@ -298,8 +299,9 @@ class DraftScreen extends StatelessWidget {
   const DraftScreen({super.key, required this.draft});
   final String draft;
 
-  static Route<void> route(String draft) =>
-      MaterialPageRoute(builder: (_) => DraftScreen(draft: draft));
+  static Route<void> route(String draft) => MaterialPageRoute(
+      builder: (_) =>
+          RememberOpened(doc: draft, child: DraftScreen(draft: draft)));
 
   @override
   Widget build(BuildContext context) {

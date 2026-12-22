@@ -121,8 +121,9 @@ void main() {
     }
     expect(seen.take(4).toList(),
         ['Vergaderingen', 'Zoeken', 'Documenten', contains('Voor jou')]);
-    // Then the header of the meetings, before the list.
-    expect(seen.sublist(5, 7), ['Alles', 'Lijst']);
+    // The next meeting, then the header of the meetings, before the list.
+    expect(seen[4], contains(c.nextMeeting(DateTime.now())!.name));
+    expect(seen.sublist(6, 8), ['Alles', 'Lijst']);
 
     // Back to Zoeken; Enter opens it with focus in the search field.
     await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
