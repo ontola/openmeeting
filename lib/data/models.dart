@@ -548,3 +548,29 @@ class DossierEntry extends View {
   DateTime? get date => time(OmProp.eventDate);
   String get url => text(OmProp.documentUrl);
 }
+
+/// How far something the council is waiting for has come.
+enum FollowUpStatus { open, loopt, afgedaan }
+
+/// What the council is waiting for: a toezegging, or a motion that was
+/// carried. Both have a status, a term and someone who carries it out.
+class FollowUp extends View {
+  FollowUp(super.r);
+  bool get isMotion => r.isA(OmClass.document);
+  FollowUpStatus get status => FollowUpStatus.values.firstWhere(
+      (s) => s.name == text(OmProp.followUpStatus),
+      orElse: () => FollowUpStatus.open);
+  bool get settled => status == FollowUpStatus.afgedaan;
+  DateTime? get due => time(OmProp.dueDate);
+  String? get responsible => link(OmProp.responsible);
+  String get note => text(OmProp.followUpNote);
+  DateTime? get settledAt => time(OmProp.settledAt);
+
+  /// Not settled after its last day ended.
+  bool overdue(DateTime now) {
+    final d = due;
+    return !settled &&
+        d != null &&
+        d.isBefore(DateTime(now.year, now.month, now.day));
+  }
+}

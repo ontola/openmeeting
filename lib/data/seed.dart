@@ -398,6 +398,48 @@ class _Seeder {
       });
     }
 
+    // What the council waits for: the carried motion and toezeggingen.
+    final motie = await store.getResource(speelMotie);
+    motie.set(OmProp.submitters, [m['sanne']!, m['ayse']!]);
+    motie.set(OmProp.followUpStatus, FollowUpStatus.loopt.name);
+    motie.set(OmProp.responsible, LinkValue(m['koen']!));
+    motie.set(OmProp.dueDate, day(40, 0));
+    motie.set(OmProp.followUpNote,
+        'Het onderhoud is opgenomen in de ontwerpbegroting.');
+    await motie.save();
+    Future<void> toezegging(String item, String name, String who, DateTime due,
+            {FollowUpStatus status = FollowUpStatus.open,
+            String note = '',
+            DateTime? settled}) =>
+        make(item, [
+          OmClass.commitment
+        ], {
+          Props.name: name,
+          OmProp.followUpStatus: status.name,
+          OmProp.responsible: LinkValue(m[who]!),
+          OmProp.dueDate: due,
+          if (note.isNotEmpty) OmProp.followUpNote: note,
+          if (settled != null) OmProp.settledAt: settled,
+        });
+    await toezegging(
+        speel,
+        'De raad krijgt een overzicht van het onderhoud aan alle speeltuinen',
+        'koen',
+        day(-2, 0));
+    await toezegging(
+        jeugd,
+        'De raad ontvangt de cijfers over de wachttijden per aanbieder',
+        'koen',
+        day(24, 0));
+    await toezegging(
+        bieb,
+        'De bezoekcijfers van de bibliotheek komen als bijlage bij het verslag',
+        'koen',
+        day(-3, 0),
+        status: FollowUpStatus.afgedaan,
+        note: 'Verstuurd met de raadsinformatiebrief.',
+        settled: day(-4, 0));
+
     // Themadossiers: one subject followed across meetings.
     final dossiers = await folder(council, 'Dossiers');
     Future<String> themadossier(String parent, String name, String description,

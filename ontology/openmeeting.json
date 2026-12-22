@@ -302,7 +302,13 @@
     "https://atomicdata.dev/properties/recommends": [
       "https://openmeeting.nl/ns/properties/documentUrl",
       "https://openmeeting.nl/ns/properties/docKind",
-      "https://openmeeting.nl/ns/properties/pages"
+      "https://openmeeting.nl/ns/properties/pages",
+      "https://openmeeting.nl/ns/properties/submitters",
+      "https://openmeeting.nl/ns/properties/followUpStatus",
+      "https://openmeeting.nl/ns/properties/dueDate",
+      "https://openmeeting.nl/ns/properties/responsible",
+      "https://openmeeting.nl/ns/properties/followUpNote",
+      "https://openmeeting.nl/ns/properties/settledAt"
     ],
     "https://atomicdata.dev/properties/shortname": "stuk"
   },
@@ -500,5 +506,77 @@
       "https://atomicdata.dev/classes/Property"
     ],
     "https://atomicdata.dev/properties/shortname": "event-date"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/classes/Toezegging",
+    "https://atomicdata.dev/properties/description": "Iets wat het college aan de raad toezegt, onder het agendapunt waar het gezegd is.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Class"
+    ],
+    "https://atomicdata.dev/properties/requires": [
+      "https://atomicdata.dev/properties/name"
+    ],
+    "https://atomicdata.dev/properties/recommends": [
+      "https://openmeeting.nl/ns/properties/followUpStatus",
+      "https://openmeeting.nl/ns/properties/dueDate",
+      "https://openmeeting.nl/ns/properties/responsible",
+      "https://openmeeting.nl/ns/properties/followUpNote",
+      "https://openmeeting.nl/ns/properties/settledAt"
+    ],
+    "https://atomicdata.dev/properties/shortname": "toezegging"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/followUpStatus",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/string",
+    "https://atomicdata.dev/properties/description": "Afhandeling van een toezegging of aangenomen motie: open, loopt of afgedaan.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "follow-up-status"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/dueDate",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/timestamp",
+    "https://atomicdata.dev/properties/description": "De dag waarop het uiterlijk is afgedaan.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "due-date"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/responsible",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/atomicURL",
+    "https://atomicdata.dev/properties/description": "Wie het uitvoert, meestal de portefeuillehouder.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "responsible"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/followUpNote",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/string",
+    "https://atomicdata.dev/properties/description": "De voortgang, of de wijze van afdoening.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "follow-up-note"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/settledAt",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/timestamp",
+    "https://atomicdata.dev/properties/description": "Wanneer het is afgedaan.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "settled-at"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/submitters",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/resourceArray",
+    "https://atomicdata.dev/properties/description": "De indieners van een motie of amendement.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "submitters"
   }
 ]

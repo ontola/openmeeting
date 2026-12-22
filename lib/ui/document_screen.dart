@@ -9,6 +9,7 @@ import 'agenda_item_screen.dart';
 import 'app.dart';
 import 'common.dart';
 import 'dossiers.dart';
+import 'follow_ups.dart';
 import 'drafts_screen.dart';
 import 'manage.dart';
 import 'meldingen_screen.dart';
@@ -197,6 +198,7 @@ class _DocDetails extends StatelessWidget {
                     ),
                   ],
                   _Votes(doc: d.subject),
+                  MotionSection(doc: d),
                   if (manage.isNotEmpty) ...[
                     const SizedBox(height: 24),
                     Divider(color: om.line),

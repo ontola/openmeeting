@@ -280,3 +280,116 @@ String fileKindLabel(String mimetype, String filename) {
   final ext = filename.contains('.') ? filename.split('.').last : '';
   return ext.isEmpty ? 'Bestand' : ext.toUpperCase();
 }
+
+/// The last row of a list for the clerk: add one.
+class AddTile extends StatelessWidget {
+  const AddTile(
+      {super.key,
+      required this.icon,
+      required this.label,
+      required this.onTap});
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+        leading: Icon(icon, color: context.om.seal),
+        title: Text(label,
+            style:
+                TextStyle(color: context.om.seal, fontWeight: FontWeight.w700)),
+        onTap: onTap,
+      );
+}
+
+/// A filter as a chip with a menu of its options.
+class MenuChip<T> extends StatelessWidget {
+  const MenuChip({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.active,
+    required this.options,
+    required this.onPick,
+  });
+  final IconData icon;
+  final String label;
+  final bool active;
+  final List<(T, String)> options;
+  final void Function(T) onPick;
+
+  @override
+  Widget build(BuildContext context) => MenuAnchor(
+        menuChildren: [
+          for (final (v, l) in options)
+            MenuItemButton(onPressed: () => onPick(v), child: Text(l)),
+        ],
+        builder: (context, controller, _) => FilterChip(
+          avatar: Icon(icon, size: 18),
+          label: Text(label),
+          selected: active,
+          showCheckmark: false,
+          onSelected: (_) =>
+              controller.isOpen ? controller.close() : controller.open(),
+        ),
+      );
+}
+
+/// A dialog with [fields] that stays open, with the reason, when [save]
+/// fails. Bewaren works once [required] is filled in.
+Future<void> showForm(
+  BuildContext context, {
+  required String title,
+  required TextEditingController required,
+  required List<Widget> Function(BuildContext, StateSetter) fields,
+  required Future<void> Function() save,
+}) {
+  String? error;
+  return showDialog<void>(
+    context: context,
+    builder: (context) => StatefulBuilder(
+      builder: (context, setState) => AlertDialog(
+        title: Text(title),
+        content: SizedBox(
+          width: 480,
+          child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              ...fields(context, setState),
+              if (error != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Text(error!,
+                      style: TextStyle(
+                          color: Theme.of(context).colorScheme.error)),
+                ),
+            ]),
+          ),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Annuleren')),
+          ListenableBuilder(
+            listenable: required,
+            builder: (context, _) => FilledButton(
+              onPressed: required.text.trim().isEmpty
+                  ? null
+                  : () async {
+                      try {
+                        await save();
+                        if (context.mounted) Navigator.pop(context);
+                      } catch (e) {
+                        if (!context.mounted) return;
+                        setState(() => error = e is ArgumentError
+                            ? '${e.message}'
+                            : 'Bewaren lukte niet: $e');
+                      }
+                    },
+              child: const Text('Bewaren'),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}

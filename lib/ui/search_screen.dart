@@ -10,6 +10,7 @@ import 'common.dart';
 import 'doc_thumb.dart';
 import 'dossiers.dart';
 import 'recording.dart';
+import 'follow_ups.dart';
 import 'meeting_screen.dart';
 import 'remarks.dart';
 import 'theme.dart';
@@ -57,7 +58,7 @@ class _SearchScreenState extends State<SearchScreen> {
     final spoken = c.searchSpoken(_q.text, filter);
     final searching = _q.text.trim().isNotEmpty || filter.isActive;
     final narrow = MediaQuery.sizeOf(context).width < 600;
-    final typeMenu = _MenuChip<SearchType?>(
+    final typeMenu = MenuChip<SearchType?>(
       icon: Icons.filter_list,
       label: _types.firstWhere((t) => t.$1 == _type).$2,
       active: _type != null,
@@ -68,7 +69,7 @@ class _SearchScreenState extends State<SearchScreen> {
       }),
     );
     final filters = <Widget>[
-      _MenuChip<String?>(
+      MenuChip<String?>(
         icon: Icons.groups_outlined,
         label: c.gremium(_gremium)?.name ?? 'Elk gremium',
         active: _gremium != null,
@@ -78,7 +79,7 @@ class _SearchScreenState extends State<SearchScreen> {
         ],
         onPick: (g) => setState(() => _gremium = g),
       ),
-      _MenuChip<DocKind?>(
+      MenuChip<DocKind?>(
         icon: Icons.description_outlined,
         label: _kind == null ? 'Elke soort stuk' : docKindLabel(_kind!),
         active: _kind != null,
@@ -160,7 +161,10 @@ class _SearchScreenState extends State<SearchScreen> {
                       Wrap(spacing: 8, runSpacing: 8, children: filters),
                     ],
                     const SizedBox(height: 12),
-                    if (!searching) const DossierList(),
+                    if (!searching) ...[
+                      const DossierList(),
+                      const FollowUpsEntry(),
+                    ],
                     if (searching &&
                         hits.isEmpty &&
                         remarks.isEmpty &&
@@ -212,6 +216,7 @@ class _SearchScreenState extends State<SearchScreen> {
     (SearchType.agendapunt, 'Agendapunten'),
     (SearchType.stuk, 'Stukken'),
     (SearchType.dossier, 'Dossiers'),
+    (SearchType.toezegging, 'Toezeggingen'),
     (SearchType.opmerking, 'Reacties'),
     (SearchType.gesproken, 'Gesproken'),
   ];
@@ -229,37 +234,6 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 }
 
-class _MenuChip<T> extends StatelessWidget {
-  const _MenuChip({
-    required this.icon,
-    required this.label,
-    required this.active,
-    required this.options,
-    required this.onPick,
-  });
-  final IconData icon;
-  final String label;
-  final bool active;
-  final List<(T, String)> options;
-  final void Function(T) onPick;
-
-  @override
-  Widget build(BuildContext context) => MenuAnchor(
-        menuChildren: [
-          for (final (v, l) in options)
-            MenuItemButton(onPressed: () => onPick(v), child: Text(l)),
-        ],
-        builder: (context, controller, _) => FilterChip(
-          avatar: Icon(icon, size: 18),
-          label: Text(label),
-          selected: active,
-          showCheckmark: false,
-          onSelected: (_) =>
-              controller.isOpen ? controller.close() : controller.open(),
-        ),
-      );
-}
-
 class _Hit extends StatelessWidget {
   const _Hit({required this.r});
   final Resource r;
@@ -268,6 +242,7 @@ class _Hit extends StatelessWidget {
     final c = context.council;
     final name = r.getString(Props.name) ?? '';
     if (r.isA(OmClass.dossier)) return DossierTile(dossier: Dossier(r));
+    if (r.isA(OmClass.commitment)) return FollowUpTile(followUp: FollowUp(r));
     final (icon, kind, open) = switch (r) {
       _ when r.isA(AtomicNs.meeting) => (
           Icons.event_outlined,
