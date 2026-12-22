@@ -8,6 +8,7 @@ import '../data/listing.dart';
 import '../data/models.dart';
 import '../data/rights.dart';
 import 'agenda_item_screen.dart';
+import 'clerk_log.dart';
 import 'common.dart';
 import 'document_screen.dart';
 import 'manage.dart';
@@ -91,6 +92,9 @@ class OverviewsCard extends StatelessWidget {
                 'Geheimhouding',
                 'Wat geheim is, waarom en tot wanneer',
                 SecrecyRegisterScreen.route),
+          if (context.clerk)
+            tile(Icons.history, 'Logboek',
+                'Wie wat heeft gewijzigd, en wanneer', ClerkLogScreen.route),
           if (context.clerk)
             tile(
                 Icons.ios_share,

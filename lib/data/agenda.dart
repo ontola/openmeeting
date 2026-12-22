@@ -150,6 +150,8 @@ extension AgendaWork on Council {
     }
     _all.remove(from);
     await f.r.destroy();
+    await _log('Agendapunt samengevoegd',
+        about: into, name: f.name, detail: 'met: ${t.name}');
     _notify();
     await _renumber(m.subject);
   }

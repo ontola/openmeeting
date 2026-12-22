@@ -216,6 +216,13 @@ extension People on Council {
       ('Account', agentOf(m) ?? 'nog niet gekoppeld', null),
       for (final g in gremia)
         if (g.members.contains(member)) ('Lid van', g.name, null),
+      for (final e in clerkLog)
+        if (e.by == member || e.about == member)
+          (
+            'Logboek',
+            [e.name, if (e.about != member) e.aboutName].join(': '),
+            e.at
+          ),
       ...votes,
       for (final r in _all.values) ...[
         if (r.getLinks(OmProp.submitters).contains(member))

@@ -18,6 +18,7 @@ import 'version_map.dart';
 
 part 'agenda.dart';
 part 'calendar_items.dart';
+part 'clerk_log.dart';
 part 'doc_versions.dart';
 part 'dossiers.dart';
 part 'follow_ups.dart';
@@ -1379,14 +1380,12 @@ class Council extends ChangeNotifier {
   Future<Resource> _create(
       String parent, String cls, Map<String, Object> props) async {
     final r = store.newResource(parent: parent, isA: [cls], props: props);
-    await r.save();
-    _all[r.subject] = r;
-    _notify();
+    await _save(r);
     return r;
   }
 
   Future<void> _save(Resource r) async {
-    await r.save();
+    await _saveLogged(r);
     _all[r.subject] = r;
     _notify();
   }
@@ -1767,6 +1766,9 @@ class Council extends ChangeNotifier {
   ///
   /// A document that is also on another agenda stays, and moves there.
   Future<void> deleteTree(String subject) async {
+    final top = _all[subject];
+    final kind = top == null ? null : _logKind(top);
+    final name = top == null ? '' : _logName(top);
     await _keepLinkedDocs(subject);
     final under = <String>[];
     void collect(String parent) {
@@ -1807,6 +1809,9 @@ class Council extends ChangeNotifier {
     for (final s in [...under, subject]) {
       final r = _all.remove(s);
       if (r != null) await r.destroy();
+    }
+    if (kind != null) {
+      await _log('$kind verwijderd', about: subject, name: name);
     }
     await _readRemarks();
     _notify();
@@ -2419,6 +2424,7 @@ class Council extends ChangeNotifier {
     await g.save();
     _all[g.subject] = g;
     await _grant(drive.subject, const [], members);
+    await _logNew(g, 'Geheim gremium');
     return g.subject;
   }
 
@@ -2483,6 +2489,7 @@ class Council extends ChangeNotifier {
     for (final i in under) {
       for (final d in docs(i.subject, withHeld: true, linked: false)) {
         await _place(d, readers: readers);
+        if (secrecy == Secrecy.geheim) await _logReaders(d.subject);
       }
     }
   }
@@ -2498,6 +2505,7 @@ class Council extends ChangeNotifier {
     await _save(r);
     await _closeSecrecy(r);
     await _place(Doc(r), readers: readers);
+    if (secrecy == Secrecy.geheim) await _logReaders(doc);
   }
 
   /// The agents that may read a geheim document on [item] by default.
@@ -2697,6 +2705,9 @@ class Council extends ChangeNotifier {
   }
 
   Future<void> _applying = Future.value();
+
+  /// The log entry being written, if any (see [ClerkLog]).
+  Future<void>? _logging;
 
   Future<int> _applyRights() async {
     final clerk = isClerk;

@@ -16,6 +16,7 @@ import 'package:openmeeting/data/models.dart';
 import 'package:openmeeting/data/recent_searches.dart';
 import 'package:openmeeting/data/ns.dart';
 import 'package:openmeeting/data/seed.dart';
+import 'package:openmeeting/ui/clerk_log.dart';
 import 'package:openmeeting/ui/council_settings.dart';
 import 'package:openmeeting/ui/saved_docs.dart';
 import 'package:openmeeting/ui/agenda_item_screen.dart';
@@ -375,6 +376,11 @@ void screenTests({required bool fits}) {
       viewAsClerk.value = true;
       await t.runAsync(secret);
       await push(t, SecrecyRegisterScreen.route());
+    },
+    'Logboek': (t) async {
+      viewAsClerk.value = true;
+      await t.runAsync(secret);
+      await push(t, ClerkLogScreen.route());
     },
     'Geheimhouding vastleggen': (t) async {
       viewAsClerk.value = true;

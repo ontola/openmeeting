@@ -46,6 +46,8 @@ Website: **[openmeeting.eu](https://openmeeting.eu)** · Demo aanvragen: [info@o
   blijft een besluit.
 - **Beheer** (griffie): leden, fracties en gremia toevoegen, wijzigen, blokkeren
   en verwijderen, en per persoon zien wat er is vastgelegd.
+- **Logboek** (griffie): wie wat heeft gewijzigd en wanneer, doorzoekbaar en op
+  te slaan als bestand.
 - **Export**: alles wat openbaar is als tabellen (CSV), JSON of XML.
 - **Kalender**: ook aankondigingen en evenementen, met aan- en afmelden. Een
   bijeenkomst zet je met een agendabestand in je eigen agenda.

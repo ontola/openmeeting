@@ -56,6 +56,9 @@ abstract final class OmClass {
   /// Why a meeting, agenda item or document is geheim, for the register.
   static const secrecyRecord = '${_c}Geheimhouding';
 
+  /// Something a clerk did, for the log.
+  static const logEntry = '${_c}Logregel';
+
   /// A video or audio registration of a meeting (ORI `Recording`), under
   /// that meeting. The media stay at the supplier; we keep the URLs, the
   /// chapters per agenda item and the transcript.
@@ -261,6 +264,9 @@ abstract final class OmProp {
   static const body = '${_p}body';
   static const author = '${_p}author';
   static const postedAt = '${_p}postedAt';
+
+  /// On a log entry: what it is about, as it was called then.
+  static const aboutName = '${_p}aboutName';
 
   // Annotaties: a Canvas with [about] (the document), [page] and [author].
   static const page = '${_p}page';

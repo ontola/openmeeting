@@ -654,6 +654,33 @@
     "https://atomicdata.dev/properties/shortname": "geheimhouding"
   },
   {
+    "@id": "https://openmeeting.nl/ns/properties/aboutName",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/string",
+    "https://atomicdata.dev/properties/description": "Hoe het onderwerp van een logregel toen heette.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "about-name"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/classes/Logregel",
+    "https://atomicdata.dev/properties/description": "Iets wat de griffie heeft gedaan, voor het logboek.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Class"
+    ],
+    "https://atomicdata.dev/properties/requires": [
+      "https://atomicdata.dev/properties/name",
+      "https://openmeeting.nl/ns/properties/author",
+      "https://openmeeting.nl/ns/properties/postedAt"
+    ],
+    "https://atomicdata.dev/properties/recommends": [
+      "https://openmeeting.nl/ns/properties/about",
+      "https://openmeeting.nl/ns/properties/aboutName",
+      "https://atomicdata.dev/properties/description"
+    ],
+    "https://atomicdata.dev/properties/shortname": "logregel"
+  },
+  {
     "@id": "https://openmeeting.nl/ns/properties/conceptDrive",
     "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/atomicURL",
     "https://atomicdata.dev/properties/description": "Op de gemeente-drive: de drive met vergaderingen die nog niet gepubliceerd zijn, alleen leesbaar voor de griffie.",
