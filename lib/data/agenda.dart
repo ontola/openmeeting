@@ -88,8 +88,9 @@ extension AgendaWork on Council {
     }
     String join(String a, String b) =>
         a == b ? a : [a, b].where((s) => s.isNotEmpty).join('\n\n');
-    final moving = docs(from);
-    var docAt = docs(into).fold(0, (n, d) => math.max(n, d.sortOrder + 1));
+    final moving = docs(from, withHeld: true);
+    var docAt = docs(into, withHeld: true)
+        .fold(0, (n, d) => math.max(n, d.sortOrder + 1));
     var subAt = _of(OmClass.agendaItem)
         .where((r) => r.getLink(Props.parent) == into)
         .fold(0, (n, r) => math.max(n, AgendaItem(r).sortOrder + 1));

@@ -788,6 +788,8 @@ Future<void> showDocEditor(BuildContext context,
   final url = TextEditingController(text: doc?.url);
   final had = doc == null ? null : c.fileOf(doc);
   var kind = doc?.kind ?? DocKind.voorstel;
+  var held = doc?.heldBack ?? false;
+  final onConcept = c.isConcept(item);
   PickedFile? file;
   String? pickError;
   final ok = await showDialog<bool>(
@@ -879,6 +881,18 @@ Future<void> showDocEditor(BuildContext context,
                           labelText: 'Of een link', hintText: 'https://'),
                     ),
                   ],
+                  if (doc == null) ...[
+                    const SizedBox(height: 8),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Nog concept'),
+                      subtitle: Text(onConcept
+                          ? 'Blijft bij de griffie als je de agenda publiceert'
+                          : 'Alleen de griffie ziet het stuk'),
+                      value: held,
+                      onChanged: (v) => setState(() => held = v),
+                    ),
+                  ],
                 ]),
           ),
           actions: [
@@ -901,6 +915,7 @@ Future<void> showDocEditor(BuildContext context,
               name: name.text,
               kind: kind,
               url: file == null ? url.text : '',
+              heldBack: held,
               file: file)
           : c.updateDoc(doc.subject,
               name: name.text,
@@ -929,6 +944,37 @@ Future<void> addManyDocs(BuildContext context, {required String item}) async {
   }
 }
 
+/// Asks which agenda item of its meeting [doc] goes to, or to the meeting
+/// itself when it is not on the agenda.
+Future<void> _moveDocTo(BuildContext context, Doc doc) async {
+  final c = context.council;
+  final m = c.meetingOfDoc(doc);
+  if (m == null) return;
+  final now = doc.agendaItem;
+  final target = await showDialog<String>(
+    context: context,
+    builder: (context) => SimpleDialog(
+      title: const Text('Waar hoort dit stuk bij?'),
+      children: [
+        for (final (subject, label) in [
+          for (final i in c.agenda(m.subject))
+            (i.subject, '${i.number}. ${i.name}'),
+          (m.subject, 'De vergadering, zonder agendapunt'),
+        ])
+          ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+            title: Text(label),
+            selected: subject == now,
+            trailing: subject == now ? const Icon(Icons.check) : null,
+            onTap: () => Navigator.pop(context, subject),
+          ),
+      ],
+    ),
+  );
+  if (target == null || target == now || !context.mounted) return;
+  await act(context, () => c.moveDocTo(doc.subject, target));
+}
+
 /// The clerk's menu on a document in the list of its agenda item.
 class DocMenu extends StatelessWidget {
   const DocMenu({super.key, required this.doc});
@@ -947,6 +993,25 @@ class DocMenu extends StatelessWidget {
               showDocEditor(context, item: doc.agendaItem ?? '', doc: doc),
           child: const ListTile(
               leading: Icon(Icons.edit_outlined), title: Text('Bewerken')),
+        ),
+        if (doc.heldBack || c.holdBlocked(doc.subject) == null)
+          PopupMenuItem(
+            value: () =>
+                act(context, () => c.setHeldBack(doc.subject, !doc.heldBack)),
+            child: ListTile(
+                leading: Icon(
+                    doc.heldBack ? Icons.publish_outlined : Icons.edit_note),
+                title: Text(doc.heldBack
+                    ? (c.isConcept(doc.agendaItem)
+                        ? 'Meepubliceren met de agenda'
+                        : 'Publiceren')
+                    : 'Nog concept houden')),
+          ),
+        PopupMenuItem(
+          value: () => _moveDocTo(context, doc),
+          child: const ListTile(
+              leading: Icon(Icons.drive_file_move_outline),
+              title: Text('Naar ander agendapunt')),
         ),
         PopupMenuItem(
           value: () => act(context, () => c.moveDoc(doc.subject, -1)),

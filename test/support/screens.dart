@@ -275,6 +275,30 @@ void screenTests({required bool fits}) {
       showDocEditor(top(t), item: voted.agendaItem!).ignore();
       await t.pumpAndSettle(_step);
     },
+    'Stuk verplaatsen': (t) async {
+      viewAsClerk.value = true;
+      await push(t, AgendaItemScreen.route(voted.agendaItem!));
+      await tap(t, find.byTooltip('Stuk beheren'));
+      await tap(t, find.text('Naar ander agendapunt'));
+    },
+    'Stukken zonder agendapunt': (t) async {
+      viewAsClerk.value = true;
+      final m = c.meetingOfDoc(voted)!.subject;
+      // The fits test opens it twice.
+      await t.runAsync(() async {
+        if (c.docs(m, withHeld: true).isNotEmpty) return;
+        await c.addDoc(m, name: 'Presentatie', heldBack: true);
+        await c.addDoc(voted.agendaItem!, name: 'Memo', heldBack: true);
+      });
+      await push(t, MeetingScreen.route(m));
+      await t.scrollUntilVisible(find.text('Presentatie'), 200,
+          scrollable: find
+              .descendant(
+                  of: find.byType(MeetingScreen),
+                  matching: find.byType(Scrollable))
+              .first);
+      await t.pumpAndSettle(_step);
+    },
     'Vergaderreeks': (t) async {
       final m = c.meeting(await concept(t))!;
       await t

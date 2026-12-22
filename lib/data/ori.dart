@@ -19,6 +19,17 @@ abstract final class Ori {
   /// A meeting with its agenda and documents, as an ORI `Meeting` entity.
   static Map<String, Object?> meeting(Council c, Meeting m) {
     final gremium = c.gremium(m.gremium);
+    List<Map<String, Object?>> documents(String of) => [
+          for (final d in c.docs(of))
+            if (c.isPublic(d.r))
+              {
+                'id': idOf(d),
+                'name': d.name,
+                'classification': d.kind.name,
+                if (d.url.isNotEmpty) 'original_url': d.url,
+              }
+        ];
+    final loose = documents(m.subject);
     Map<String, Object?> item(AgendaItem i) => {
           'id': idOf(i),
           if (c.resource(i.parent)?.isA(OmClass.agendaItem) ?? false)
@@ -29,16 +40,7 @@ abstract final class Ori {
           'order': i.sortOrder,
           'is_heading': i.kind == ItemKind.kop,
           if (i.kind == ItemKind.hamerstuk) 'classification': 'hamerstuk',
-          'documents': [
-            for (final d in c.docs(i.subject))
-              if (c.isPublic(d.r))
-                {
-                  'id': idOf(d),
-                  'name': d.name,
-                  'classification': d.kind.name,
-                  if (d.url.isNotEmpty) 'original_url': d.url,
-                }
-          ],
+          'documents': documents(i.subject),
         };
     return {
       'id': idOf(m),
@@ -58,6 +60,7 @@ abstract final class Ori {
         for (final i in c.agenda(m.subject))
           if (c.isPublic(i.r)) item(i)
       ],
+      if (loose.isNotEmpty) 'documents': loose,
       'recordings': [
         for (final r
             in c.isPublic(m.r) ? c.recordings(m.subject) : const <Recording>[])

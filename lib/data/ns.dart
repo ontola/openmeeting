@@ -125,6 +125,10 @@ abstract final class OmProp {
   /// in the [conceptDrive]; this only says since when it is not.
   static const publishedAt = '${_p}publishedAt';
 
+  /// On a document: the clerk keeps it back. It stays in the [conceptDrive]
+  /// when its meeting is published, until it is published by itself.
+  static const heldBack = '${_p}heldBack';
+
   // Agendapunt
   static const itemNumber = '${_p}itemNumber';
   static const itemKind = '${_p}itemKind';

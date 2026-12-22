@@ -190,9 +190,7 @@ class MeetingTile extends StatelessWidget {
     final c = context.council;
     final om = context.om;
     final g = c.gremium(meeting.gremium);
-    final docs = [
-      for (final i in c.agenda(meeting.subject)) ...c.docs(i.subject)
-    ].length;
+    final docs = c.meetingDocs(meeting.subject).length;
     return Semantics(
         button: true,
         child: InkWell(

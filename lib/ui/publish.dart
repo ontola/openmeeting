@@ -57,8 +57,8 @@ String gapLabel(Gap g) => switch (g.kind) {
       GapKind.agenda => 'De agenda is nog leeg',
       GapKind.documents =>
         'Geen stukken bij ${g.item!.number}. ${g.item!.name}',
-      GapKind.file =>
-        '"${g.doc!.name}" heeft nog geen bestand (${g.item!.number}. ${g.item!.name})',
+      GapKind.file => '"${g.doc!.name}" heeft nog geen bestand'
+          '${g.item == null ? '' : ' (${g.item!.number}. ${g.item!.name})'}',
     };
 
 /// The check before publishing [meeting]: what is missing, and who will see
@@ -119,9 +119,9 @@ class _PublishDialog extends StatelessWidget {
     final g = c.gremium(m.gremium);
     final secret = g?.secret ?? false;
     final gaps = c.gaps(meeting);
-    final docs = [
-      for (final i in c.agenda(meeting)) ...c.docs(i.subject),
-    ];
+    final all = c.meetingDocs(meeting);
+    final docs = all.where((d) => !d.heldBack).toList();
+    final held = all.length - docs.length;
     final closed =
         docs.where((d) => c.secrecyOfDoc(d) != Secrecy.openbaar).length;
     return AlertDialog(
@@ -142,6 +142,13 @@ class _PublishDialog extends StatelessWidget {
             Text(closed == 1
                 ? '1 stuk is besloten of geheim en blijft dat.'
                 : '$closed stukken zijn besloten of geheim en blijven dat.'),
+          ],
+          if (held > 0) ...[
+            const SizedBox(height: 8),
+            Text(held == 1
+                ? '1 stuk blijft nog concept: dat ziet alleen de griffie.'
+                : '$held stukken blijven nog concept: die ziet alleen de '
+                    'griffie.'),
           ],
           const SizedBox(height: 16),
           if (gaps.isEmpty)

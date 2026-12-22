@@ -285,8 +285,13 @@ class Doc extends View {
   int get pages => View._int(r.get(OmProp.pages)) ?? 0;
   Secrecy get secrecy => secrecyOf(this);
 
-  /// The agenda item: the parent, or for a confidential document the item it
-  /// is linked to.
+  /// The clerk keeps it back: only they read it, also on a published agenda.
+  bool get heldBack =>
+      switch (r.get(OmProp.heldBack)) { BooleanValue b => b.value, _ => false };
+
+  /// What it is a document of: the parent, or for one in a drive of its own
+  /// (besloten, geheim, held back) what it is linked to. An agenda item, or
+  /// the meeting itself when it is not on the agenda.
   String? get agendaItem => link(OmProp.agendaItem) ?? parent;
 }
 

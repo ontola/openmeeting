@@ -303,7 +303,7 @@
   },
   {
     "@id": "https://openmeeting.nl/ns/classes/Stuk",
-    "https://atomicdata.dev/properties/description": "Een vergaderstuk bij een agendapunt (ODS InformatieObject, ORI Document).",
+    "https://atomicdata.dev/properties/description": "Een vergaderstuk bij een agendapunt of een vergadering (ODS InformatieObject, ORI Document).",
     "https://atomicdata.dev/properties/isA": [
       "https://atomicdata.dev/classes/Class"
     ],
@@ -383,7 +383,7 @@
   {
     "@id": "https://openmeeting.nl/ns/properties/agendaItem",
     "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/atomicURL",
-    "https://atomicdata.dev/properties/description": "Het agendapunt van een vertrouwelijk stuk.",
+    "https://atomicdata.dev/properties/description": "Waar een stuk in een eigen drive (vertrouwelijk of nog niet gepubliceerd) bij hoort: het agendapunt, of de vergadering zelf.",
     "https://atomicdata.dev/properties/isA": [
       "https://atomicdata.dev/classes/Property"
     ],
@@ -478,6 +478,15 @@
       "https://atomicdata.dev/classes/Property"
     ],
     "https://atomicdata.dev/properties/shortname": "merged-from"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/heldBack",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/boolean",
+    "https://atomicdata.dev/properties/description": "Een stuk dat de griffie nog niet publiceert, ook als de agenda al gepubliceerd is.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "held-back"
   },
   {
     "@id": "https://openmeeting.nl/ns/properties/conceptDrive",

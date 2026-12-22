@@ -47,7 +47,7 @@ class AgendaItemPane extends StatelessWidget {
     if (i == null) {
       return const Center(child: Text('Dit agendapunt bestaat niet meer.'));
     }
-    final docs = c.docs(i.subject);
+    final docs = c.docs(i.subject, withHeld: context.clerk);
     final drafts = c.draftsOf(i.subject);
 
     return ListView(
@@ -197,6 +197,8 @@ class DocRow extends StatelessWidget {
                   '${docKindLabel(doc.kind)}${doc.pages > 0 ? ' · ${doc.pages} blz.' : ''}'),
               if (c.secrecyOfDoc(doc) != Secrecy.openbaar)
                 SecrecyTag(c.secrecyOfDoc(doc)),
+              if (doc.heldBack)
+                Tag('Concept', icon: Icons.edit_note, color: om.mineInk),
               if (context.clerk && !c.hasContent(doc))
                 Tag('Nog geen bestand',
                     icon: Icons.hourglass_empty, color: om.mineInk),

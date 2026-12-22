@@ -482,19 +482,46 @@ class Council extends ChangeNotifier {
 
   /// The documents of [item]: the ones under it, and the besloten or geheim
   /// ones in the confidential drive that link to it.
-  List<Doc> docs(String item) => _sorted(_of(OmClass.document)
-      .where((r) =>
-          (r.getLink(OmProp.agendaItem) ?? r.getLink(Props.parent)) == item)
-      .map(Doc.new));
+  /// [item] can also be a meeting: the documents that are not on its agenda.
+  ///
+  /// What the clerk holds back on a published agenda is only there [withHeld],
+  /// so no list or export shows it by accident.
+  List<Doc> docs(String item, {bool withHeld = false}) {
+    final all = withHeld || isConcept(item);
+    return _sorted(_of(OmClass.document)
+        .where((r) =>
+            (r.getLink(OmProp.agendaItem) ?? r.getLink(Props.parent)) == item)
+        .map(Doc.new)
+        .where((d) => all || !d.heldBack));
+  }
+
+  /// Every document of [meeting]: its own and those on its agenda.
+  List<Doc> meetingDocs(String meeting, {bool withHeld = false}) => [
+        ...docs(meeting, withHeld: withHeld),
+        for (final i in agenda(meeting)) ...docs(i.subject, withHeld: withHeld),
+      ];
+
+  /// The meeting [doc] belongs to, on its agenda or not.
+  Meeting? meetingOfDoc(Doc doc) {
+    final i = item(doc.agendaItem);
+    return i == null ? meeting(doc.agendaItem) : meetingOf(i);
+  }
 
   /// The secrecy that applies to [doc]: its own, or its item's when that is
   /// stricter (a document on a besloten item is besloten).
   Secrecy secrecyOfDoc(Doc doc) {
     if (secretGremiumOf(doc.subject) != null) return Secrecy.geheim;
-    final item = this.item(doc.agendaItem);
-    return item == null
-        ? doc.secrecy
-        : stricter(doc.secrecy, secrecyOfItem(item));
+    return stricter(doc.secrecy, _secrecyAt(doc.agendaItem));
+  }
+
+  /// The secrecy a document gets from [subject], an agenda item or a meeting.
+  Secrecy _secrecyAt(String? subject) {
+    final i = item(subject), m = meeting(subject);
+    return i != null
+        ? secrecyOfItem(i)
+        : m != null
+            ? secrecyOfMeeting(m)
+            : Secrecy.openbaar;
   }
 
   /// The secrecy of [item]: the strictest of its own, that of the item it is
@@ -1078,10 +1105,7 @@ class Council extends ChangeNotifier {
   Meeting? _meetingFor(Resource r) {
     if (r.isA(AtomicNs.meeting)) return Meeting(r);
     if (r.isA(OmClass.agendaItem)) return meetingOf(AgendaItem(r));
-    if (r.isA(OmClass.document)) {
-      final i = item(Doc(r).agendaItem);
-      return i == null ? null : meetingOf(i);
-    }
+    if (r.isA(OmClass.document)) return meetingOfDoc(Doc(r));
     if (r.isA(OmClass.commitment)) {
       return meetingOf(AgendaItem(r));
     }
@@ -1327,9 +1351,7 @@ class Council extends ChangeNotifier {
   /// never readable for more people; the others come along.
   Future<void> _rehome(Resource meeting, String home) async {
     final to = _levelOf(driveOf(home) ?? home);
-    final all = [
-      for (final i in agenda(meeting.subject)) ...docs(i.subject),
-    ];
+    final all = meetingDocs(meeting.subject, withHeld: true);
     for (final d in all) {
       await _place(d, within: to);
     }
@@ -1476,6 +1498,8 @@ class Council extends ChangeNotifier {
         for (final d in docs(i.subject))
           if (!hasContent(d)) Gap(GapKind.file, item: i, doc: d),
       ],
+      for (final d in docs(meeting))
+        if (!hasContent(d)) Gap(GapKind.file, doc: d),
     ];
   }
 
@@ -1506,10 +1530,8 @@ class Council extends ChangeNotifier {
     if (m.state == MeetingState.ended) {
       return 'Deze vergadering is al gehouden.';
     }
-    for (final i in agenda(meeting)) {
-      if (docs(i.subject).any((d) => votes(d.subject).isNotEmpty)) {
-        return 'Er is al gestemd over een stuk op deze agenda.';
-      }
+    if (meetingDocs(meeting).any((d) => votes(d.subject).isNotEmpty)) {
+      return 'Er is al gestemd over een stuk op deze agenda.';
     }
     return null;
   }
@@ -1524,6 +1546,46 @@ class Council extends ChangeNotifier {
     final home = await _conceptDrive();
     r.remove(OmProp.publishedAt);
     await _rehome(r, home);
+  }
+
+  /// Why [doc] cannot be held back, or null when it can.
+  String? holdBlocked(String doc) {
+    final d = this.doc(doc);
+    if (d == null) return 'Dit stuk bestaat niet meer.';
+    if (votes(doc).isNotEmpty) return 'Er is al gestemd over dit stuk.';
+    if (meetingOfDoc(d)?.state == MeetingState.ended) {
+      return 'De vergadering is al gehouden.';
+    }
+    return null;
+  }
+
+  /// Holds [doc] back, so only the clerks read it, or with [held] false
+  /// publishes it to the readers of its place on the agenda. On a concept
+  /// meeting it says what stays behind when the meeting is published.
+  Future<void> setHeldBack(String doc, bool held) async {
+    final r = _all[doc];
+    if (r == null || Doc(r).heldBack == held) return;
+    final blocked = held ? holdBlocked(doc) : null;
+    if (blocked != null) throw StateError(blocked);
+    held ? r.set(OmProp.heldBack, true) : r.remove(OmProp.heldBack);
+    // Saved with the move, so it never lists before it can be read.
+    if (!await _place(Doc(r))) await _save(r);
+  }
+
+  /// Puts [doc] on [target], an agenda item or a meeting: a document that
+  /// came in before its item was on the agenda, or that has to go elsewhere.
+  Future<void> moveDocTo(String doc, String target) async {
+    final r = _all[doc];
+    if (r == null || Doc(r).agendaItem == target) return;
+    if (item(target) == null && meeting(target) == null) {
+      throw StateError('Dit agendapunt bestaat niet meer');
+    }
+    r.set(
+        Props.sortOrder,
+        docs(target, withHeld: true)
+            .fold<int>(0, (n, d) => math.max(n, d.sortOrder + 1)));
+    r.set(OmProp.agendaItem, LinkValue(target));
+    if (!await _place(Doc(r))) await _save(r);
   }
 
   /// Moves [r] under [parent], with everything below it. A move changes only
@@ -1727,15 +1789,18 @@ class Council extends ChangeNotifier {
     _notify();
   }
 
-  /// A new document on [item], with a link to its file or the file itself.
+  /// A new document on [item] (or on a meeting, without an agenda item), with
+  /// a link to its file or the file itself. With [heldBack] only the clerks
+  /// read it, from the start.
   /// Without a name it is called after the file.
   Future<String> addDoc(String item,
       {required String name,
       DocKind kind = DocKind.bijlage,
       String url = '',
       Secrecy secrecy = Secrecy.openbaar,
+      bool heldBack = false,
       PickedFile? file}) async {
-    final count = docs(item).length;
+    final count = docs(item, withHeld: true).length;
     final title = name.trim().isNotEmpty
         ? name.trim()
         : file != null && file.title.trim().isNotEmpty
@@ -1743,18 +1808,21 @@ class Council extends ChangeNotifier {
             : 'Stuk';
     // On a besloten item it is made in the besloten drive straight away:
     // under the item everyone could read it.
-    final on = this.item(item);
-    final level = on == null ? secrecy : stricter(secrecy, secrecyOfItem(on));
-    final apart = level.index > _levelOf(driveOf(item)).index;
+    final level = stricter(secrecy, _secrecyAt(item));
+    final held = heldBack && !isConcept(item);
+    final apart = held || level.index > _levelOf(driveOf(item)).index;
     final home = !apart
         ? item
-        : level == Secrecy.besloten
-            ? await _beslotenDrive()
-            : await _geheimDrive(defaultReaders(item));
+        : held
+            ? await _conceptDrive()
+            : level == Secrecy.besloten
+                ? await _beslotenDrive()
+                : await _geheimDrive(defaultReaders(item));
     final r = await _create(home, OmClass.document, {
       Props.name: title,
       if (apart) OmProp.agendaItem: LinkValue(item),
       if (secrecy != Secrecy.openbaar) OmProp.secrecy: secrecy.name,
+      if (heldBack) OmProp.heldBack: true,
       OmProp.docKind: kind.name,
       if (url.trim().isNotEmpty) OmProp.documentUrl: url.trim(),
       Props.sortOrder: count,
@@ -1797,7 +1865,7 @@ class Council extends ChangeNotifier {
     final d = this.doc(doc);
     final item = d?.agendaItem;
     if (d == null || item == null) return;
-    final list = docs(item);
+    final list = docs(item, withHeld: true);
     final at = list.indexOf(d), to = at + by;
     if (at < 0 || to < 0 || to >= list.length) return;
     list.insert(to, list.removeAt(at));
@@ -2069,7 +2137,9 @@ class Council extends ChangeNotifier {
   /// their own ballot.
   Future<Vote> openVote(String doc) async {
     if (isConcept(doc)) {
-      throw StateError('Publiceer eerst de vergadering');
+      throw StateError(_all[doc] != null && Doc(_all[doc]!).heldBack
+          ? 'Publiceer eerst het stuk'
+          : 'Publiceer eerst de vergadering');
     }
     final voters = [
       for (final m in votersOf(doc))
@@ -2266,7 +2336,7 @@ class Council extends ChangeNotifier {
           if (i.parent == item) i
     ];
     for (final i in under) {
-      for (final d in docs(i.subject)) {
+      for (final d in docs(i.subject, withHeld: true)) {
         await _place(d, readers: readers);
       }
     }
@@ -2287,7 +2357,8 @@ class Council extends ChangeNotifier {
   /// The agents that may read a geheim document on [item] by default.
   List<String> defaultReaders(String? item) {
     final i = this.item(item);
-    final g = i == null ? null : gremium(meetingOf(i)?.gremium);
+    final m = i == null ? meeting(item) : meetingOf(i);
+    final g = gremium(m?.gremium);
     return [
       for (final m in g?.members ?? const <String>[]) member(m)?.agent ?? m,
     ];
@@ -2298,25 +2369,30 @@ class Council extends ChangeNotifier {
   /// concept it stays under its item, whatever its secrecy: only the clerks
   /// read there, and in a besloten drive the council would already see it.
   /// With [within], the level of the drive the meeting is about to move to,
-  /// only what cannot come along is set apart.
-  Future<void> _place(Doc d, {List<String>? readers, Secrecy? within}) async {
+  /// only what cannot come along is set apart. What is held back goes to the
+  /// concept drive. Returns whether it moved, which also saves it.
+  Future<bool> _place(Doc d, {List<String>? readers, Secrecy? within}) async {
     final item = d.agendaItem;
-    if (item == null) return;
+    if (item == null) return false;
     final level = secrecyOfDoc(d);
     final r = d.r;
     final base = within ?? _levelOf(driveOf(item));
-    if (level.index <= base.index) {
-      if (within != null || r.getLink(Props.parent) == item) return;
+    final held = d.heldBack && (within != null || !isConcept(item));
+    if (!held && level.index <= base.index) {
+      if (within != null || r.getLink(Props.parent) == item) return false;
       r.remove(OmProp.agendaItem);
       await _moveTree(r, item);
-      return;
+      return true;
     }
-    final drive = level == Secrecy.besloten
-        ? await _beslotenDrive()
-        : await _geheimDrive(readers ?? defaultReaders(item));
-    if (r.getLink(Props.parent) == drive) return;
+    final drive = held
+        ? await _conceptDrive()
+        : level == Secrecy.besloten
+            ? await _beslotenDrive()
+            : await _geheimDrive(readers ?? defaultReaders(item));
+    if (r.getLink(Props.parent) == drive) return false;
     r.set(OmProp.agendaItem, LinkValue(item));
     await _moveTree(r, drive);
+    return true;
   }
 
   /// The drive for besloten documents, read by the clerks, the council

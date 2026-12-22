@@ -276,9 +276,8 @@ class _Hit extends StatelessWidget {
           Icons.description_outlined,
           [
             docKindLabel(Doc(r).kind),
-            if (c.item(Doc(r).agendaItem) case final i?)
-              if (c.meetingOf(i) case final m?)
-                '${m.name} ${fmtShortDay(m.startsAt)}',
+            if (c.meetingOfDoc(Doc(r)) case final m?)
+              '${m.name} ${fmtShortDay(m.startsAt)}',
           ].join(' · '),
           () => Navigator.of(context)
               .push(DocumentScreen.route(r.subject, page: match?.page ?? 1))

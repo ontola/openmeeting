@@ -65,7 +65,11 @@ class MyNotesScreen extends StatelessWidget {
         : r.isA(OmClass.agendaItem)
             ? AgendaItem(r)
             : null;
-    final m = item == null ? c.meeting(r.subject) : c.meetingOf(item);
+    final m = doc != null
+        ? c.meetingOfDoc(doc)
+        : item != null
+            ? c.meetingOf(item)
+            : c.meeting(r.subject);
     String many(int n, String one, String more) => '$n ${n == 1 ? one : more}';
     return ListTile(
       leading: Icon(

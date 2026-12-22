@@ -153,13 +153,16 @@ class _DocDetails extends StatelessWidget {
             child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (secrecy != Secrecy.openbaar) ...[
-                    Align(
-                        alignment: Alignment.centerLeft,
-                        child: SecrecyTag(secrecy)),
+                  if (secrecy != Secrecy.openbaar || d.heldBack) ...[
+                    Wrap(spacing: 6, runSpacing: 4, children: [
+                      if (d.heldBack)
+                        Tag('Concept',
+                            icon: Icons.edit_note, color: om.mineInk),
+                      if (secrecy != Secrecy.openbaar) SecrecyTag(secrecy),
+                    ]),
                     const SizedBox(height: 8),
                   ],
-                  _Where(item: item),
+                  _Where(item: item, meeting: c.meetingOfDoc(d)),
                   Heading(Text(d.name,
                       style: withText
                           ? Theme.of(context).textTheme.headlineSmall
@@ -283,16 +286,16 @@ class FileCard extends StatelessWidget {
 /// Where a document is: its meeting and agenda item, each a link, so a
 /// document found in search leads to the meeting.
 class _Where extends StatelessWidget {
-  const _Where({required this.item});
+  const _Where({required this.item, required this.meeting});
   final AgendaItem? item;
+  final Meeting? meeting;
 
   @override
   Widget build(BuildContext context) {
-    final c = context.council;
     final om = context.om;
     final i = item;
-    if (i == null) return const SizedBox.shrink();
-    final m = c.meetingOf(i);
+    final m = meeting;
+    if (i == null && m == null) return const SizedBox.shrink();
     final link =
         TextStyle(color: om.muted, fontSize: 14, fontWeight: FontWeight.w600);
     Widget crumb(String text, VoidCallback onTap) => Semantics(
@@ -319,13 +322,16 @@ class _Where extends StatelessWidget {
       if (m != null)
         crumb('${m.name}, ${fmtShortDay(m.startsAt)}',
             () => Navigator.of(context).push(MeetingScreen.route(m.subject))),
-      if (m != null)
+      if (m != null && i != null)
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4),
           child: Icon(Icons.chevron_right, size: 16, color: om.muted),
         ),
-      crumb('${i.number}. ${i.name}',
-          () => Navigator.of(context).push(AgendaItemScreen.route(i.subject))),
+      if (i != null)
+        crumb(
+            '${i.number}. ${i.name}',
+            () =>
+                Navigator.of(context).push(AgendaItemScreen.route(i.subject))),
     ]);
   }
 }

@@ -118,6 +118,8 @@ class _AgendaList extends StatelessWidget {
     final c = context.council;
     final om = context.om;
     final g = c.gremium(meeting.gremium);
+    // Not on the agenda, or not yet.
+    final loose = c.docs(meeting.subject, withHeld: context.clerk);
     // Each main item with its sub-items.
     final groups = <List<AgendaItem>>[];
     for (final i in items) {
@@ -272,6 +274,28 @@ class _AgendaList extends StatelessWidget {
               ],
             ]),
           ),
+          if (editing || loose.isNotEmpty) ...[
+            const SectionTitle('Stukken bij de vergadering'),
+            Card(
+              clipBehavior: Clip.antiAlias,
+              child: Column(children: [
+                for (final (n, d) in loose.indexed) ...[
+                  if (n > 0) const Divider(),
+                  DocRow(doc: d),
+                ],
+                if (editing) ...[
+                  if (loose.isNotEmpty) const Divider(),
+                  ListTile(
+                    leading: Icon(Icons.note_add_outlined, color: om.seal),
+                    title: Text('Stuk zonder agendapunt',
+                        style: TextStyle(
+                            color: om.seal, fontWeight: FontWeight.w700)),
+                    onTap: () => showDocEditor(context, item: meeting.subject),
+                  ),
+                ],
+              ]),
+            ),
+          ],
         ]);
   }
 }
@@ -301,7 +325,9 @@ class AgendaRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.council;
     final om = context.om;
-    final docs = c.docs(item.subject);
+    final all = c.docs(item.subject, withHeld: context.clerk);
+    final docs = all.where((d) => !d.heldBack).toList();
+    final held = all.length - docs.length;
     final openVotes = [
       for (final d in docs) ...c.votes(d.subject).where((v) => v.isOpen)
     ].length;
@@ -343,7 +369,7 @@ class AgendaRow extends StatelessWidget {
                                     heading ? FontWeight.w500 : FontWeight.w700,
                                 fontSize: 15,
                                 color: heading ? om.muted : om.ink)),
-                        if (docs.isNotEmpty ||
+                        if (all.isNotEmpty ||
                             watch != null ||
                             item.secrecy != Secrecy.openbaar ||
                             item.kind == ItemKind.hamerstuk ||
@@ -357,6 +383,9 @@ class AgendaRow extends StatelessWidget {
                             if (docs.isNotEmpty)
                               Tag('${docs.length} ${docs.length == 1 ? 'stuk' : 'stukken'}',
                                   icon: Icons.description_outlined),
+                            if (held > 0)
+                              Tag('$held concept',
+                                  icon: Icons.edit_note, color: om.mineInk),
                             if (openVotes > 0)
                               Tag('Stemming open',
                                   icon: Icons.how_to_vote_outlined,

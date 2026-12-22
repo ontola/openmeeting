@@ -242,4 +242,114 @@ void main() {
     await c.setDecisions({a: ''});
     expect(c.item(a)!.decision, isEmpty);
   });
+
+  group('a document held back', () {
+    late String m, i;
+    setUp(() async {
+      m = await concept();
+      i = await c.addItem(m, name: 'Grondaankoop');
+      await c.addDocs(i, [pdf('Voorstel.pdf'), pdf('Memo.pdf')]);
+    });
+    Doc memo() => c.docs(i, withHeld: true).last;
+
+    test('stays with the clerks when its agenda is published', () async {
+      await c.setHeldBack(memo().subject, true);
+      expect(c.docs(i), hasLength(2));
+      await c.publish(m);
+      expect(c.docs(i).map((d) => d.name), ['Voorstel']);
+      expect(memo().name, 'Memo');
+      expect(c.isConcept(memo().subject), isTrue);
+      expect(c.isPublic(memo().r), isFalse);
+      final concepts = c.driveOf(memo().subject);
+      for (final r in (await tree(memo().subject)).skip(1)) {
+        expect(c.driveOf(r.subject), concepts);
+        expect(r.getLink(AtomicNs.drive), isNot(drives.council));
+      }
+      final raadslid = await as('Pieter de Graaf');
+      expect(raadslid.docs(i, withHeld: true).map((d) => d.name), ['Voorstel']);
+      expect(raadslid.doc(memo().subject), isNull);
+      await expectLater(c.openVote(memo().subject), throwsStateError);
+
+      // Taken back to concept it is under its item again, still held.
+      await c.unpublish(m);
+      expect(memo().parent, i);
+      expect(memo().heldBack, isTrue);
+    });
+
+    test('is published by itself, where its secrecy says', () async {
+      await c.setHeldBack(memo().subject, true);
+      await c.publish(m);
+      await c.setHeldBack(memo().subject, false);
+      expect(c.driveOf(memo().subject), drives.council);
+      expect(memo().parent, i);
+      final raadslid = await as('Pieter de Graaf');
+      expect(raadslid.docs(i), hasLength(2));
+
+      await c.setHeldBack(memo().subject, true);
+      await c.setDocSecrecy(memo().subject, Secrecy.besloten);
+      expect(c.isConcept(memo().subject), isTrue);
+      await c.setHeldBack(memo().subject, false);
+      expect(c.driveOf(memo().subject),
+          c.resource(drives.council)!.getLink(OmProp.confidentialDrive));
+    });
+
+    test('added on a published agenda is never in the council drive', () async {
+      await c.publish(m);
+      final d = await c.addDoc(i,
+          name: '', heldBack: true, file: pdf('Nazending.pdf'));
+      expect(c.driveOf(d), isNot(drives.council));
+      expect(c.isConcept(d), isTrue);
+      expect(memo().name, 'Nazending');
+    });
+
+    test('not after a vote', () async {
+      await c.publish(m);
+      await c.openVote(memo().subject);
+      await expectLater(c.setHeldBack(memo().subject, true), throwsStateError);
+      expect(memo().heldBack, isFalse);
+    });
+  });
+
+  test('a document without an agenda item belongs to the meeting', () async {
+    final m = await concept();
+    final i = await c.addItem(m, name: 'Grondaankoop');
+    await c.addDoc(m, name: 'Presentatie', file: pdf('Presentatie.pdf'));
+    await c.addDoc(m,
+        name: 'Taxatie', secrecy: Secrecy.besloten, file: pdf('Taxatie.pdf'));
+    await c.publish(m);
+    expect(c.docs(m).map((d) => d.name), ['Presentatie', 'Taxatie']);
+    expect(c.agenda(m), hasLength(1));
+    final besloten =
+        c.resource(drives.council)!.getLink(OmProp.confidentialDrive);
+    final d = c.docs(m).first, taxatie = c.docs(m).last;
+    expect(c.driveOf(d.subject), drives.council);
+    expect(c.driveOf(taxatie.subject), besloten);
+    expect(c.meetingOfDoc(taxatie)!.subject, m);
+
+    // The whole meeting besloten: the document too.
+    await c.setMeetingSecrecy(m, Secrecy.besloten);
+    expect(c.secrecyOfDoc(d), Secrecy.besloten);
+    expect(c.driveOf(d.subject), besloten);
+    await c.setMeetingSecrecy(m, Secrecy.openbaar);
+
+    // Later both go on the agenda, each still where its readers are.
+    await c.moveDocTo(d.subject, i);
+    await c.moveDocTo(taxatie.subject, i);
+    expect(c.docs(m), isEmpty);
+    expect(c.docs(i).map((d) => d.name), ['Presentatie', 'Taxatie']);
+    expect(c.doc(d.subject)!.parent, i);
+    expect(c.driveOf(taxatie.subject), besloten);
+
+    // Onto a besloten item: out of the council drive.
+    final closed = await c.addItem(m, name: 'Gesloten deel');
+    await c.setItemSecrecy(closed, Secrecy.besloten);
+    await c.moveDocTo(d.subject, closed);
+    expect(c.driveOf(d.subject), besloten);
+    await c.moveDocTo(d.subject, m);
+    expect(c.driveOf(d.subject), drives.council);
+
+    await c.deleteTree(m);
+    expect(c.doc(d.subject), isNull);
+    expect(c.doc(taxatie.subject), isNull);
+  });
 }
