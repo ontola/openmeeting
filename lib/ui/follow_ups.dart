@@ -15,6 +15,7 @@ import 'planning.dart';
 import 'role.dart';
 import 'submissions.dart';
 import 'documents_list.dart';
+import 'export_screen.dart';
 import 'secrecy_register.dart';
 import 'theme.dart';
 import 'who.dart';
@@ -90,6 +91,12 @@ class OverviewsCard extends StatelessWidget {
                 'Geheimhouding',
                 'Wat geheim is, waarom en tot wanneer',
                 SecrecyRegisterScreen.route),
+          if (context.clerk)
+            tile(
+                Icons.ios_share,
+                'Gegevens exporteren',
+                'Alles wat openbaar is als CSV, JSON of XML',
+                ExportScreen.route),
         ]),
       ),
     ]);

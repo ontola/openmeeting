@@ -7,20 +7,13 @@ import '../data/models.dart';
 import '../data/rights.dart';
 import 'app.dart';
 import 'common.dart';
+import 'people_edit.dart';
 import 'theme.dart';
 
 /// The clerk's list of people: what each one is (griffie, raadslid, college,
 /// fractie, geen), whether they joined, and a join link to send them.
 class PeopleScreen extends StatelessWidget {
   const PeopleScreen({super.key});
-
-  static const _labels = {
-    MemberAccess.griffie: 'Griffie',
-    MemberAccess.raadslid: 'Raadslid',
-    MemberAccess.college: 'College',
-    MemberAccess.fractie: 'Fractielid',
-    MemberAccess.geen: 'Geen toegang',
-  };
 
   @override
   Widget build(BuildContext context) {
@@ -33,13 +26,23 @@ class PeopleScreen extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
           child: Text(
-              'Wat iemand is, bepaalt welke drives die kan lezen. Besloten stukken '
+              'Wat iemand is, bepaalt wat die kan lezen. Besloten stukken '
               'lezen griffie, raadsleden en college; fractieleden lezen wat '
               'openbaar is en hun eigen fractie.',
               style: TextStyle(color: om.muted)),
         ),
         if (config.putOnServer != null) _PutOnServer(config.putOnServer!),
+        AddTile(
+            icon: Icons.person_add_outlined,
+            label: 'Lid toevoegen',
+            onTap: () => Navigator.of(context).push(MemberEditor.route())),
         for (final m in c.members) _member(context, c, config, m),
+        const Padding(
+          padding: EdgeInsets.fromLTRB(16, 8, 16, 32),
+          child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [SectionTitle('Gremia en fracties'), GremiaCard()]),
+        ),
       ]),
     );
   }
@@ -57,11 +60,11 @@ class PeopleScreen extends StatelessWidget {
             value: c.accessOf(m),
             underline: const SizedBox.shrink(),
             onChanged: (a) {
-              if (a != null) c.setAccess(m.subject, a);
+              if (a != null) act(context, () => c.setAccess(m.subject, a));
             },
             items: [
               for (final a in MemberAccess.values)
-                DropdownMenuItem(value: a, child: Text(_labels[a]!)),
+                DropdownMenuItem(value: a, child: Text(accessLabels[a]!)),
             ],
           )),
       if (config.invite != null)
@@ -74,6 +77,7 @@ class PeopleScreen extends StatelessWidget {
     // Under the name when there is no room beside it.
     final below = MediaQuery.sizeOf(context).width < 360 * context.textScale;
     return ListTile(
+      onTap: () => Navigator.of(context).push(MemberEditor.route(m.subject)),
       title: Text(m.name),
       subtitle: below
           ? Column(

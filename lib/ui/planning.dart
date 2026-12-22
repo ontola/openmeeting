@@ -23,12 +23,24 @@ class LongTermScreen extends StatefulWidget {
   State<LongTermScreen> createState() => _LongTermScreenState();
 }
 
+enum _Order {
+  date('Op datum'),
+  kind('Op soort'),
+  status('Op status'),
+  who('Per persoon');
+
+  const _Order(this.label);
+  final String label;
+}
+
 class _LongTermScreenState extends State<LongTermScreen> {
   PlanLineKind? _kind;
   String? _gremium;
   String? _who;
   String? _dossier;
   int? _year;
+  PlanStatus? _status;
+  _Order _order = _Order.date;
 
   @override
   Widget build(BuildContext context) {
@@ -46,7 +58,8 @@ class _LongTermScreenState extends State<LongTermScreen> {
             (_dossier == null ||
                 l.dossiers.any(
                     (d) => d.subject == _dossier || d.parent == _dossier)) &&
-            (_year == null || l.when.year == _year))
+            (_year == null || l.when.year == _year) &&
+            (_status == null || l.status(now) == _status))
           l
     ];
     final gremia = {for (final l in all) l.gremium};
@@ -58,7 +71,13 @@ class _LongTermScreenState extends State<LongTermScreen> {
     final years = {for (final l in all) l.when.year}.toList()..sort();
     final groups = <String, List<PlanLine>>{};
     for (final l in shown) {
-      (groups[past(l) ? 'Eerder, nog open' : fmtMonth(l.when)] ??= []).add(l);
+      (groups[switch (_order) {
+        _Order.date => past(l) ? 'Eerder, nog open' : fmtMonth(l.when),
+        _Order.kind => l.kind.label,
+        _Order.status => l.status(now).label,
+        _Order.who => c.member(l.responsible)?.name ?? 'Niemand ingevuld',
+      }] ??= [])
+          .add(l);
     }
     return Scaffold(
       appBar: AppBar(title: const Text('Langetermijnagenda'), actions: [
@@ -66,7 +85,8 @@ class _LongTermScreenState extends State<LongTermScreen> {
           name: 'langetermijnagenda',
           rows: () => [
             const [
-              'Wanneer', 'Soort', 'Onderwerp', 'Gremium', 'Wie', 'Dossier' //
+              'Wanneer', 'Soort', 'Onderwerp', 'Status', 'Gremium', 'Wie', //
+              'Dossier'
             ],
             for (final l in shown)
               if (c.exportable(l.view.r))
@@ -74,6 +94,7 @@ class _LongTermScreenState extends State<LongTermScreen> {
                   _when(l),
                   _label(l),
                   l.view.name,
+                  l.status(now).label,
                   c.gremium(l.gremium)?.name ?? '',
                   c.member(l.responsible)?.name ?? '',
                   [for (final d in l.dossiers) d.name].join(', '),
@@ -104,6 +125,23 @@ class _LongTermScreenState extends State<LongTermScreen> {
                       for (final k in PlanLineKind.values) (k, k.label),
                     ],
                     onPick: (k) => setState(() => _kind = k),
+                  ),
+                  MenuChip<PlanStatus?>(
+                    icon: Icons.checklist,
+                    label: _status?.label ?? 'Elke status',
+                    active: _status != null,
+                    options: [
+                      (null, 'Elke status'),
+                      for (final s in PlanStatus.values) (s, s.label),
+                    ],
+                    onPick: (s) => setState(() => _status = s),
+                  ),
+                  MenuChip<_Order>(
+                    icon: Icons.sort,
+                    label: _order.label,
+                    active: false,
+                    options: [for (final o in _Order.values) (o, o.label)],
+                    onPick: (o) => setState(() => _order = o),
                   ),
                   MenuChip<int?>(
                     icon: Icons.date_range,

@@ -30,7 +30,9 @@ import 'package:openmeeting/ui/meeting_screen.dart';
 import 'package:openmeeting/ui/meldingen_screen.dart';
 import 'package:openmeeting/ui/calendar_view.dart';
 import 'package:openmeeting/ui/documents_list.dart';
+import 'package:openmeeting/ui/export_screen.dart';
 import 'package:openmeeting/ui/my_notes.dart';
+import 'package:openmeeting/ui/people_edit.dart';
 import 'package:openmeeting/ui/secrecy_register.dart';
 import 'package:openmeeting/ui/who.dart';
 import 'package:openmeeting/ui/participants.dart';
@@ -329,6 +331,14 @@ void screenTests({required bool fits}) {
       final m = (await t.runAsync(event))!;
       await push(t, MeetingEditor.route(m));
     },
+    'Nieuw lid': (t) => push(t, MemberEditor.route()),
+    'Lid bewerken': (t) => push(t, MemberEditor.route(c.drives.me)),
+    'Persoonsgegevens': (t) => push(t, PersonalDataScreen.route(c.drives.me)),
+    'Gremium toevoegen': (t) async {
+      editGremium(top(t)).ignore();
+      await t.pumpAndSettle(_step);
+    },
+    'Gegevens exporteren': (t) => push(t, ExportScreen.route()),
     'Wie is wie': (t) => push(t, WhoScreen.route()),
     'Profiel': (t) => push(t, ProfileScreen.ofMember(c.drives.me)),
     'Stemgedrag fractie': (t) => push(t, ProfileScreen.ofParty(c.me.party)),

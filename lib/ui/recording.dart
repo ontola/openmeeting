@@ -13,6 +13,7 @@ import '../data/webvtt.dart';
 import 'agenda_item_screen.dart';
 import 'app.dart' show immersive;
 import 'common.dart';
+import 'follow_ups.dart' show ExportButton;
 import 'role.dart';
 import 'theme.dart';
 
@@ -392,6 +393,23 @@ class _RecordingScreenState extends State<RecordingScreen> {
               icon: const Icon(Icons.headphones_outlined),
               selectedIcon: const Icon(Icons.headphones),
               onPressed: () => setState(() => _audioOnly = !_audioOnly),
+            ),
+          if (rec.segments.isNotEmpty &&
+              meeting != null &&
+              context.council.exportable(meeting.r))
+            ExportButton(
+              name: rec.machineTranscript
+                  ? 'transcript (automatisch gemaakt)'
+                  : 'transcript',
+              rows: () => [
+                const ['Tijd', 'Spreker', 'Tekst'],
+                for (final s in rec.segments)
+                  [
+                    fmtSeconds(s.start),
+                    rec.speakerAt(s.start)?.name ?? '',
+                    s.text
+                  ],
+              ],
             ),
           if (rec.playerUrl.isNotEmpty)
             IconButton(

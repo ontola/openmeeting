@@ -20,6 +20,7 @@ part 'dossiers.dart';
 part 'follow_ups.dart';
 part 'file_search.dart';
 part 'my_notes.dart';
+part 'people.dart';
 part 'planning.dart';
 part 'secrecy_register.dart';
 part 'voting_record.dart';
@@ -2536,9 +2537,31 @@ class Council extends ChangeNotifier {
   Future<void> setAccess(String member, MemberAccess access) async {
     final r = _all[member];
     if (r == null) return;
+    _keepClerk(member, access);
+    final was = accessOf(Member(r));
     r.set(OmProp.access, access.name);
     await _save(r);
+    // A clerk reads every geheim drive as clerk, and somebody without access
+    // none. In its list either would read on.
+    if (was == MemberAccess.griffie && access != was ||
+        access == MemberAccess.geen) {
+      await _leaveGeheim(Member(r).agent);
+    }
     await applyRights();
+  }
+
+  Future<void> _leaveGeheim(String agent) async {
+    final council = _all[drives.council];
+    for (final d in council?.getLinks(OmProp.geheimDrives) ?? <String>[]) {
+      final drive = _all[d];
+      final read = drive?.getLinks(Props.read) ?? const <String>[];
+      if (drive == null || !read.contains(agent)) continue;
+      drive.set(Props.read, [
+        for (final a in read)
+          if (a != agent) a
+      ]);
+      await _save(drive);
+    }
   }
 
   /// What every drive and open vote should carry, from the member cards.
@@ -2615,6 +2638,9 @@ class Council extends ChangeNotifier {
       // The clerk keeps every list but a fractie's; a fractie's own members
       // keep theirs (the clerk does not read a fractie drive).
       final fractie = input.fracties.containsKey(g.subject);
+      // A new fractie nobody joined yet: handed over now, its drive would be
+      // nobody's.
+      if (fractie && (g.write?.isEmpty ?? true)) continue;
       // A drive without lists is a local one, mine.
       final writers = r.getLinks(Props.write);
       if (fractie ? !(writers.isEmpty || writers.contains(me.agent)) : !clerk) {

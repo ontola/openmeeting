@@ -21,7 +21,7 @@ nagebootste PDF.
 
 - `test/a11y_test.dart`: de hoofdschermen. Vergaderingen, een vergadering,
   een agendapunt, Zoeken, Documenten en Voor jou.
-- `test/a11y_screens_test.dart` en `test/a11y_fits_test.dart`: 70 andere
+- `test/a11y_screens_test.dart` en `test/a11y_fits_test.dart`: 75 andere
   schermen, vensters en toestanden. Kalender, opname, stuk met stemming, PDF,
   reacties, zoekresultaten, meldingen, dossiers, afhandeling, ingediende
   stukken, langetermijnagenda en de schermen van de griffie. De lijst staat

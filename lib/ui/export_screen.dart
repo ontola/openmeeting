@@ -1,0 +1,77 @@
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+
+import '../data/open_export.dart';
+import 'common.dart';
+import 'theme.dart';
+
+/// Everything openbaar as a file for another system.
+class ExportScreen extends StatelessWidget {
+  const ExportScreen({super.key});
+
+  static Route<void> route() =>
+      MaterialPageRoute(builder: (_) => const ExportScreen());
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.council;
+    Widget tile(IconData icon, String title, String subtitle, String file,
+            Uint8List Function(OpenExport) bytes) =>
+        ListTile(
+          leading: SizedBox(width: 40, child: Icon(icon)),
+          title:
+              Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+          subtitle: Text(subtitle),
+          trailing: const Icon(Icons.download_outlined),
+          onTap: () => act(
+              context,
+              () => FilePicker.saveFile(
+                  dialogTitle: 'Gegevens opslaan',
+                  fileName: file,
+                  bytes: bytes(OpenExport(c)))),
+        );
+    return Scaffold(
+      appBar: AppBar(title: const Text('Gegevens exporteren')),
+      body: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
+          children: [
+            Readable(
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                        'Vergaderingen, agendapunten, stukken, stemmingen, '
+                        'opnames, moties, toezeggingen en vragen. Alleen wat '
+                        'openbaar is; besloten en geheim gaan niet mee.',
+                        style: TextStyle(color: context.om.muted)),
+                    const SizedBox(height: 12),
+                    Card(
+                      clipBehavior: Clip.antiAlias,
+                      child: Column(children: [
+                        tile(
+                            Icons.table_chart_outlined,
+                            'Tabellen (CSV)',
+                            'Voor een rapportage of een SQL-database: een bestand '
+                                'per tabel, met vaste ids',
+                            'openmeeting-tabellen.zip',
+                            (e) => e.tables()),
+                        const Divider(),
+                        tile(
+                            Icons.data_object,
+                            'JSON',
+                            'Met de veldnamen van Open Raadsinformatie',
+                            'openmeeting.json',
+                            (e) => e.json()),
+                        const Divider(),
+                        tile(Icons.code, 'XML', 'Dezelfde gegevens als XML',
+                            'openmeeting.xml', (e) => e.xml()),
+                      ]),
+                    ),
+                  ]),
+            ),
+          ]),
+    );
+  }
+}

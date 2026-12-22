@@ -14,6 +14,18 @@ enum PlanLineKind {
   final String label;
 }
 
+/// How a line of the long-term agenda stands.
+enum PlanStatus {
+  gepland('Gepland'),
+  geagendeerd('Op een agenda'),
+  open('Open'),
+  loopt('Loopt'),
+  telaat('Te laat');
+
+  const PlanStatus(this.label);
+  final String label;
+}
+
 /// One line of the long-term agenda. Everything but a [PlanTopic] comes from
 /// what is already in the app, so nothing is kept twice.
 class PlanLine {
@@ -27,6 +39,14 @@ class PlanLine {
   final Meeting? meeting;
   final String? responsible;
   final List<Dossier> dossiers;
+
+  PlanStatus status(DateTime now) => switch (view) {
+        PlanTopic _ => PlanStatus.gepland,
+        FollowUp f when f.overdue(now) => PlanStatus.telaat,
+        FollowUp f when f.status == FollowUpStatus.loopt => PlanStatus.loopt,
+        FollowUp _ => PlanStatus.open,
+        _ => PlanStatus.geagendeerd,
+      };
 
   String? get gremium => switch (view) {
         PlanTopic t => t.gremium,
