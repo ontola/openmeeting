@@ -83,6 +83,25 @@ class OmColors extends ThemeExtension<OmColors> {
     edge: Color(0xFF8A8479),
   );
 
+  /// The same colours with [color] for the council, instead of the seal red.
+  OmColors withSeal(Color color) => OmColors(
+        paper: paper,
+        card: card,
+        ink: ink,
+        muted: muted,
+        line: line,
+        seal: color,
+        live: live,
+        mine: mine,
+        mineInk: mineInk,
+        caucus: caucus,
+        caucusInk: caucusInk,
+        done: done,
+        warn: warn,
+        onSeal: onSeal,
+        edge: edge,
+      );
+
   @override
   OmColors copyWith() => this;
 
@@ -95,8 +114,34 @@ extension OmTheme on BuildContext {
   OmColors get om => Theme.of(this).extension<OmColors>()!;
 }
 
-ThemeData omTheme(Brightness brightness) {
-  final c = brightness == Brightness.dark ? OmColors.dark : OmColors.light;
+/// How [a] stands out against [b], from 1 to 21 (WCAG 1.4.3).
+double contrast(Color a, Color b) {
+  final x = a.computeLuminance() + 0.05, y = b.computeLuminance() + 0.05;
+  return x > y ? x / y : y / x;
+}
+
+/// [brand] as text and buttons can carry it: darker, or lighter in the dark
+/// theme, until it reads as well as the app's own colour.
+Color readableBrand(Color brand, Brightness brightness) {
+  final dark = brightness == Brightness.dark;
+  final c = dark ? OmColors.dark : OmColors.light;
+  final behind = dark ? c.card : c.paper;
+  final enough = contrast(c.seal, behind);
+  var hsl = HSLColor.fromColor(brand);
+  while (contrast(hsl.toColor(), behind) < enough) {
+    final next = hsl.lightness + (dark ? 0.01 : -0.01);
+    if (next <= 0 || next >= 1) break;
+    hsl = hsl.withLightness(next);
+  }
+  return hsl.toColor();
+}
+
+/// The app's theme, in the council's colour [brand] (RRGGBB) when it has one.
+ThemeData omTheme(Brightness brightness, {int? brand}) {
+  final own = brightness == Brightness.dark ? OmColors.dark : OmColors.light;
+  final c = brand == null
+      ? own
+      : own.withSeal(readableBrand(Color(0xFF000000 | brand), brightness));
   final scheme = ColorScheme.fromSeed(
     seedColor: c.seal,
     brightness: brightness,

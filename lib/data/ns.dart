@@ -286,6 +286,13 @@ abstract final class OmProp {
   static const welcomeText = '${_p}welcomeText';
   static const learningUrl = '${_p}learningUrl';
 
+  /// On the council drive: its logo (a File) and its own colour (`#RRGGBB`).
+  static const logo = '${_p}logo';
+  static const brandColor = '${_p}brandColor';
+
+  /// On a member card: a File with their photo.
+  static const photo = '${_p}photo';
+
   /// `uit` when members get no button to save documents as a file.
   static const downloads = '${_p}downloads';
 

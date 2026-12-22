@@ -281,6 +281,7 @@ void screenTests({required bool fits}) {
     },
     'Instellingen': (t) => push(t, CouncilSettingsScreen.route()),
     'Welkom': (t) async {
+      await c.setBrandColor('#F2C200');
       await c.saveSettings(
           welcomeText: 'Welkom bij de raad. Hier vind je alle stukken.',
           learningUrl: 'https://leren.example.nl',

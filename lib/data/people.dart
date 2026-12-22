@@ -213,6 +213,7 @@ extension People on Council {
       if (m.role.isNotEmpty) ('Functie', m.role, null),
       if (m.party.isNotEmpty) ('Fractie', m.party, null),
       for (final a in rolesOf(m)) ('Rol', a.label, null),
+      if (photoOf(m) != null) ('Foto', 'staat op de kaart', null),
       ('Account', agentOf(m) ?? 'nog niet gekoppeld', null),
       for (final g in gremia)
         if (g.members.contains(member)) ('Lid van', g.name, null),

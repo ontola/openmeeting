@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 
 import '../data/council.dart';
 import '../data/models.dart';
+import 'picture.dart';
 import 'theme.dart';
 
 /// Gives the screens below it the [Council] and rebuilds them when it changes.
@@ -210,26 +211,40 @@ class Initials extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tint = _partyTints[member?.party] ?? context.om.muted;
+    final letters = _letters(context, tint);
+    final photo = context.council.photoOf(member);
+    if (photo == null) return letters;
     return Container(
       width: size,
       height: size,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: tint.withValues(alpha: 0.16),
-        shape: BoxShape.circle,
-        border: ring == null ? null : Border.all(color: ring!, width: 2),
-      ),
-      child: ExcludeSemantics(
-        // The circle has a fixed size, so its letters do not grow.
-        child: Text(member?.initials ?? '?',
-            textScaler: TextScaler.noScaling,
-            style: TextStyle(
-                fontSize: size * 0.38,
-                fontWeight: FontWeight.w800,
-                color: initialsInk(tint, context.om))),
-      ),
+      foregroundDecoration: ring == null
+          ? null
+          : BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: ring!, width: 2)),
+      child: ClipOval(child: Picture(photo, waiting: letters)),
     );
   }
+
+  Widget _letters(BuildContext context, Color tint) => Container(
+        width: size,
+        height: size,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: tint.withValues(alpha: 0.16),
+          shape: BoxShape.circle,
+          border: ring == null ? null : Border.all(color: ring!, width: 2),
+        ),
+        child: ExcludeSemantics(
+          // The circle has a fixed size, so its letters do not grow.
+          child: Text(member?.initials ?? '?',
+              textScaler: TextScaler.noScaling,
+              style: TextStyle(
+                  fontSize: size * 0.38,
+                  fontWeight: FontWeight.w800,
+                  color: initialsInk(tint, context.om))),
+        ),
+      );
 }
 
 /// A section title in a list.

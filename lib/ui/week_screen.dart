@@ -8,6 +8,7 @@ import 'calendar_view.dart';
 import 'common.dart';
 import 'council_settings.dart';
 import 'role.dart';
+import 'picture.dart';
 import 'theme.dart';
 import 'manage.dart';
 import 'people_screen.dart';
@@ -85,6 +86,11 @@ class _WeekScreenState extends State<WeekScreen> {
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          // On a wide screen the logo is above the navigation.
+          if (!wide && c.logo != null) ...[
+            const CouncilMark(size: 32),
+            const SizedBox(height: 8),
+          ],
           Row(children: [
             Expanded(
                 child: Heading(Text('Vergaderingen',

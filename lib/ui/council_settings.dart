@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../data/council.dart';
+import '../data/models.dart';
 import 'common.dart';
+import 'picture.dart';
 import 'theme.dart';
 
 /// The clerk's words to who opens the app, and where to learn more.
@@ -22,6 +24,10 @@ class WelcomeScreen extends StatelessWidget {
           width: 720,
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (c.logo != null) ...[
+              const CouncilMark(size: 64),
+              const SizedBox(height: 16),
+            ],
             Heading(Text(c.councilName,
                 style: Theme.of(context).textTheme.headlineSmall)),
             const SizedBox(height: 12),
@@ -64,23 +70,69 @@ class _CouncilSettingsScreenState extends State<CouncilSettingsScreen> {
   late final _learning =
       TextEditingController(text: context.council.learningUrl);
   late bool _off = context.council.downloadsOff;
+  late final _color = TextEditingController(
+      text: switch (context.council.brandColor) {
+    final c? => showBrandColor(c),
+    null => '',
+  });
+
+  /// The logo as it will be saved; unchanged until one was picked or taken
+  /// away.
+  PickedFile? _logo;
+  late bool _hasLogo = context.council.logo != null;
+  bool _newLogo = false;
 
   @override
   void dispose() {
     _welcome.dispose();
     _learning.dispose();
+    _color.dispose();
     super.dispose();
   }
 
   Future<void> _save() async {
     final nav = Navigator.of(context);
     await act(context, () async {
-      await context.council.saveSettings(
+      final c = context.council;
+      await c.setBrandColor(_color.text);
+      if (_newLogo) await c.setLogo(_logo);
+      await c.saveSettings(
           welcomeText: _welcome.text,
           learningUrl: _learning.text,
           downloadsOff: _off);
       nav.pop();
     });
+  }
+
+  Color? get _brand => switch (parseBrandColor(_color.text)) {
+        final c? => Color(0xFF000000 | c),
+        null => null,
+      };
+
+  Widget _swatch(BuildContext context) => Padding(
+        padding: const EdgeInsets.all(12),
+        child: Container(
+          width: 24,
+          height: 24,
+          decoration: BoxDecoration(
+              color: _brand == null
+                  ? OmColors.light.seal
+                  : readableBrand(_brand!, Theme.of(context).brightness),
+              borderRadius: BorderRadius.circular(6)),
+        ),
+      );
+
+  String _colorNote(BuildContext context) {
+    final brand = _brand;
+    if (brand == null) {
+      return _color.text.trim().isEmpty
+          ? 'Voor knoppen en links. Leeg is het rood van OpenMeeting.'
+          : 'Schrijf de kleur als #1F6FA8.';
+    }
+    return readableBrand(brand, Brightness.light) == brand
+        ? 'Voor knoppen en links.'
+        : 'Voor knoppen en links. De app maakt deze kleur donkerder, anders '
+            'is tekst slecht te lezen.';
   }
 
   @override
@@ -111,7 +163,42 @@ class _CouncilSettingsScreenState extends State<CouncilSettingsScreen> {
                     decoration: const InputDecoration(
                         labelText: 'Leeromgeving', hintText: 'https://'),
                   ),
+                  const SectionTitle('Huisstijl'),
+                  PictureField(
+                    label: 'Logo',
+                    has: _hasLogo,
+                    size: 512,
+                    preview: SizedBox(
+                      width: 72,
+                      height: 48,
+                      child: Center(
+                          child: _newLogo && _logo != null
+                              ? Image.memory(_logo!.bytes, fit: BoxFit.contain)
+                              : _hasLogo
+                                  ? const CouncilMark(size: 32)
+                                  : Icon(Icons.image_outlined,
+                                      color: context.om.muted)),
+                    ),
+                    onChanged: (f) => setState(() {
+                      _logo = f;
+                      _newLogo = true;
+                      _hasLogo = f != null;
+                    }),
+                  ),
                   const SizedBox(height: 16),
+                  TextField(
+                    controller: _color,
+                    autocorrect: false,
+                    onChanged: (_) => setState(() {}),
+                    decoration: InputDecoration(
+                        labelText: 'Hoofdkleur',
+                        hintText: '#1F6FA8',
+                        prefixIcon: _swatch(context)),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(_colorNote(context),
+                      style: TextStyle(color: context.om.muted, fontSize: 13)),
+                  const SectionTitle('Stukken'),
                   Card(
                     clipBehavior: Clip.antiAlias,
                     child: SwitchListTile(

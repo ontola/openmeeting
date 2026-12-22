@@ -280,7 +280,8 @@
     "https://atomicdata.dev/properties/recommends": [
       "https://openmeeting.nl/ns/properties/agent",
       "https://openmeeting.nl/ns/properties/party",
-      "https://openmeeting.nl/ns/properties/role"
+      "https://openmeeting.nl/ns/properties/role",
+      "https://openmeeting.nl/ns/properties/photo"
     ],
     "https://atomicdata.dev/properties/shortname": "raadslid"
   },
@@ -479,6 +480,33 @@
       "https://atomicdata.dev/classes/Property"
     ],
     "https://atomicdata.dev/properties/shortname": "learning-url"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/logo",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/atomicURL",
+    "https://atomicdata.dev/properties/description": "Op de raadsdrive: het logo van de gemeente, een File.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "logo"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/brandColor",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/string",
+    "https://atomicdata.dev/properties/description": "Op de raadsdrive: de hoofdkleur van de gemeente, als #RRGGBB.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "brand-color"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/photo",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/atomicURL",
+    "https://atomicdata.dev/properties/description": "Op een ledenkaart: een File met de foto.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "photo"
   },
   {
     "@id": "https://openmeeting.nl/ns/properties/downloads",

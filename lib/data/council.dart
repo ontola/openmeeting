@@ -17,6 +17,7 @@ import 'templates.dart';
 import 'version_map.dart';
 
 part 'agenda.dart';
+part 'branding.dart';
 part 'calendar_items.dart';
 part 'clerk_log.dart';
 part 'doc_versions.dart';
@@ -2705,6 +2706,10 @@ class Council extends ChangeNotifier {
   }
 
   Future<void> _applying = Future.value();
+
+  /// Photos and the logo that were read before, by File, so a list does not
+  /// flicker.
+  final pictures = <String, Uint8List>{};
 
   /// The log entry being written, if any (see [ClerkLog]).
   Future<void>? _logging;

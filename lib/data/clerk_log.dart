@@ -80,6 +80,9 @@ const _logProps = {
   OmProp.welcomeText: 'welkomsttekst',
   OmProp.learningUrl: 'leeromgeving',
   OmProp.downloads: 'downloaden',
+  OmProp.brandColor: 'kleur',
+  OmProp.logo: 'logo',
+  OmProp.photo: 'foto',
 };
 
 /// A step that has a word of its own: when the property is set, and when it
@@ -212,6 +215,9 @@ extension ClerkLog on Council {
         for (final n in b.difference(a)) '$n erbij',
         for (final n in a.difference(b)) '$n eraf',
       ].join(', ')}';
+    }
+    if (prop == OmProp.logo || prop == OmProp.photo) {
+      return '$label ${now == null ? 'weggehaald' : 'gekozen'}';
     }
     if ((was ?? now) is JsonValue) return '$label aangepast';
     return '$label: ${_shown(prop, was)} → ${_shown(prop, now)}';

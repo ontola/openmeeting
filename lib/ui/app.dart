@@ -15,6 +15,7 @@ import 'focus_ring.dart';
 import 'role.dart';
 import 'remarks.dart';
 import 'search_screen.dart';
+import 'picture.dart';
 import 'theme.dart';
 import 'week_screen.dart';
 
@@ -73,26 +74,81 @@ class OpenMeetingApp extends StatelessWidget {
         invite: invite,
         putOnServer: putOnServer,
         child: RoleScope(
-          child: MaterialApp(
-            title: 'OpenMeeting',
-            debugShowCheckedModeBanner: false,
-            theme: omTheme(Brightness.light),
-            darkTheme: omTheme(Brightness.dark),
-            locale: const Locale('nl'),
-            supportedLocales: const [Locale('nl')],
-            localizationsDelegates: GlobalMaterialLocalizations.delegates,
-            builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
-              value: systemBars(Theme.of(context).brightness),
-              child: CallScope(
-                  writing: council.writing,
-                  child: FocusRing(color: context.om.seal, child: child!)),
-            ),
-            home: const HomeShell(),
-          ),
+          child: _Branded(
+              council: council,
+              builder: (light, dark) => MaterialApp(
+                    title: 'OpenMeeting',
+                    debugShowCheckedModeBanner: false,
+                    theme: light,
+                    darkTheme: dark,
+                    locale: const Locale('nl'),
+                    supportedLocales: const [Locale('nl')],
+                    localizationsDelegates:
+                        GlobalMaterialLocalizations.delegates,
+                    builder: (context, child) =>
+                        AnnotatedRegion<SystemUiOverlayStyle>(
+                      value: systemBars(Theme.of(context).brightness),
+                      child: CallScope(
+                          writing: council.writing,
+                          child:
+                              FocusRing(color: context.om.seal, child: child!)),
+                    ),
+                    home: const HomeShell(),
+                  )),
         ),
       ),
     );
   }
+}
+
+/// Builds with the themes in the council's colour, again when that changes.
+class _Branded extends StatefulWidget {
+  const _Branded({required this.council, required this.builder});
+  final Council council;
+  final Widget Function(ThemeData light, ThemeData dark) builder;
+
+  @override
+  State<_Branded> createState() => _BrandedState();
+}
+
+class _BrandedState extends State<_Branded> {
+  int? _brand;
+  late ThemeData _light, _dark;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.council.addListener(_look);
+    _make();
+  }
+
+  @override
+  void didUpdateWidget(_Branded old) {
+    super.didUpdateWidget(old);
+    if (old.council == widget.council) return;
+    old.council.removeListener(_look);
+    widget.council.addListener(_look);
+    _make();
+  }
+
+  @override
+  void dispose() {
+    widget.council.removeListener(_look);
+    super.dispose();
+  }
+
+  void _look() {
+    if (widget.council.brandColor != _brand) setState(_make);
+  }
+
+  void _make() {
+    _brand = widget.council.brandColor;
+    _light = omTheme(Brightness.light, brand: _brand);
+    _dark = omTheme(Brightness.dark, brand: _brand);
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(_light, _dark);
 }
 
 /// Makes an invite link for [claim] on the council's server, or null when
@@ -341,7 +397,7 @@ class _HomeShellState extends State<HomeShell> {
                               ),
                         leading: const Padding(
                             padding: EdgeInsets.symmetric(vertical: 16),
-                            child: OmMark()),
+                            child: CouncilMark()),
                         destinations: [
                           for (final t in tabs)
                             NavigationRailDestination(

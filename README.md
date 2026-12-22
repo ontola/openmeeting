@@ -46,6 +46,8 @@ Website: **[openmeeting.eu](https://openmeeting.eu)** · Demo aanvragen: [info@o
   blijft een besluit.
 - **Beheer** (griffie): leden, fracties en gremia toevoegen, wijzigen, blokkeren
   en verwijderen, en per persoon zien wat er is vastgelegd.
+- **Huisstijl** (griffie): het logo en de hoofdkleur van de gemeente, en foto's bij
+  de profielen. Een te lichte kleur maakt de app leesbaar.
 - **Logboek** (griffie): wie wat heeft gewijzigd en wanneer, doorzoekbaar en op
   te slaan als bestand.
 - **Archiefpakket** (griffie): de gehouden vergaderingen van een jaar met hun

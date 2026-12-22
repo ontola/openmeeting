@@ -6,6 +6,7 @@ import '../data/rights.dart';
 import 'common.dart';
 import 'follow_ups.dart';
 import 'manage.dart';
+import 'picture.dart';
 import 'theme.dart';
 
 String gremiumKindLabel(GremiumKind k) => switch (k) {
@@ -43,6 +44,11 @@ class _MemberEditorState extends State<MemberEditor> {
   String _party = '';
   final Set<MemberAccess> _roles = {};
   final Set<String> _gremia = {};
+
+  /// The photo as it will be saved, once one was picked or taken away.
+  PickedFile? _photo;
+  bool _newPhoto = false;
+  bool _hasPhoto = false;
   bool _saving = false;
   bool _init = false;
 
@@ -63,6 +69,7 @@ class _MemberEditorState extends State<MemberEditor> {
       return;
     }
     _name.text = m.name;
+    _hasPhoto = c.photoOf(m) != null;
     _role.text = m.role;
     _party = m.party;
     _roles.addAll(c.rolesOf(m));
@@ -118,19 +125,25 @@ class _MemberEditorState extends State<MemberEditor> {
             builder: (_, __) => FilledButton(
               onPressed: _saving || _name.text.trim().isEmpty
                   ? null
-                  : () => _run(() => id == null
-                      ? c.addMember(
-                          name: _name.text,
-                          role: _role.text,
-                          party: _party,
-                          roles: _roles,
-                          gremia: _gremia)
-                      : c.updateMember(id,
-                          name: _name.text,
-                          role: _role.text,
-                          party: _party,
-                          roles: _roles,
-                          gremia: _gremia)),
+                  : () => _run(() async {
+                        var member = id;
+                        if (member == null) {
+                          member = await c.addMember(
+                              name: _name.text,
+                              role: _role.text,
+                              party: _party,
+                              roles: _roles,
+                              gremia: _gremia);
+                        } else {
+                          await c.updateMember(member,
+                              name: _name.text,
+                              role: _role.text,
+                              party: _party,
+                              roles: _roles,
+                              gremia: _gremia);
+                        }
+                        if (_newPhoto) await c.setPhoto(member, _photo);
+                      }),
               child: const Text('Bewaren'),
             ),
           ),
@@ -167,6 +180,25 @@ class _MemberEditorState extends State<MemberEditor> {
               onChanged: (p) => setState(() => _party = p ?? ''),
             ),
             const SizedBox(height: 16),
+            const SizedBox(height: 16),
+            PictureField(
+              label: 'Foto',
+              has: _hasPhoto,
+              size: 256,
+              preview: _newPhoto && _photo != null
+                  ? ClipOval(
+                      child: Image.memory(_photo!.bytes,
+                          width: 56, height: 56, fit: BoxFit.cover))
+                  : _hasPhoto
+                      ? Initials(c.member(id), size: 56)
+                      : Icon(Icons.account_circle_outlined,
+                          size: 56, color: om.muted),
+              onChanged: (f) => setState(() {
+                _photo = f;
+                _newPhoto = true;
+                _hasPhoto = f != null;
+              }),
+            ),
             const SectionTitle('Rollen'),
             Wrap(spacing: 8, children: [
               for (final a in MemberAccess.values)
