@@ -63,6 +63,10 @@ abstract final class OmClass {
   /// or document, or an event of its own with a date and perhaps a web
   /// address.
   static const dossierEntry = '${_c}Dossieronderdeel';
+
+  /// Something the college promised the council (toezegging), under the agenda
+  /// item where it was said.
+  static const commitment = '${_c}Toezegging';
 }
 
 /// OpenMeeting properties.
@@ -214,4 +218,23 @@ abstract final class OmProp {
 
   /// When an event in a dossier took place.
   static const eventDate = '${_p}eventDate';
+
+  // Afhandeling, of a Toezegging or a motion (a Stuk) that was carried.
+  /// `open`, `loopt` or `afgedaan`; see `FollowUpStatus`.
+  static const followUpStatus = '${_p}followUpStatus';
+
+  /// The day by which it should be done.
+  static const dueDate = '${_p}dueDate';
+
+  /// The member card of who carries it out (the portefeuillehouder).
+  static const responsible = '${_p}responsible';
+
+  /// How it stands, or how it was settled.
+  static const followUpNote = '${_p}followUpNote';
+
+  /// When it was settled.
+  static const settledAt = '${_p}settledAt';
+
+  /// On a motion or amendment: the member cards of who submitted it.
+  static const submitters = '${_p}submitters';
 }

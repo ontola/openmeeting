@@ -13,6 +13,7 @@ import 'rights.dart';
 import 'templates.dart';
 
 part 'dossiers.dart';
+part 'follow_ups.dart';
 
 /// Where a council's data lives: two drives with their own rights.
 class CouncilDrives {
@@ -964,6 +965,7 @@ class Council extends ChangeNotifier {
         r.getString(Props.name) ?? '',
         r.getString(Props.description) ?? '',
         r.getString(OmProp.body) ?? '',
+        r.getString(OmProp.followUpNote) ?? '',
         if (type == SearchType.dossier) r.getString(OmProp.searchTerms) ?? '',
       ].join('\n'))) {
         continue;
@@ -986,6 +988,9 @@ class Council extends ChangeNotifier {
     if (r.isA(OmClass.document)) {
       final i = item(Doc(r).agendaItem);
       return i == null ? null : meetingOf(i);
+    }
+    if (r.isA(OmClass.commitment)) {
+      return meetingOf(AgendaItem(r));
     }
     return null;
   }
@@ -2423,6 +2428,7 @@ enum SearchType {
   agendapunt,
   stuk,
   dossier,
+  toezegging,
   opmerking,
 
   /// What was said in a recording (the transcript).
@@ -2436,7 +2442,9 @@ enum SearchType {
               ? stuk
               : r.isA(OmClass.dossier)
                   ? dossier
-                  : null;
+                  : r.isA(OmClass.commitment)
+                      ? toezegging
+                      : null;
 }
 
 /// A parsed search: groups of terms that must all match, any group enough

@@ -39,6 +39,7 @@ dezelfde ids, 12 stemmen waarvan 9 voor).
 | `Raadslid` | `Person` | `NatuurlijkPersoon`, `AanwezigeDeelnemer` |
 | `Opmerking` | geen | geen |
 | `Dossier`, `Dossieronderdeel` | geen | nog niet gekoppeld (zie Nog open) |
+| `Toezegging`, en de afhandeling van een motie | geen | nog niet gekoppeld (zie Nog open) |
 
 ## Velden
 
@@ -66,8 +67,8 @@ dezelfde ids, 12 stemmen waarvan 9 voor).
 
 ## Nog open
 
-- Export van themadossiers, zodra de velden daarvoor in ODS vaststaan.
+- Export van themadossiers, toezeggingen en indieners, zodra de velden daarvoor in ODS vaststaan.
 - Import van stemmen (export bestaat).
 - Upsert op `oriIdentifier`, zodat herhaald importeren niet dubbelt.
 - `Fractie` als eigen resource in plaats van tekst op het Raadslid.
-- Indieners van moties en amendementen, en TOOI-waardelijsten.
+- TOOI-waardelijsten.

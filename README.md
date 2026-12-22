@@ -28,6 +28,8 @@ Website: **[openmeeting.eu](https://openmeeting.eu)** · Demo aanvragen: [info@o
 - **Zoeken** door vergaderingen, agendapunten, stukken en opmerkingen.
 - **Themadossiers**: de griffie bundelt een onderwerp over vergaderingen heen in
   één tijdlijn, met besluiten, stukken, stemmingen en het fragment in de opname.
+- **Moties en toezeggingen** volgen tot ze zijn afgedaan: wie het uitvoert,
+  de termijn, de voortgang en hoe het is afgedaan.
 - **Elke gemeente openen**: de app laadt de echte vergaderingen van ruim 330
   gemeenten, provincies en waterschappen via
   [openbesluitvorming.nl](https://openbesluitvorming.nl).

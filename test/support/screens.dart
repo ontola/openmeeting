@@ -14,12 +14,14 @@ import 'package:openmeeting/data/council.dart';
 import 'package:openmeeting/data/meldingen.dart';
 import 'package:openmeeting/data/models.dart';
 import 'package:openmeeting/data/seed.dart';
+import 'package:openmeeting/ui/agenda_item_screen.dart';
 import 'package:openmeeting/ui/app.dart';
 import 'package:openmeeting/ui/decisions_screen.dart';
 import 'package:openmeeting/ui/doc_thumb.dart';
 import 'package:openmeeting/ui/document_screen.dart';
 import 'package:openmeeting/ui/dossiers.dart';
 import 'package:openmeeting/ui/drafts_screen.dart';
+import 'package:openmeeting/ui/follow_ups.dart';
 import 'package:openmeeting/ui/manage.dart';
 import 'package:openmeeting/ui/meeting_screen.dart';
 import 'package:openmeeting/ui/meldingen_screen.dart';
@@ -270,6 +272,28 @@ void screenTests({required bool fits}) {
       showDossierPicker(top(t), voted.agendaItem!).ignore();
       await t.pumpAndSettle(_step);
     },
+    'Moties en toezeggingen': (t) => push(t, FollowUpsScreen.route()),
+    'Moties en toezeggingen als griffie': (t) async {
+      viewAsClerk.value = true;
+      await push(t, FollowUpsScreen.route());
+    },
+    'Afhandeling bijwerken': (t) async {
+      viewAsClerk.value = true;
+      showFollowUpEditor(top(t), c.followUps.firstWhere((f) => !f.isMotion))
+          .ignore();
+      await t.pumpAndSettle(_step);
+    },
+    'Motie als griffie': (t) async {
+      viewAsClerk.value = true;
+      await push(
+          t,
+          DocumentScreen.route(
+              c.followUps.firstWhere((f) => f.isMotion).subject));
+    },
+    'Agendapunt met toezegging': (t) => push(
+        t,
+        AgendaItemScreen.route(
+            c.followUps.firstWhere((f) => !f.isMotion).parent!)),
     'Kies een agendapunt': (t) async {
       pickAgendaItem(top(t)).ignore();
       await t.pumpAndSettle(_step);

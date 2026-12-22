@@ -8,6 +8,7 @@ import '../data/ns.dart';
 import 'agenda_item_screen.dart';
 import 'common.dart';
 import 'document_screen.dart';
+import 'follow_ups.dart';
 import 'manage.dart';
 import 'meeting_screen.dart';
 import 'recording.dart';
@@ -32,7 +33,7 @@ class DossierList extends StatelessWidget {
         child: Column(children: [
           for (final d in dossiers) DossierTile(dossier: d),
           if (context.clerk)
-            _AddTile(
+            AddTile(
                 icon: Icons.create_new_folder_outlined,
                 label: 'Nieuw dossier',
                 onTap: () => _newDossier(context)),
@@ -134,7 +135,7 @@ class _DossierScreenState extends State<DossierScreen> {
                     child: Column(children: [
                       for (final s in subs) DossierTile(dossier: s),
                       if (clerk && up == null)
-                        _AddTile(
+                        AddTile(
                             icon: Icons.create_new_folder_outlined,
                             label: 'Nieuw subthema',
                             onTap: () =>
@@ -182,7 +183,7 @@ class _DossierScreenState extends State<DossierScreen> {
                 if (clerk)
                   Card(
                     clipBehavior: Clip.antiAlias,
-                    child: _AddTile(
+                    child: AddTile(
                         icon: Icons.event_note_outlined,
                         label: 'Gebeurtenis of link toevoegen',
                         onTap: () => _newEvent(context, d.subject)),
@@ -311,6 +312,10 @@ class _Line extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
               child: WatchItemButton(item: item),
             ),
+          for (final f in c.commitments(item.subject)) ...[
+            const Divider(),
+            FollowUpTile(followUp: f),
+          ],
           for (final d in c.docs(item.subject)) ...[
             const Divider(),
             DocRow(doc: d),
@@ -424,7 +429,7 @@ Future<void> showDossierPicker(BuildContext context, String about) {
                   for (final s in c.dossiers(parent: d.subject))
                     box(s, sub: true),
                 ],
-                _AddTile(
+                AddTile(
                     icon: Icons.create_new_folder_outlined,
                     label: 'Nieuw dossier',
                     onTap: () => _newDossier(context, about: about)),
@@ -440,23 +445,6 @@ Future<void> showDossierPicker(BuildContext context, String about) {
       },
     ),
   );
-}
-
-class _AddTile extends StatelessWidget {
-  const _AddTile(
-      {required this.icon, required this.label, required this.onTap});
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => ListTile(
-        leading: Icon(icon, color: context.om.seal),
-        title: Text(label,
-            style:
-                TextStyle(color: context.om.seal, fontWeight: FontWeight.w700)),
-        onTap: onTap,
-      );
 }
 
 class _DossierMenu extends StatelessWidget {
@@ -530,7 +518,7 @@ Future<void> _dossierForm(BuildContext context,
   final name = TextEditingController(text: existing?.name);
   final description = TextEditingController(text: existing?.description);
   final terms = TextEditingController(text: existing?.searchTerms);
-  await _form(
+  await showForm(
     context,
     title: title,
     required: name,
@@ -568,7 +556,7 @@ Future<void> _newEvent(BuildContext context, String dossier) async {
   final description = TextEditingController();
   final now = DateTime.now();
   var date = DateTime(now.year, now.month, now.day);
-  await _form(
+  await showForm(
     context,
     title: 'Gebeurtenis of link',
     required: name,
@@ -614,67 +602,5 @@ Future<void> _newEvent(BuildContext context, String dossier) async {
         date: date,
         url: url.text,
         description: description.text),
-  );
-}
-
-/// A dialog with [fields] that stays open, with the reason, when [save]
-/// fails. Bewaren works once [required] is filled in.
-Future<void> _form(
-  BuildContext context, {
-  required String title,
-  required TextEditingController required,
-  required List<Widget> Function(BuildContext, StateSetter) fields,
-  required Future<void> Function() save,
-}) {
-  String? error;
-  return showDialog<void>(
-    context: context,
-    builder: (context) => StatefulBuilder(
-      builder: (context, setState) => AlertDialog(
-        title: Text(title),
-        content: SizedBox(
-          width: 480,
-          child: SingleChildScrollView(
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              ...fields(context, setState),
-              if (error != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: Semantics(
-                    liveRegion: true,
-                    child: Text(error!,
-                        style: TextStyle(
-                            color: Theme.of(context).colorScheme.error)),
-                  ),
-                ),
-            ]),
-          ),
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Annuleren')),
-          ListenableBuilder(
-            listenable: required,
-            builder: (context, _) => FilledButton(
-              onPressed: required.text.trim().isEmpty
-                  ? null
-                  : () async {
-                      try {
-                        await save();
-                        if (context.mounted) Navigator.pop(context);
-                      } catch (e) {
-                        if (!context.mounted) return;
-                        setState(() => error = e is ArgumentError
-                            ? '${e.message}'
-                            : 'Bewaren lukte niet: $e');
-                      }
-                    },
-              child: const Text('Bewaren'),
-            ),
-          ),
-        ],
-      ),
-    ),
   );
 }

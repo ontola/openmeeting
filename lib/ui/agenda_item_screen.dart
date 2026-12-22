@@ -7,6 +7,7 @@ import 'dossiers.dart';
 import 'recording.dart';
 import 'document_screen.dart';
 import 'drafts_screen.dart';
+import 'follow_ups.dart';
 import 'manage.dart';
 import 'remarks.dart';
 import 'role.dart';
@@ -109,6 +110,7 @@ class AgendaItemPane extends StatelessWidget {
                           ]),
                     ),
                   ],
+                  CommitmentsSection(item: i.subject),
                   const SectionTitle('Stukken'),
                   Card(
                     clipBehavior: Clip.antiAlias,
