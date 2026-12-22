@@ -9,11 +9,12 @@ import '../data/pdf_export.dart';
 import 'common.dart';
 import 'theme.dart';
 
-/// Whether [doc] may leave the app as a file. Not what is geheim: outside the
+/// Whether [doc] may leave the app as a file. Not when the clerk took that
+/// away, and not what is geheim: outside the
 /// app nothing guards who reads it.
 bool canSavePdf(Council c, String doc) {
   final d = c.doc(doc);
-  return d != null && c.secrecyOfDoc(d) != Secrecy.geheim;
+  return d != null && c.mayDownload && c.secrecyOfDoc(d) != Secrecy.geheim;
 }
 
 /// What is written on [doc] for [audiences]: strokes, and comments by page with

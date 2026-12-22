@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../data/council.dart';
 import '../data/models.dart';
 import 'app.dart';
 import 'calendar_item.dart';
 import 'calendar_view.dart';
 import 'common.dart';
+import 'council_settings.dart';
 import 'role.dart';
 import 'theme.dart';
 import 'manage.dart';
@@ -94,6 +96,21 @@ class _WeekScreenState extends State<WeekScreen> {
           if (AppConfig.of(context).source case final s?)
             Text(s, style: TextStyle(color: om.muted)),
           const SizedBox(height: 12),
+          if (c.welcomeText.isNotEmpty) ...[
+            Card(
+              clipBehavior: Clip.antiAlias,
+              child: ListTile(
+                leading: Icon(Icons.waving_hand_outlined, color: om.seal),
+                title: const Text('Welkom'),
+                subtitle: Text(c.welcomeText.replaceAll(RegExp(r'\s+'), ' '),
+                    maxLines: context.lines(1),
+                    overflow: TextOverflow.ellipsis),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(WelcomeScreen.route()),
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
           Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -310,6 +327,17 @@ class _SourceMenu extends StatelessWidget {
             value: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(builder: (_) => const PeopleScreen())),
             child: const Text('Leden en rollen'),
+          ),
+        if (clerk)
+          PopupMenuItem(
+            value: () =>
+                Navigator.of(context).push(CouncilSettingsScreen.route()),
+            child: const Text('Instellingen'),
+          ),
+        if (context.council.learningUrl.isNotEmpty)
+          PopupMenuItem(
+            value: () => openLearning(context.council),
+            child: const Text('Leeromgeving'),
           ),
         CheckedPopupMenuItem(
           value: () => viewAsClerk.value = !clerk,

@@ -17,9 +17,10 @@ Website: **[openmeeting.eu](https://openmeeting.eu)** · Demo aanvragen: [info@o
 
 - **Agenda en stukken** per vergadering, met bijlagen, ook offline.
 - **Aantekeningen in de PDF**: markeren, onderstrepen, schrijven met de pen en
-  een notitie op een plek in het stuk, voor uzelf, de fractie of personen die u kiest. Opslaan
-  als PDF met de aantekeningen die u kiest, ook om af te drukken, en een
-  overzicht van alles waar u iets bij schreef.
+  een notitie op een plek in het stuk, voor uzelf, de fractie of personen die u
+  kiest. Opslaan als PDF met de aantekeningen die u kiest, ook om af te drukken,
+  en een overzicht van alles waar u iets bij schreef.
+- **Bewaarde stukken**, voor uzelf en voor de fractie.
 - **Stemmen** op voorstellen en moties, elke stem digitaal ondertekend.
 - **Fractieoverleg** bij elk stuk, alleen zichtbaar voor de eigen fractie.
 - **Agenda voorbereiden** (griffie): een vergadering begint als concept dat

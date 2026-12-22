@@ -453,6 +453,42 @@
     "https://atomicdata.dev/properties/shortname": "group-drives"
   },
   {
+    "@id": "https://openmeeting.nl/ns/properties/savedDocs",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/resourceArray",
+    "https://atomicdata.dev/properties/description": "Bewaarde stukken, op mijn eigen drive of die van de fractie.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "saved-docs"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/welcomeText",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/string",
+    "https://atomicdata.dev/properties/description": "Op de raadsdrive: de welkomsttekst van de griffie.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "welcome-text"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/learningUrl",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/string",
+    "https://atomicdata.dev/properties/description": "Op de raadsdrive: de link naar de leeromgeving.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "learning-url"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/downloads",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/string",
+    "https://atomicdata.dev/properties/description": "Op de raadsdrive: uit als leden stukken niet als bestand mogen opslaan.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "downloads"
+  },
+  {
     "@id": "https://openmeeting.nl/ns/properties/templatesFolder",
     "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/atomicURL",
     "https://atomicdata.dev/properties/description": "Op de raadsdrive: de map met sjablonen die de griffie beheert, voor moties, amendementen en andere documenten van fracties.",

@@ -9,6 +9,7 @@ import 'manage.dart';
 import 'my_notes.dart';
 import 'remarks.dart';
 import 'role.dart';
+import 'saved_docs.dart';
 import 'theme.dart';
 
 /// The caucus's documents: start one from a template, write it together,
@@ -27,6 +28,11 @@ class DraftsScreen extends StatelessWidget {
     final templates = c.councilTemplates;
     return Scaffold(
       appBar: AppBar(title: const Text('Documenten'), actions: [
+        IconButton(
+          tooltip: 'Bewaarde stukken',
+          icon: const Icon(Icons.bookmarks_outlined),
+          onPressed: () => Navigator.of(context).push(SavedDocsScreen.route()),
+        ),
         IconButton(
           tooltip: 'Mijn aantekeningen',
           icon: const Icon(Icons.border_color_outlined),

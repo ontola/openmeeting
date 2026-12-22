@@ -21,6 +21,7 @@ part 'follow_ups.dart';
 part 'file_search.dart';
 part 'my_notes.dart';
 part 'note_groups.dart';
+part 'saved_docs.dart';
 part 'people.dart';
 part 'planning.dart';
 part 'secrecy_register.dart';

@@ -268,6 +268,16 @@ abstract final class OmProp {
   /// ([NoteGroup]).
   static const groupDrives = '${_p}groupDrives';
 
+  /// On my notes drive or my fractie's: the documents kept at hand.
+  static const savedDocs = '${_p}savedDocs';
+
+  // Settings of the council, on its drive
+  static const welcomeText = '${_p}welcomeText';
+  static const learningUrl = '${_p}learningUrl';
+
+  /// `uit` when members get no button to save documents as a file.
+  static const downloads = '${_p}downloads';
+
   // Dossier
   /// The words ([SearchQuery] syntax) the app suggests new parts with; without
   /// them it uses the dossier's name.

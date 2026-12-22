@@ -16,6 +16,8 @@ import 'package:openmeeting/data/models.dart';
 import 'package:openmeeting/data/recent_searches.dart';
 import 'package:openmeeting/data/ns.dart';
 import 'package:openmeeting/data/seed.dart';
+import 'package:openmeeting/ui/council_settings.dart';
+import 'package:openmeeting/ui/saved_docs.dart';
 import 'package:openmeeting/ui/agenda_item_screen.dart';
 import 'package:openmeeting/ui/agenda_tools.dart';
 import 'package:openmeeting/ui/app.dart';
@@ -270,6 +272,19 @@ void screenTests({required bool fits}) {
       await c.postRemark(voted.subject, 'Dienen we samen iets in?', to: to);
       showRemarks(top(t), about: voted.subject, title: voted.name).ignore();
       await t.pumpAndSettle(_step);
+    },
+    'Bewaarde stukken': (t) async {
+      await c.setSaved(voted.subject, Channel.prive, true);
+      await c.setSaved(plain.subject, Channel.fractie, true);
+      await push(t, SavedDocsScreen.route());
+    },
+    'Instellingen': (t) => push(t, CouncilSettingsScreen.route()),
+    'Welkom': (t) async {
+      await c.saveSettings(
+          welcomeText: 'Welkom bij de raad. Hier vind je alle stukken.',
+          learningUrl: 'https://leren.example.nl',
+          downloadsOff: false);
+      await push(t, WelcomeScreen.route());
     },
     'Uitslag invoeren': (t) => push(
         t,

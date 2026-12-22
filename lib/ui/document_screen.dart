@@ -18,6 +18,7 @@ import 'pdf_screen.dart';
 import 'remarks.dart';
 import 'role.dart';
 import 'secrecy_register.dart';
+import 'saved_docs.dart';
 import 'theme.dart';
 
 /// A document. With a PDF it opens in the reader, its votes and comments in
@@ -187,6 +188,8 @@ class _DocDetails extends StatelessWidget {
                     FileCard(doc: d),
                   ],
                   const SizedBox(height: 16),
+                  SaveDocChips(doc: d.subject),
+                  const SizedBox(height: 12),
                   if (withText)
                     text
                   else if (d.description.isNotEmpty ||
@@ -270,20 +273,22 @@ class FileCard extends StatelessWidget {
                   fileKindLabel(info.mimetype, info.filename),
                   if (info.size > 0) fmtSize(info.size),
                 ].join(' · ')),
-          trailing: FileBytes(
-            file: file,
-            waiting: const SizedBox.shrink(),
-            builder: (context, bytes) => TextButton.icon(
-              icon: const Icon(Icons.download_outlined),
-              label: const Text('Opslaan'),
-              onPressed: () => act(
-                  context,
-                  () => FilePicker.saveFile(
-                      dialogTitle: 'Bestand opslaan',
-                      fileName: info?.filename ?? 'bestand',
-                      bytes: bytes)),
-            ),
-          ),
+          trailing: !c.mayDownload
+              ? null
+              : FileBytes(
+                  file: file,
+                  waiting: const SizedBox.shrink(),
+                  builder: (context, bytes) => TextButton.icon(
+                    icon: const Icon(Icons.download_outlined),
+                    label: const Text('Opslaan'),
+                    onPressed: () => act(
+                        context,
+                        () => FilePicker.saveFile(
+                            dialogTitle: 'Bestand opslaan',
+                            fileName: info?.filename ?? 'bestand',
+                            bytes: bytes)),
+                  ),
+                ),
         ),
       ]),
     );
