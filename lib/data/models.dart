@@ -546,14 +546,42 @@ enum Channel {
 
   /// The drive of a geheim gremium: its members. The only shared channel on
   /// what that gremium discusses.
-  commissie;
+  commissie,
+
+  /// A drive of people picked by name: a [NoteGroup].
+  groep;
 
   String get label => switch (this) {
         fractie => 'Fractie',
         prive => 'Privé',
         raad => 'Raad',
         commissie => 'Commissie',
+        groep => 'Gekozen personen',
       };
+}
+
+/// Who reads what I write: a [channel], and for [Channel.groep] which one.
+class Audience {
+  const Audience(this.channel) : group = null;
+  const Audience.group(String this.group) : channel = Channel.groep;
+
+  static const prive = Audience(Channel.prive);
+  static const fractie = Audience(Channel.fractie);
+
+  final Channel channel;
+
+  /// The drive of the [NoteGroup].
+  final String? group;
+
+  @override
+  bool operator ==(Object other) =>
+      other is Audience && other.channel == channel && other.group == group;
+
+  @override
+  int get hashCode => Object.hash(channel, group);
+
+  @override
+  String toString() => 'Audience(${channel.name}${group ?? ''})';
 }
 
 /// A comment (reactie) on anything: a meeting, agenda item, document or vote.
@@ -568,7 +596,7 @@ class Remark {
     required this.mine,
     required this.text,
     required this.at,
-    required this.channel,
+    required this.to,
     this.replyTo,
     this.editedAt,
     this.mentions = const [],
@@ -590,7 +618,8 @@ class Remark {
   /// Markdown with mention markup ([Comment.mention]).
   final String text;
   final DateTime at;
-  final Channel channel;
+  final Audience to;
+  Channel get channel => to.channel;
   final String? replyTo;
   final DateTime? editedAt;
 
@@ -607,10 +636,11 @@ class Remark {
 
 /// One author's annotations on one page of a document: an Atomic Canvas.
 class Annotations extends View {
-  Annotations(super.r, {required this.shared});
+  Annotations(super.r, {required this.to});
 
-  /// In the caucus drive (my fractie sees it), not in my own drive.
-  final bool shared;
+  /// Who sees them: only me, or whoever reads the drive they are in.
+  final Audience to;
+  bool get shared => to != Audience.prive;
   String? get about => link(OmProp.about);
   String? get author => link(OmProp.author);
   int get page => View._int(r.get(OmProp.page)) ?? 1;

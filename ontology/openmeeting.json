@@ -444,6 +444,15 @@
     "https://atomicdata.dev/properties/shortname": "notes-drive"
   },
   {
+    "@id": "https://openmeeting.nl/ns/properties/groupDrives",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/resourceArray",
+    "https://atomicdata.dev/properties/description": "Op mijn koppeling: de drives waarin ik aantekeningen deel met personen die ik koos.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "group-drives"
+  },
+  {
     "@id": "https://openmeeting.nl/ns/properties/templatesFolder",
     "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/atomicURL",
     "https://atomicdata.dev/properties/description": "Op de raadsdrive: de map met sjablonen die de griffie beheert, voor moties, amendementen en andere documenten van fracties.",

@@ -30,7 +30,7 @@ extension MyNotesList on Council {
     for (final r in _of(CanvasNs.canvas)) {
       final about = r.getLink(OmProp.about);
       if (about == null || r.getLink(OmProp.author) != drives.me) continue;
-      final a = Annotations(r, shared: _shared(r));
+      final a = Annotations(r, to: _audienceOf(r.getLink(Props.parent) ?? ''));
       final n = a.strokes.length;
       if (n == 0) continue;
       strokes[about] = (strokes[about] ?? 0) + n;

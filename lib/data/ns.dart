@@ -264,6 +264,10 @@ abstract final class OmProp {
   /// can read.
   static const notesDrive = '${_p}notesDrive';
 
+  /// On my claim: the drives I share notes in with people I picked
+  /// ([NoteGroup]).
+  static const groupDrives = '${_p}groupDrives';
+
   // Dossier
   /// The words ([SearchQuery] syntax) the app suggests new parts with; without
   /// them it uses the dossier's name.

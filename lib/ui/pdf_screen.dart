@@ -10,8 +10,10 @@ import 'package:pdfrx/pdfrx.dart';
 import 'package:perfect_freehand/perfect_freehand.dart';
 
 import '../data/annotations.dart';
+import '../data/council.dart';
 import '../data/models.dart';
 import 'app.dart';
+import 'audience.dart';
 import 'common.dart';
 import 'remarks.dart';
 import 'save_pdf.dart';
@@ -194,10 +196,22 @@ class PdfScreen extends StatefulWidget {
 class _PdfScreenState extends State<PdfScreen> {
   final _controller = PdfViewerController();
   InkTool _tool = InkTool.lezen;
-  bool _sharedPicked = false;
-  bool get _shared =>
-      _sharedPicked && context.council.canShareStrokes(widget.doc);
-  bool _showCaucus = true;
+  Audience _picked = Audience.prive;
+
+  /// Who new annotations are for: as picked, while the document allows it.
+  Audience get _to =>
+      context.council.strokeAudiences(widget.doc).contains(_picked)
+          ? _picked
+          : Audience.prive;
+
+  /// The layers I may have strokes in.
+  Set<Audience> get _myLayers => {
+        Audience.prive,
+        ...context.council.strokeAudiences(widget.doc),
+        for (final a in context.council.annotations(widget.doc))
+          if (a.author == context.council.drives.me) a.to,
+      };
+  bool _showOthers = true;
   int _pen = 0;
   int _marker = 0;
   bool _stylusSeen = false;
@@ -210,20 +224,20 @@ class _PdfScreenState extends State<PdfScreen> {
   final _active = ValueNotifier<(int, CanvasStroke)?>(null);
 
   /// Strokes erased while the eraser is down, applied when it lifts.
-  final _erasing = ValueNotifier<Set<(int, bool, int)>>({});
+  final _erasing = ValueNotifier<Set<(int, Audience, int)>>({});
 
-  /// My strokes as last written, per (page, shared), so a new stroke shows
+  /// My strokes as last written, per page and layer, so a new stroke shows
   /// at once, before its commit comes back.
-  final _mine = <(int, bool), List<CanvasStroke>>{};
+  final _mine = <(int, Audience), List<CanvasStroke>>{};
 
   /// Undo and redo: the page, layer and canvas of each edit, in order. The
   /// edits themselves are undone by Atomic (the canvas' Loro history), so
   /// another device's strokes in between stay.
-  final _undo = <(int, bool, String)>[];
-  final _redo = <(int, bool, String)>[];
+  final _undo = <(int, Audience, String)>[];
+  final _redo = <(int, Audience, String)>[];
 
   /// Edits per layer still being saved; [_mine] shows them meanwhile.
-  final _saving = <(int, bool), int>{};
+  final _saving = <(int, Audience), int>{};
 
   static const _pens = [0xFF1F3A93, 0xFFC0392B, 0xFF1E7B4B, 0xFF222222];
   static const _markers = [0x66FFE600, 0x6650E3A0, 0x66FF7EB6, 0x6661C6FF];
@@ -239,27 +253,25 @@ class _PdfScreenState extends State<PdfScreen> {
 
   bool get _drawing => _tool != InkTool.lezen;
 
-  bool _caucusAnnotated(BuildContext context) {
+  bool _othersAnnotated(BuildContext context) {
     final c = context.council;
     return c.annotations(widget.doc).any(
         (a) => a.shared && a.author != c.drives.me && a.strokes.isNotEmpty);
   }
 
-  List<CanvasStroke> _myStrokes(int page, bool shared) =>
-      _mine[(page, shared)] ??
-      context.council
-          .myAnnotations(widget.doc, page, shared: shared)
-          ?.strokes ??
+  List<CanvasStroke> _myStrokes(int page, Audience to) =>
+      _mine[(page, to)] ??
+      context.council.myAnnotations(widget.doc, page, to: to)?.strokes ??
       const [];
 
-  /// Edits my strokes on [page]'s layer ([shared] or personal) as one undo
+  /// Edits my strokes on [page]'s layer for [to] as one undo
   /// step: [replace] by index, then [delete] by index, then [add].
-  Future<void> _edit(int page, bool shared,
+  Future<void> _edit(int page, Audience to,
       {Map<int, CanvasStroke> replace = const {},
       List<int> delete = const [],
       List<CanvasStroke> add = const []}) async {
-    final key = (page, shared);
-    final next = [..._myStrokes(page, shared)];
+    final key = (page, to);
+    final next = [..._myStrokes(page, to)];
     replace.forEach((i, s) => next[i] = s);
     final gone = {...delete}.toList()..sort();
     for (final i in gone.reversed) {
@@ -272,9 +284,9 @@ class _PdfScreenState extends State<PdfScreen> {
     final messenger = ScaffoldMessenger.of(context);
     try {
       final canvas = await council.editStrokes(widget.doc, page,
-          shared: shared, replace: replace, delete: gone, add: add);
+          to: to, replace: replace, delete: gone, add: add);
       if (canvas != null) {
-        _undo.add((page, shared, canvas));
+        _undo.add((page, to, canvas));
         _redo.clear();
       }
     } catch (e) {
@@ -286,7 +298,7 @@ class _PdfScreenState extends State<PdfScreen> {
 
   /// Once a layer's edits are saved, show what the store has (with any
   /// strokes from my other device) instead of the local guess.
-  void _settle((int, bool) key) {
+  void _settle((int, Audience) key) {
     final left = (_saving[key] ?? 1) - 1;
     if (left > 0) {
       _saving[key] = left;
@@ -301,8 +313,8 @@ class _PdfScreenState extends State<PdfScreen> {
   Future<void> _step({required bool undo}) async {
     final from = undo ? _undo : _redo;
     if (from.isEmpty || _busy) return;
-    final (page, shared, canvas) = from.removeLast();
-    final key = (page, shared);
+    final (page, to, canvas) = from.removeLast();
+    final key = (page, to);
     _saving[key] = 1;
     setState(() {});
     final council = context.council;
@@ -310,7 +322,7 @@ class _PdfScreenState extends State<PdfScreen> {
       final done = undo
           ? await council.undoStrokes(canvas)
           : await council.redoStrokes(canvas);
-      if (done) (undo ? _redo : _undo).add((page, shared, canvas));
+      if (done) (undo ? _redo : _undo).add((page, to, canvas));
     } finally {
       _settle(key);
     }
@@ -387,30 +399,29 @@ class _PdfScreenState extends State<PdfScreen> {
       final path = stroke.path.length == 1
           ? [stroke.path.first, stroke.path.first + const Offset(0.1, 0.1)]
           : stroke.path;
-      _edit(page, _shared, add: [
+      _edit(page, _to, add: [
         CanvasStroke(color: stroke.color, width: stroke.width, path: path),
       ]);
     }
     final erased = _erasing.value;
     if (erased.isNotEmpty) {
       _erasing.value = {};
-      final byLayer = <(int, bool), Set<int>>{};
-      for (final (page, shared, i) in erased) {
-        (byLayer[(page, shared)] ??= {}).add(i);
+      final byLayer = <(int, Audience), Set<int>>{};
+      for (final (page, to, i) in erased) {
+        (byLayer[(page, to)] ??= {}).add(i);
       }
-      for (final MapEntry(key: (page, shared), value: gone)
-          in byLayer.entries) {
-        _edit(page, shared, delete: gone.toList());
+      for (final MapEntry(key: (page, to), value: gone) in byLayer.entries) {
+        _edit(page, to, delete: gone.toList());
       }
     }
   }
 
-  /// Marks my strokes under [at] on [page] (both layers) as erased.
+  /// Marks my strokes under [at] on [page] (every layer) as erased.
   void _erase(int page, Offset at) {
     final hit = {..._erasing.value};
-    for (final shared in [false, true]) {
-      for (final (i, s) in _myStrokes(page, shared).indexed) {
-        if (s.hits(at, 3)) hit.add((page, shared, i));
+    for (final to in _myLayers) {
+      for (final (i, s) in _myStrokes(page, to).indexed) {
+        if (s.hits(at, 3)) hit.add((page, to, i));
       }
     }
     if (hit.length != _erasing.value.length) _erasing.value = hit;
@@ -420,18 +431,17 @@ class _PdfScreenState extends State<PdfScreen> {
   /// other, privé or for the caucus as the toolbar says.
   Future<void> _addNote(int page, Offset at) async {
     final c = context.council;
-    final options = c.channelsFor(widget.doc);
-    final start = _shared ? c.defaultChannel(widget.doc) : Channel.prive;
-    final picked = await showDialog<(String, Channel)>(
+    final picked = await showDialog<(String, Audience)>(
       context: context,
-      builder: (_) => _PlaceRemarkDialog(options: options, initial: start),
+      builder: (_) =>
+          _PlaceRemarkDialog(options: c.audiencesFor(widget.doc), initial: _to),
     );
     if (picked == null || !mounted) return;
-    final (text, channel) = picked;
+    final (text, to) = picked;
     await act(
         context,
         () => c.postRemark(widget.doc, text,
-            channel: channel, spot: PdfSpot(page, at.dx, at.dy)));
+            to: to, spot: PdfSpot(page, at.dx, at.dy)));
   }
 
   /// A comment on the page in view without pointing at a spot, for who works
@@ -479,7 +489,7 @@ class _PdfScreenState extends State<PdfScreen> {
         duration: const Duration(milliseconds: 300));
   }
 
-  Future<void> _openNote(int page, bool shared, int index, CanvasStroke note,
+  Future<void> _openNote(int page, Audience to, int index, CanvasStroke note,
       {required bool mine, required String author}) async {
     if (!mine) {
       await showDialog<void>(
@@ -497,15 +507,15 @@ class _PdfScreenState extends State<PdfScreen> {
       return;
     }
     final text = await _noteDialog(context,
-        title: shared ? 'Notitie (fractie)' : 'Notitie (privé)',
+        title: 'Notitie (${context.council.audienceInline(to)})',
         initial: note.text,
         canDelete: true);
     if (text == null) return;
-    if (index >= _myStrokes(page, shared).length) return;
+    if (index >= _myStrokes(page, to).length) return;
     if (text.isEmpty) {
-      _edit(page, shared, delete: [index]);
+      _edit(page, to, delete: [index]);
     } else {
-      _edit(page, shared, replace: {
+      _edit(page, to, replace: {
         index: CanvasStroke.note(note.path.first, text, color: note.color)
       });
     }
@@ -643,6 +653,7 @@ class _PdfScreenState extends State<PdfScreen> {
   }
 
   Widget _toolbar(BuildContext context) {
+    final c = context.council;
     final om = context.om;
     final narrow = MediaQuery.sizeOf(context).width < 520;
     Widget tool(InkTool t, IconData icon, String label) {
@@ -721,29 +732,38 @@ class _PdfScreenState extends State<PdfScreen> {
                   _redo.isEmpty || _busy ? null : () => _step(undo: false),
             ),
             const SizedBox(width: 8),
-            // Where new annotations go: one icon, the two choices in a menu.
-            PopupMenuButton<bool>(
-              tooltip: _shared
-                  ? 'Annoteren voor de fractie'
-                  : 'Annoteren voor jezelf (privé)',
-              initialValue: _shared,
-              onSelected: (v) => setState(() => _sharedPicked = v),
+            // Where new annotations go: one icon, the choices in a menu.
+            PopupMenuButton<Audience?>(
+              tooltip: _to == Audience.prive
+                  ? 'Annoteren voor jezelf (privé)'
+                  : 'Annoteren voor ${_to == Audience.fractie ? 'de fractie' : c.audienceLabel(_to)}',
+              initialValue: _to,
+              onSelected: (to) {
+                if (to != null) setState(() => _picked = to);
+              },
               itemBuilder: (context) => [
-                const CheckedPopupMenuItem(
-                  value: false,
-                  child: ListTile(
-                    leading: Icon(Icons.lock_outline),
-                    title: Text('Privé'),
-                    subtitle: Text('Alleen jij ziet ze'),
-                  ),
-                ),
-                if (context.council.canShareStrokes(widget.doc))
-                  const CheckedPopupMenuItem(
-                    value: true,
+                for (final to in [
+                  Audience.prive,
+                  for (final to in c.strokeAudiences(widget.doc))
+                    if (to != Audience.prive) to
+                ])
+                  CheckedPopupMenuItem(
+                    value: to,
                     child: ListTile(
-                      leading: Icon(Icons.groups_outlined),
-                      title: Text('Fractie'),
-                      subtitle: Text('Je fractiegenoten zien ze'),
+                      leading: Icon(channelIcon(to.channel)),
+                      title: Text(c.audienceLabel(to)),
+                      subtitle: Text(audienceHint(c, to)),
+                    ),
+                  ),
+                if (c.canShareWithPeople(widget.doc))
+                  PopupMenuItem(
+                    onTap: () async {
+                      final to = await pickPeople(this.context, widget.doc);
+                      if (to != null && mounted) setState(() => _picked = to);
+                    },
+                    child: const ListTile(
+                      leading: Icon(Icons.add),
+                      title: Text('Personen kiezen'),
                     ),
                   ),
               ],
@@ -751,9 +771,7 @@ class _PdfScreenState extends State<PdfScreen> {
                 button: true,
                 child: SizedBox.square(
                   dimension: 48,
-                  child: Icon(
-                      _shared ? Icons.groups_outlined : Icons.lock_outline,
-                      color: om.seal),
+                  child: Icon(channelIcon(_to.channel), color: om.seal),
                 ),
               ),
             ),
@@ -768,22 +786,22 @@ class _PdfScreenState extends State<PdfScreen> {
               icon: const Icon(Icons.zoom_in),
               onPressed: () => _zoom(up: true),
             ),
-            // Only when fellow caucus members annotated this document.
-            if (_caucusAnnotated(context)) ...[
+            // Only when others annotated this document.
+            if (_othersAnnotated(context)) ...[
               const SizedBox(width: 4),
               FilterChip(
-                tooltip: _showCaucus
-                    ? 'Annotaties van de fractie verbergen'
-                    : 'Annotaties van de fractie tonen',
+                tooltip: _showOthers
+                    ? 'Annotaties van anderen verbergen'
+                    : 'Annotaties van anderen tonen',
                 avatar: Icon(
-                    _showCaucus
+                    _showOthers
                         ? Icons.visibility_outlined
                         : Icons.visibility_off_outlined,
                     size: 16),
-                label: Text(narrow ? 'Fractie' : 'Fractie tonen'),
-                selected: _showCaucus,
+                label: Text(narrow ? 'Anderen' : 'Anderen tonen'),
+                selected: _showOthers,
                 showCheckmark: false,
-                onSelected: (on) => setState(() => _showCaucus = on),
+                onSelected: (on) => setState(() => _showOthers = on),
               ),
             ],
           ]),
@@ -1014,9 +1032,9 @@ class _SidePanel extends StatelessWidget {
 
 class _Layer {
   const _Layer(this.strokes,
-      {required this.shared, required this.mine, required this.author});
+      {required this.to, required this.mine, required this.author});
   final List<CanvasStroke> strokes;
-  final bool shared;
+  final Audience to;
   final bool mine;
   final String author;
 }
@@ -1035,16 +1053,16 @@ class _PageInk extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.council;
     final layers = <_Layer>[
-      for (final shared in [false, true])
-        _Layer(state._myStrokes(page, shared),
-            shared: shared, mine: true, author: c.me.name),
-      if (state._showCaucus)
+      for (final to in state._myLayers)
+        _Layer(state._myStrokes(page, to),
+            to: to, mine: true, author: c.me.name),
+      if (state._showOthers)
         for (final a in c.annotations(state.widget.doc))
           if (a.shared && a.page == page && a.author != c.drives.me)
             _Layer(a.strokes,
-                shared: true,
+                to: a.to,
                 mine: false,
-                author: c.member(a.author)?.name ?? 'fractielid'),
+                author: c.member(a.author)?.name ?? 'een ander'),
     ];
     Offset toPage(Offset local) => local / scale;
     return Positioned.fill(
@@ -1108,10 +1126,10 @@ class _PageInk extends StatelessWidget {
                   top: s.path.first.dy * scale - 14,
                   child: _NoteMark(
                     note: s,
-                    shared: l.shared,
+                    to: l.to,
                     mine: l.mine,
                     author: l.author,
-                    onTap: () => state._openNote(page, l.shared, i, s,
+                    onTap: () => state._openNote(page, l.to, i, s,
                         mine: l.mine, author: l.author),
                   ),
                 ),
@@ -1125,8 +1143,8 @@ class _PageInk extends StatelessWidget {
 /// of the document, starting from the toolbar's choice.
 class _PlaceRemarkDialog extends StatefulWidget {
   const _PlaceRemarkDialog({required this.options, required this.initial});
-  final List<Channel> options;
-  final Channel initial;
+  final List<Audience> options;
+  final Audience initial;
 
   @override
   State<_PlaceRemarkDialog> createState() => _PlaceRemarkDialogState();
@@ -1134,7 +1152,7 @@ class _PlaceRemarkDialog extends StatefulWidget {
 
 class _PlaceRemarkDialogState extends State<_PlaceRemarkDialog> {
   final _text = TextEditingController();
-  late Channel _channel = widget.initial;
+  late Audience _to = widget.initial;
 
   @override
   void dispose() {
@@ -1145,11 +1163,12 @@ class _PlaceRemarkDialogState extends State<_PlaceRemarkDialog> {
   void _place() {
     final text = _text.text.trim();
     if (text.isEmpty) return;
-    Navigator.pop(context, (text, _channel));
+    Navigator.pop(context, (text, _to));
   }
 
   @override
   Widget build(BuildContext context) {
+    final c = context.council;
     return AlertDialog(
       title: const Text('Reactie op deze plek'),
       content: SizedBox(
@@ -1159,17 +1178,17 @@ class _PlaceRemarkDialogState extends State<_PlaceRemarkDialog> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Wrap(spacing: 8, runSpacing: 8, children: [
-                for (final ch in widget.options)
+                for (final to in widget.options)
                   ChoiceChip(
-                    avatar: Icon(channelIcon(ch),
-                        size: 16, color: channelInk(context, ch)),
-                    label: Text(ch.label),
-                    selected: ch == _channel,
-                    onSelected: (_) => setState(() => _channel = ch),
+                    avatar: Icon(channelIcon(to.channel),
+                        size: 16, color: channelInk(context, to.channel)),
+                    label: Text(c.audienceLabel(to)),
+                    selected: to == _to,
+                    onSelected: (_) => setState(() => _to = to),
                   ),
               ]),
               const SizedBox(height: 6),
-              Text(channelHint(_channel),
+              Text(audienceHint(c, _to),
                   style: TextStyle(fontSize: 12, color: context.om.muted)),
               const SizedBox(height: 12),
               Named('Reactie',
@@ -1264,7 +1283,8 @@ class _RemarkPin extends StatelessWidget {
     final ink = channelInk(context, remark.channel);
     final who = remark.mine ? 'Jij' : remark.member?.name ?? 'Onbekend';
     final pin = Tooltip(
-      message: '$who (${remark.channel.label.toLowerCase()}): ${remark.plain}',
+      message:
+          '$who (${context.council.audienceInline(remark.to)}): ${remark.plain}',
       child: Container(
         height: 28,
         constraints: const BoxConstraints(minWidth: 28),
@@ -1296,7 +1316,7 @@ class _RemarkPin extends StatelessWidget {
     );
     return PinButton(
       label: 'Reactie van ${remark.mine ? 'jou' : who}, '
-          '${remark.channel.label.toLowerCase()}: ${remark.plain}'
+          '${context.council.audienceInline(remark.to)}: ${remark.plain}'
           '${replies > 0 ? ', $replies ${replies == 1 ? 'antwoord' : 'antwoorden'}' : ''}',
       onTap: onTap,
       onFocus: onFocus,
@@ -1308,12 +1328,12 @@ class _RemarkPin extends StatelessWidget {
 class _NoteMark extends StatelessWidget {
   const _NoteMark(
       {required this.note,
-      required this.shared,
+      required this.to,
       required this.mine,
       required this.author,
       required this.onTap});
   final CanvasStroke note;
-  final bool shared;
+  final Audience to;
   final bool mine;
   final String author;
   final VoidCallback onTap;
@@ -1321,7 +1341,8 @@ class _NoteMark extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final mark = Tooltip(
-      message: '${mine ? 'Ik' : author}${shared ? ' (fractie)' : ' (privé)'}: '
+      message:
+          '${mine ? 'Ik' : author}${' (${context.council.audienceInline(to)})'}: '
           '${note.text}',
       child: Container(
         width: 28,
@@ -1330,14 +1351,16 @@ class _NoteMark extends StatelessWidget {
           color: Color(note.color),
           borderRadius: BorderRadius.circular(6),
           border: Border.all(
-              color: shared ? context.om.caucusInk : Colors.black26,
-              width: shared ? 2 : 1),
+              color: to == Audience.prive
+                  ? Colors.black26
+                  : channelInk(context, to.channel),
+              width: to == Audience.prive ? 1 : 2),
           boxShadow: const [
             BoxShadow(
                 color: Colors.black26, blurRadius: 3, offset: Offset(1, 1))
           ],
         ),
-        child: Icon(shared ? Icons.groups : Icons.sticky_note_2,
+        child: Icon(to == Audience.prive ? Icons.sticky_note_2 : Icons.groups,
             size: 16, color: Colors.black87),
       ),
     );
@@ -1362,7 +1385,7 @@ class _InkPainter extends CustomPainter {
   final int page;
   final double scale;
   final ValueNotifier<(int, CanvasStroke)?> active;
-  final ValueNotifier<Set<(int, bool, int)>> erasing;
+  final ValueNotifier<Set<(int, Audience, int)>> erasing;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -1370,7 +1393,7 @@ class _InkPainter extends CustomPainter {
     final all = <CanvasStroke>[
       for (final l in layers)
         for (final (i, s) in l.strokes.indexed)
-          if (!s.isNote && !(l.mine && gone.contains((page, l.shared, i)))) s,
+          if (!s.isNote && !(l.mine && gone.contains((page, l.to, i)))) s,
       if (active.value case (final p, final s) when p == page) s,
     ];
     // Markers first, so pen lines stay on top of them.

@@ -20,6 +20,7 @@ part 'dossiers.dart';
 part 'follow_ups.dart';
 part 'file_search.dart';
 part 'my_notes.dart';
+part 'note_groups.dart';
 part 'people.dart';
 part 'planning.dart';
 part 'secrecy_register.dart';
@@ -84,6 +85,14 @@ class Council extends ChangeNotifier {
   /// holds its gremium, meetings, agendas, documents and comments, and only
   /// its members can read it: for anyone else the gremium does not exist.
   Set<String> _secret = {};
+
+  /// The drives of the [NoteGroup]s I am in, and those I asked the server for.
+  Set<String> _groups = {};
+  final _askedGroups = <String>{};
+
+  /// Starts syncing a drive that came up after [load]; null where the app has
+  /// no server.
+  Future<void> Function(String drive)? followDrive;
   bool _loaded = false;
   bool _disposed = false;
 
@@ -103,6 +112,7 @@ class Council extends ChangeNotifier {
         drives.council,
         if (_confidential != null) _confidential!,
         ..._secret,
+        ..._groups,
       ];
 
   /// Loads the drives and starts following changes.
@@ -129,6 +139,7 @@ class Council extends ChangeNotifier {
       await _walk(drive, 0);
     }
     await _findNotes(_myClaim);
+    await _findGroups();
     await _readRemarks();
     _loaded = true;
     _notify();
@@ -171,6 +182,10 @@ class Council extends ChangeNotifier {
         case ResourceEventKind.changed:
           _scheduleRemarks();
           final r = await store.getResourceOrNull(event.subject, fresh: true);
+          if (_askedGroups.contains(event.subject) &&
+              !_groups.contains(event.subject)) {
+            unawaited(_findGroups().then((_) => _notify()));
+          }
           if (r != null && (_inScope(r) || _isMyDrive(event.subject))) {
             final arrived = !_all.containsKey(event.subject);
             _all[event.subject] = r;
@@ -182,6 +197,9 @@ class Council extends ChangeNotifier {
             if (event.subject == drives.council) unawaited(_followDrives(r));
             if (r.isA(OmClass.claim) && myAccess == MemberAccess.griffie) {
               unawaited(applyRights());
+            }
+            if (r.isA(OmClass.claim) || r.isA(OmClass.member)) {
+              unawaited(_findGroups().then((_) => _notify()));
             }
             if (event.subject == drives.me) await _followSecret(r);
             if (event.subject == _myClaim?.subject) await _findNotes(r);
@@ -217,12 +235,14 @@ class Council extends ChangeNotifier {
     if (confidential != null && confidential != _confidential) {
       _confidential = confidential;
       await _walk(confidential, 0);
+      _follows(confidential);
       unawaited(meldingen?.followNewDrives());
     }
     final concepts = await _readableConcepts(council, me.agent);
     if (concepts != null && concepts != _concepts) {
       _concepts = concepts;
       await _walk(concepts, 0);
+      _follows(concepts);
     }
     _notify();
   }
@@ -256,6 +276,7 @@ class Council extends ChangeNotifier {
         if (_concepts != null) _concepts!,
         if (_notes != null) _notes!,
         ..._secret,
+        ..._groups,
       ];
 
   bool _isMyDrive(String drive) =>
@@ -264,7 +285,8 @@ class Council extends ChangeNotifier {
       drive == _confidential ||
       drive == _concepts ||
       drive == _notes ||
-      _secret.contains(drive);
+      _secret.contains(drive) ||
+      _groups.contains(drive);
 
   /// My card lists the drives of my geheim gremia: load one I was added to,
   /// forget one I was taken out of.
@@ -275,6 +297,7 @@ class Council extends ChangeNotifier {
     _secret = now;
     for (final d in added) {
       await _walk(d, 0);
+      _follows(d);
     }
     if (added.isNotEmpty) unawaited(meldingen?.followNewDrives());
     if (gone.isNotEmpty) {
@@ -804,7 +827,13 @@ class Council extends ChangeNotifier {
         Channel.prive => m.subject == drives.me,
         Channel.commissie =>
           secretGremiumOf(about)?.members.contains(m.subject) ?? false,
+        Channel.groep => false,
       };
+
+  /// [canRead] for [to], which may be a group.
+  bool canReadIn(Member m, Audience to, {String? about}) => to.group == null
+      ? canRead(m, to.channel, about: about)
+      : _all[to.group]?.getLinks(OmProp.members).contains(m.subject) ?? false;
 
   /// The channels a comment on [about] can go to. On what a geheim gremium
   /// discusses only the gremium itself and Privé: a comment in the caucus or
@@ -816,8 +845,17 @@ class Council extends ChangeNotifier {
     if (secretGremiumOf(about) != null) {
       return const [Channel.commissie, Channel.prive];
     }
+    return switch (_secrecyOf(about)) {
+      Secrecy.openbaar => const [Channel.fractie, Channel.prive, Channel.raad],
+      Secrecy.besloten => const [Channel.fractie, Channel.prive],
+      Secrecy.geheim => const [Channel.prive],
+    };
+  }
+
+  /// How secret [about] is.
+  Secrecy _secrecyOf(String about) {
     final r = resource(about);
-    final level = r == null
+    return r == null
         ? Secrecy.openbaar
         : r.isA(OmClass.document)
             ? secrecyOfDoc(Doc(r))
@@ -826,31 +864,29 @@ class Council extends ChangeNotifier {
                 : r.isA(AtomicNs.meeting)
                     ? secrecyOfMeeting(Meeting(r))
                     : Secrecy.openbaar;
-    return switch (level) {
-      Secrecy.openbaar => const [Channel.fractie, Channel.prive, Channel.raad],
-      Secrecy.besloten => const [Channel.fractie, Channel.prive],
-      Secrecy.geheim => const [Channel.prive],
-    };
   }
 
   /// Where a new comment on [about] goes unless the member picks another.
   Channel defaultChannel(String about) => channelsFor(about).first;
 
-  Channel _channelOf(String drive) => drive == drives.council
-      ? Channel.raad
-      : drive == _notes
-          ? Channel.prive
-          : _secret.contains(drive)
-              ? Channel.commissie
-              : Channel.fractie;
+  Audience _audienceOf(String drive) => _groups.contains(drive)
+      ? Audience.group(drive)
+      : Audience(drive == drives.council
+          ? Channel.raad
+          : drive == _notes
+              ? Channel.prive
+              : _secret.contains(drive)
+                  ? Channel.commissie
+                  : Channel.fractie);
 
-  Future<String> _driveFor(Channel channel, String about) async =>
-      switch (channel) {
+  Future<String> _driveFor(Audience to, String about) async =>
+      switch (to.channel) {
         Channel.fractie => drives.caucus,
         Channel.raad => drives.council,
         Channel.prive => await _notesDrive(),
         Channel.commissie => secretGremiumOf(about)?.drive ??
             (throw StateError('$about hoort niet bij een geheime commissie')),
+        Channel.groep => to.group!,
       };
 
   void _scheduleRemarks() {
@@ -880,7 +916,7 @@ class Council extends ChangeNotifier {
             mine: c.mine || who?.subject == drives.me,
             text: c.text,
             at: c.createdAt,
-            channel: _channelOf(c.drive),
+            to: _audienceOf(c.drive),
             replyTo: c.replyTo,
             editedAt: c.editedAt,
             mentions: c.mentions,
@@ -903,7 +939,7 @@ class Council extends ChangeNotifier {
         mine: old.author == drives.me,
         text: old.body,
         at: old.postedAt,
-        channel: Channel.fractie,
+        to: Audience.fractie,
         mentions: Comment.mentionsIn(old.body),
         legacy: true,
       ));
@@ -949,7 +985,7 @@ class Council extends ChangeNotifier {
       if (r.getLink(OmProp.author) != drives.me) continue;
       final about = r.getLink(OmProp.about);
       if (about == null) continue;
-      final a = Annotations(r, shared: _shared(r));
+      final a = Annotations(r, to: _audienceOf(r.getLink(Props.parent) ?? ''));
       final strokes =
           (r.getJson(CanvasNs.strokeData) as List?) ?? const <Object?>[];
       final notes = <int>[];
@@ -958,14 +994,9 @@ class Council extends ChangeNotifier {
         if (note == null || !note.isNote || (note.text ?? '').trim().isEmpty) {
           continue;
         }
-        final channel = !a.shared
-            ? Channel.prive
-            : secretGremiumOf(about) != null
-                ? Channel.commissie
-                : Channel.fractie;
         try {
           await store.comments!.postComment(about, note.text!,
-              drive: await _driveFor(channel, about),
+              drive: await _driveFor(a.to, about),
               anchor: PdfSpot(a.page, note.path.first.dx, note.path.first.dy)
                   .anchor);
           notes.add(i);
@@ -986,20 +1017,21 @@ class Council extends ChangeNotifier {
     _notify();
   }
 
-  /// Comment [text] (with mention markup) on [about] in [channel]. A reply
+  /// Comment [text] (with mention markup) on [about] for [to]. A reply
   /// ([replyTo]) goes to the channel of the comment it answers. A [spot]
   /// places it on the PDF: a note.
   Future<void> postRemark(String about, String text,
-      {Channel channel = Channel.fractie,
-      String? replyTo,
-      PdfSpot? spot}) async {
+      {Audience to = Audience.fractie, String? replyTo, PdfSpot? spot}) async {
     if (text.trim().isEmpty) return;
     final comments = store.comments;
     if (comments == null) throw StateError('Deze opslag kent geen reacties');
     final parent = remark(replyTo);
-    var ch = parent?.channel ?? channel;
-    if (!channelsFor(about).contains(ch)) ch = defaultChannel(about);
-    final drive = await _driveFor(ch, about);
+    var at = parent?.to ?? to;
+    if (!audiencesFor(about).contains(at)) {
+      // Never to more people than were picked: a group falls back to me.
+      at = at.group == null ? Audience(defaultChannel(about)) : Audience.prive;
+    }
+    final drive = await _driveFor(at, about);
     await comments.postComment(about, text,
         drive: drive,
         replyTo: parent == null || parent.legacy ? null : replyTo,
@@ -1988,43 +2020,41 @@ class Council extends ChangeNotifier {
   /// and my caucus' (shared, in the caucus drive), one per page and author.
   List<Annotations> annotations(String doc) => [
         for (final r in _of(CanvasNs.canvas))
-          if (r.getLink(OmProp.about) == doc) Annotations(r, shared: _shared(r))
+          if (r.getLink(OmProp.about) == doc)
+            Annotations(r, to: _audienceOf(r.getLink(Props.parent) ?? ''))
       ];
 
-  /// Whether strokes on [doc] can be shared: not when it is geheim, as my
-  /// fractie may not all read it.
-  bool canShareStrokes(String doc) => channelsFor(doc)
-      .any((ch) => ch == Channel.fractie || ch == Channel.commissie);
+  /// Who strokes on [doc] can be for: never the whole council, and only me
+  /// when it is geheim, as my fractie may not all read it.
+  List<Audience> strokeAudiences(String doc) => [
+        for (final to in audiencesFor(doc))
+          if (to.channel != Channel.raad) to
+      ];
 
-  void _checkShared(String doc, bool shared) {
-    if (shared && !canShareStrokes(doc)) {
-      throw StateError('Op een geheim stuk zijn aantekeningen alleen privé');
+  void _checkShared(String doc, Audience to) {
+    if (to != Audience.prive && !strokeAudiences(doc).contains(to)) {
+      throw StateError('Deze aantekeningen kunnen hier alleen privé');
     }
   }
 
-  bool _shared(Resource r) =>
-      r.getLink(Props.parent) == drives.caucus ||
-      _secret.contains(r.getLink(Props.parent));
-
-  /// The canvas of [doc]'s [page] that I write to, personal or [shared].
-  Annotations? myAnnotations(String doc, int page, {required bool shared}) {
+  /// The canvas of [doc]'s [page] that I write to, for [to].
+  Annotations? myAnnotations(String doc, int page, {required Audience to}) {
     for (final a in annotations(doc)) {
-      if (a.page == page && a.shared == shared && a.author == drives.me) {
+      if (a.page == page && a.to == to && a.author == drives.me) {
         return a;
       }
     }
     return null;
   }
 
-  /// Replaces my strokes on [doc]'s [page], personal or [shared] with my
-  /// caucus. Each author has their own canvas per page, so two members
+  /// Replaces my strokes on [doc]'s [page], for [to]. Each author has their own canvas per page, so two members
   /// drawing at once never overwrite each other.
   Future<void> setStrokes(String doc, int page, List<CanvasStroke> strokes,
-      {required bool shared}) async {
-    _checkShared(doc, shared);
+      {required Audience to}) async {
+    _checkShared(doc, to);
     final data = [for (final s in strokes) s.toJson()];
     final now = DateTime.now();
-    final existing = myAnnotations(doc, page, shared: shared);
+    final existing = myAnnotations(doc, page, to: to);
     if (existing != null) {
       existing.r.setJson(CanvasNs.strokeData, data);
       existing.r.set(CanvasNs.dateEdited, now.millisecondsSinceEpoch);
@@ -2033,57 +2063,47 @@ class Council extends ChangeNotifier {
     }
     if (strokes.isEmpty) return;
     final d = this.doc(doc);
-    final r = store.newResource(
-        parent: shared
-            ? (secretGremiumOf(doc)?.drive ?? drives.caucus)
-            : await _notesDrive(),
-        isA: [
-          CanvasNs.canvas
-        ],
-        props: {
-          Props.name: 'Annotaties ${d?.name ?? 'stuk'}, blz. $page',
-          OmProp.about: LinkValue(doc),
-          OmProp.page: page,
-          OmProp.author: LinkValue(drives.me),
-          CanvasNs.dateEdited: now.millisecondsSinceEpoch,
-        });
+    final r = store.newResource(parent: await _driveFor(to, doc), isA: [
+      CanvasNs.canvas
+    ], props: {
+      Props.name: 'Annotaties ${d?.name ?? 'stuk'}, blz. $page',
+      OmProp.about: LinkValue(doc),
+      OmProp.page: page,
+      OmProp.author: LinkValue(drives.me),
+      CanvasNs.dateEdited: now.millisecondsSinceEpoch,
+    });
     r.setJson(CanvasNs.strokeData, data);
     await r.save();
     _all[r.subject] = r;
     _notify();
   }
 
-  /// Edits my strokes on [doc]'s [page], personal or [shared], as one
+  /// Edits my strokes on [doc]'s [page], for [to], as one
   /// undo step: [replace] strokes by index, then [delete] by index, then
   /// [add] at the end. List edits in the canvas resource, so a stroke from
   /// my other device in the meantime stays. Returns the canvas edited, for
   /// [undoStrokes] and [redoStrokes]; null when nothing was edited.
   Future<String?> editStrokes(String doc, int page,
-      {required bool shared,
+      {required Audience to,
       Map<int, CanvasStroke> replace = const {},
       List<int> delete = const [],
       List<CanvasStroke> add = const []}) async {
     if (replace.isEmpty && delete.isEmpty && add.isEmpty) return null;
-    if (add.isNotEmpty || replace.isNotEmpty) _checkShared(doc, shared);
-    var r = myAnnotations(doc, page, shared: shared)?.r;
+    if (add.isNotEmpty || replace.isNotEmpty) _checkShared(doc, to);
+    var r = myAnnotations(doc, page, to: to)?.r;
     if (r == null) {
       if (add.isEmpty) return null;
       final d = this.doc(doc);
       // Created empty, so that the first stroke is an undoable edit too.
-      r = store.newResource(
-          parent: shared
-              ? (secretGremiumOf(doc)?.drive ?? drives.caucus)
-              : await _notesDrive(),
-          isA: [
-            CanvasNs.canvas
-          ],
-          props: {
-            Props.name: 'Annotaties ${d?.name ?? 'stuk'}, blz. $page',
-            OmProp.about: LinkValue(doc),
-            OmProp.page: page,
-            OmProp.author: LinkValue(drives.me),
-            CanvasNs.dateEdited: DateTime.now().millisecondsSinceEpoch,
-          });
+      r = store.newResource(parent: await _driveFor(to, doc), isA: [
+        CanvasNs.canvas
+      ], props: {
+        Props.name: 'Annotaties ${d?.name ?? 'stuk'}, blz. $page',
+        OmProp.about: LinkValue(doc),
+        OmProp.page: page,
+        OmProp.author: LinkValue(drives.me),
+        CanvasNs.dateEdited: DateTime.now().millisecondsSinceEpoch,
+      });
       r.setJson(CanvasNs.strokeData, const []);
       await r.save();
       _all[r.subject] = r;
@@ -2121,6 +2141,7 @@ class Council extends ChangeNotifier {
     at.set(OmProp.notesDrive, LinkValue(d.subject));
     await at.save();
     _all[at.subject] = at;
+    _follows(d.subject);
     return _notes = d.subject;
   }
 

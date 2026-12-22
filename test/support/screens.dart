@@ -102,7 +102,7 @@ void screenTests({required bool fits}) {
     await c.recordVote(b, {
       for (final (i, m) in c.members.indexed) m.subject: Choice.values[i % 3],
     });
-    await c.postRemark(a, 'Kan dit eerder?', channel: c.defaultChannel(a));
+    await c.postRemark(a, 'Kan dit eerder?', to: Audience(c.defaultChannel(a)));
     voted = c.doc(a)!;
     plain = c.doc(b)!;
   });
@@ -240,13 +240,13 @@ void screenTests({required bool fits}) {
     'PDF': (t) => push(t, DocumentScreen.route(pdf)),
     'PDF opslaan': (t) async {
       await t.runAsync(() =>
-          c.postRemark(pdf, 'Kijk hier nog naar', channel: Channel.prive));
+          c.postRemark(pdf, 'Kijk hier nog naar', to: Audience(Channel.prive)));
       await push(t, DocumentScreen.route(pdf));
       await tap(t, find.byTooltip('Opslaan als PDF'));
     },
     'Mijn aantekeningen': (t) async {
       await t.runAsync(() =>
-          c.postRemark(pdf, 'Kijk hier nog naar', channel: Channel.prive));
+          c.postRemark(pdf, 'Kijk hier nog naar', to: Audience(Channel.prive)));
       await push(t, MyNotesScreen.route());
     },
     'PDF pen': (t) async {
@@ -256,6 +256,20 @@ void screenTests({required bool fits}) {
     'PDF reactie op een plek': (t) async {
       await push(t, DocumentScreen.route(pdf));
       await tap(t, find.byTooltip('Reactie op een plek'));
+    },
+    'Aantekeningen delen met personen': (t) async {
+      await push(t, DocumentScreen.route(pdf));
+      await tap(t, find.byTooltip('Reactie op een plek'));
+      await tap(t, find.byTooltip('Annoteren voor jezelf (privé)'));
+      await tap(t, find.text('Personen kiezen'));
+    },
+    'Gedeelde reactie': (t) async {
+      final to = await c.shareWith([
+        for (final m in c.peopleFor(voted.subject).take(3)) m.subject,
+      ]);
+      await c.postRemark(voted.subject, 'Dienen we samen iets in?', to: to);
+      showRemarks(top(t), about: voted.subject, title: voted.name).ignore();
+      await t.pumpAndSettle(_step);
     },
     'Uitslag invoeren': (t) => push(
         t,

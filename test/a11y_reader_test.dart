@@ -58,7 +58,7 @@ void main() {
         file: PickedFile(
             'Voorstel.pdf', Uint8List.fromList('%PDF-1.4'.codeUnits)));
     await c.postRemark(pdf, 'Klopt dit bedrag?',
-        channel: Channel.prive, spot: const PdfSpot(1, 200, 100));
+        to: Audience(Channel.prive), spot: const PdfSpot(1, 200, 100));
   });
 
   tearDown(() {

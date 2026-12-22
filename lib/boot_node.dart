@@ -349,6 +349,7 @@ class _NodeAppState extends State<NodeApp> {
       return;
     }
     if (saved.server != null) {
+      council.followDrive = _followOne;
       for (final d in council.myDrives) {
         await _followOne(d);
       }
@@ -554,6 +555,7 @@ class _NodeAppState extends State<NodeApp> {
     final moved = _Saved(saved.drives, saved.source, server: origin);
     await _remember(agent, moved);
     await _follow(moved);
+    _council?.followDrive = _followOne;
     for (final d in _council?.myDrives ?? const <String>[]) {
       await _followOne(d);
     }

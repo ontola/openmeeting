@@ -159,8 +159,7 @@ class _MemberEditorState extends State<MemberEditor> {
               controller: _role,
               textCapitalization: TextCapitalization.sentences,
               decoration: const InputDecoration(
-                  labelText: 'Functie',
-                  hintText: 'Raadslid'),
+                  labelText: 'Functie', hintText: 'Raadslid'),
             ),
             const SizedBox(height: 16),
             DropdownButtonFormField<String>(

@@ -16,22 +16,18 @@ bool canSavePdf(Council c, String doc) {
   return d != null && c.secrecyOfDoc(d) != Secrecy.geheim;
 }
 
-/// What is written on [doc] in [channels]: strokes, and comments by page with
+/// What is written on [doc] for [audiences]: strokes, and comments by page with
 /// those on the whole document last.
 (List<PdfInk>, List<PdfNote>) pdfMarks(
-    Council c, String doc, Set<Channel> channels) {
+    Council c, String doc, Set<Audience> audiences) {
   final ink = <PdfInk>[];
   final notes = <PdfNote>[];
-  String label(String? name, Channel ch) =>
-      '${name ?? 'Onbekend'} (${ch.label.toLowerCase()})';
+  String label(String? name, Audience to) => to.group == null
+      ? '${name ?? 'Onbekend'} (${to.channel.label.toLowerCase()})'
+      : '${name ?? 'Onbekend'} (gedeeld)';
   for (final a in c.annotations(doc)) {
-    final ch = !a.shared
-        ? Channel.prive
-        : c.secretGremiumOf(doc) != null
-            ? Channel.commissie
-            : Channel.fractie;
-    if (!channels.contains(ch)) continue;
-    final who = label(c.member(a.author)?.name, ch);
+    if (!audiences.contains(a.to)) continue;
+    final who = label(c.member(a.author)?.name, a.to);
     for (final s in a.strokes) {
       s.isNote
           ? notes.add(PdfNote(
@@ -40,12 +36,12 @@ bool canSavePdf(Council c, String doc) {
     }
   }
   for (final r in c.remarks(doc)) {
-    if (!channels.contains(r.channel)) continue;
+    if (!audiences.contains(r.to)) continue;
     final spot = r.spot;
     notes.add(PdfNote(
         page: spot?.page ?? 0,
         at: spot == null ? null : Offset(spot.x, spot.y),
-        author: label((r.mine ? c.me : r.member)?.name, r.channel),
+        author: label((r.mine ? c.me : r.member)?.name, r.to),
         text: r.plain,
         when: r.at));
   }
@@ -68,17 +64,21 @@ Future<void> showSavePdf(
   final c = context.council;
   final d = c.doc(doc);
   if (d == null) return;
-  int count(Channel ch) {
-    final (ink, notes) = pdfMarks(c, doc, {ch});
+  int count(Audience to) {
+    final (ink, notes) = pdfMarks(c, doc, {to});
     return ink.length + notes.length;
   }
 
   final counts = {
-    for (final ch in Channel.values)
-      if (count(ch) case final n when n > 0) ch: n
+    for (final to in {
+      for (final a in c.annotations(doc)) a.to,
+      for (final r in c.remarks(doc)) r.to,
+    }.toList()
+      ..sort((a, b) => a.channel.index.compareTo(b.channel.index)))
+      if (count(to) case final n when n > 0) to: n
   };
   final chosen = {
-    if (counts.containsKey(Channel.prive)) Channel.prive,
+    if (counts.containsKey(Audience.prive)) Audience.prive,
   };
   final ok = counts.isEmpty ||
       await showDialog<bool>(
@@ -98,7 +98,7 @@ Future<void> showSavePdf(
                           for (final e in counts.entries)
                             CheckboxListTile(
                               contentPadding: EdgeInsets.zero,
-                              title: Text(e.key.label),
+                              title: Text(c.audienceLabel(e.key)),
                               subtitle: Text(e.value == 1
                                   ? '1 aantekening'
                                   : '${e.value} aantekeningen'),

@@ -2,9 +2,11 @@ import 'package:atomic_sync/atomic_sync.dart' show Comment, Props;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../data/council.dart';
 import '../data/models.dart';
 import '../data/ns.dart';
 import 'agenda_item_screen.dart';
+import 'audience.dart';
 import 'common.dart';
 import 'document_screen.dart';
 import 'meeting_screen.dart';
@@ -247,7 +249,7 @@ class _RemarksThreadState extends State<RemarksThread> {
   String? _justPosted;
 
   /// Picked by the member; until then the default for [widget.about].
-  Channel? _pickedChannel;
+  Audience? _pickedAudience;
   Remark? _replyTo;
   Remark? _editing;
 
@@ -298,11 +300,10 @@ class _RemarksThreadState extends State<RemarksThread> {
           if (_text.text.contains(e.key)) e.value
       ];
 
-  Channel get _channel =>
-      _pickedChannel ?? context.council.defaultChannel(widget.about);
+  Audience get _to =>
+      _pickedAudience ?? Audience(context.council.defaultChannel(widget.about));
 
-  Channel get _effectiveChannel =>
-      _replyTo?.channel ?? _editing?.channel ?? _channel;
+  Audience get _effectiveTo => _replyTo?.to ?? _editing?.to ?? _to;
 
   String _markup() {
     var out = _text.text.trim();
@@ -331,8 +332,7 @@ class _RemarksThreadState extends State<RemarksThread> {
       if (editing != null) {
         await c.editRemark(editing.id, text);
       } else {
-        await c.postRemark(widget.about, text,
-            channel: _channel, replyTo: replyTo?.id);
+        await c.postRemark(widget.about, text, to: _to, replyTo: replyTo?.id);
       }
     });
   }
@@ -454,11 +454,11 @@ class _RemarksThreadState extends State<RemarksThread> {
   Widget _composer(BuildContext context) {
     final c = context.council;
     final om = context.om;
-    final channel = _effectiveChannel;
+    final to = _effectiveTo;
     final suggestions = _suggestions;
     final blind = [
       for (final m in _mentioned)
-        if (!c.canRead(m, channel, about: widget.about)) m
+        if (!c.canReadIn(m, to, about: widget.about)) m
     ];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (_replyTo != null || _editing != null)
@@ -512,17 +512,31 @@ class _RemarksThreadState extends State<RemarksThread> {
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
-                      '${blind.map((m) => m.name).join(', ')} ${blind.length == 1 ? 'kan' : 'kunnen'} een reactie in ${channel.label} niet lezen.',
+                      '${blind.map((m) => m.name).join(', ')} ${blind.length == 1 ? 'kan' : 'kunnen'} een reactie aan ${c.audienceLabel(to)} niet lezen.',
                       style: TextStyle(color: om.live, fontSize: 13)),
                 ),
               ]),
             )),
+      if (to.group != null)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 4),
+          child: Text(audienceHint(c, to),
+              style: TextStyle(color: om.muted, fontSize: 13)),
+        ),
       Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
         _ChannelMenu(
-          channel: channel,
-          options: c.channelsFor(widget.about),
+          to: to,
+          options: c.audiencesFor(widget.about),
           locked: _replyTo != null || _editing != null,
-          onChanged: (ch) => setState(() => _pickedChannel = ch),
+          onChanged: (to) => setState(() => _pickedAudience = to),
+          onPeople: c.canShareWithPeople(widget.about)
+              ? () async {
+                  final to = await pickPeople(context, widget.about);
+                  if (to != null && mounted) {
+                    setState(() => _pickedAudience = to);
+                  }
+                }
+              : null,
         ),
         const SizedBox(width: 2),
         Expanded(
@@ -552,7 +566,7 @@ class _RemarksThreadState extends State<RemarksThread> {
         IconButton.filled(
           tooltip: _editing != null ? 'Opslaan' : 'Versturen',
           style: IconButton.styleFrom(
-              backgroundColor: channelInk(context, channel)),
+              backgroundColor: channelInk(context, to.channel)),
           onPressed: _text.text.trim().isEmpty ? null : _send,
           icon: Icon(_editing != null ? Icons.check : Icons.send, size: 18),
         ),
@@ -561,77 +575,64 @@ class _RemarksThreadState extends State<RemarksThread> {
   }
 }
 
-IconData channelIcon(Channel c) => switch (c) {
-      Channel.fractie => Icons.groups_outlined,
-      Channel.prive => Icons.lock_outline,
-      Channel.raad => Icons.account_balance_outlined,
-      Channel.commissie => Icons.visibility_off_outlined,
-    };
-
-Color channelInk(BuildContext context, Channel c) => switch (c) {
-      Channel.fractie => context.om.caucusInk,
-      Channel.prive => context.om.mineInk,
-      Channel.raad => context.om.seal,
-      Channel.commissie => context.om.ink,
-    };
-
-Color channelTint(BuildContext context, Channel c) => switch (c) {
-      Channel.fractie => context.om.caucus,
-      Channel.prive => context.om.mine,
-      Channel.raad => context.om.card,
-      Channel.commissie => context.om.line,
-    };
-
-String channelHint(Channel c) => switch (c) {
-      Channel.fractie => 'Alleen je fractie leest dit',
-      Channel.prive => 'Alleen jij leest dit',
-      Channel.raad => 'Alle raadsleden lezen dit',
-      Channel.commissie =>
-        'Alleen de leden van deze geheime commissie lezen dit',
-    };
-
 class _ChannelMenu extends StatelessWidget {
   const _ChannelMenu(
-      {required this.channel,
+      {required this.to,
       required this.options,
       required this.locked,
-      required this.onChanged});
-  final Channel channel;
-  final List<Channel> options;
+      required this.onChanged,
+      required this.onPeople});
+  final Audience to;
+  final List<Audience> options;
   final bool locked;
-  final ValueChanged<Channel> onChanged;
+  final ValueChanged<Audience> onChanged;
+
+  /// Picks people by name; null where that cannot be.
+  final VoidCallback? onPeople;
 
   @override
   Widget build(BuildContext context) {
-    final ink = channelInk(context, channel);
+    final c = context.council;
+    final label = c.audienceLabel(to);
+    final ink = channelInk(context, to.channel);
     // Only the icon, so the field keeps its width; the name is in the
     // tooltip and the menu.
     Widget icon(VoidCallback? onPressed) => IconButton(
           tooltip: locked
-              ? 'Een antwoord blijft in ${channel.label}'
-              : '${channel.label}: ${channelHint(channel).toLowerCase()}',
+              ? to.group == null
+                  ? 'Een antwoord blijft in $label'
+                  : 'Een antwoord blijft bij $label'
+              : to.group == null
+                  ? '$label: ${audienceHint(c, to).toLowerCase()}'
+                  : audienceHint(c, to),
           color: ink,
           disabledColor: ink.withValues(alpha: 0.6),
           onPressed: onPressed,
-          icon: Icon(channelIcon(channel), size: 20),
+          icon: Icon(channelIcon(to.channel), size: 20),
         );
     if (locked) return icon(null);
     return MenuAnchor(
       menuChildren: [
-        for (final ch in options)
+        for (final o in options)
           MenuItemButton(
-            leadingIcon: Icon(channelIcon(ch), color: channelInk(context, ch)),
-            trailingIcon:
-                ch == channel ? const Icon(Icons.check, size: 18) : null,
-            onPressed: () => onChanged(ch),
+            leadingIcon: Icon(channelIcon(o.channel),
+                color: channelInk(context, o.channel)),
+            trailingIcon: o == to ? const Icon(Icons.check, size: 18) : null,
+            onPressed: () => onChanged(o),
             child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(ch.label),
-                  Text(channelHint(ch),
+                  Text(c.audienceLabel(o)),
+                  Text(audienceHint(c, o),
                       style: TextStyle(fontSize: 12, color: context.om.muted)),
                 ]),
+          ),
+        if (onPeople != null)
+          MenuItemButton(
+            leadingIcon: const Icon(Icons.add),
+            onPressed: onPeople,
+            child: const Text('Personen kiezen'),
           ),
       ],
       builder: (context, controller, _) => icon(
@@ -790,12 +791,14 @@ class _BubbleState extends State<_Bubble> {
                       ),
                       Tooltip(
                         // Only the icon: the name and date get the room.
-                        message: '${r.channel.label}: '
-                            '${channelHint(r.channel).toLowerCase()}',
+                        message: audienceHint(context.council, r.to),
                         child:
                             Icon(channelIcon(r.channel), size: 14, color: ink),
                       ),
                     ]),
+                    if (r.to.group != null)
+                      Text('Gedeeld met ${context.council.audienceLabel(r.to)}',
+                          style: TextStyle(fontSize: 12, color: om.muted)),
                     const SizedBox(height: 2),
                     if (context.council.remark(r.replyTo) case final to?)
                       Padding(
@@ -1038,7 +1041,7 @@ class RemarkTile extends StatelessWidget {
           maxLines: context.lines(1),
           overflow: TextOverflow.ellipsis),
       trailing: Icon(channelIcon(r.channel),
-          semanticLabel: r.channel.label,
+          semanticLabel: context.council.audienceLabel(r.to),
           size: 18,
           color: channelInk(context, r.channel)),
       onTap: () => openRemark(context, r),

@@ -147,7 +147,7 @@ void main() {
       final b = await c.addItem(m, name: 'B');
       final d = await c.addItem(m, name: 'D');
       await c.postRemark(a, 'Hier moeten we iets mee',
-          channel: Channel.fractie);
+          to: Audience(Channel.fractie));
       final draft = store.newResource(
           parent: drives.caucus,
           isA: [Classes.documentV2],
