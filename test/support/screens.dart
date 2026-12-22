@@ -202,6 +202,12 @@ void screenTests({required bool fits}) {
       await push(t, DocumentScreen.route(voted.subject));
     },
     'PDF': (t) => push(t, DocumentScreen.route(pdf)),
+    'PDF opslaan': (t) async {
+      await t.runAsync(() =>
+          c.postRemark(pdf, 'Kijk hier nog naar', channel: Channel.prive));
+      await push(t, DocumentScreen.route(pdf));
+      await tap(t, find.byTooltip('Opslaan als PDF'));
+    },
     'PDF pen': (t) async {
       await push(t, DocumentScreen.route(pdf));
       await tap(t, find.byTooltip('Pen'));

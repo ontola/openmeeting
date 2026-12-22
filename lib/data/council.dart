@@ -1849,6 +1849,17 @@ class Council extends ChangeNotifier {
           if (r.getLink(OmProp.about) == doc) Annotations(r, shared: _shared(r))
       ];
 
+  /// Whether strokes on [doc] can be shared: not when it is geheim, as my
+  /// fractie may not all read it.
+  bool canShareStrokes(String doc) => channelsFor(doc)
+      .any((ch) => ch == Channel.fractie || ch == Channel.commissie);
+
+  void _checkShared(String doc, bool shared) {
+    if (shared && !canShareStrokes(doc)) {
+      throw StateError('Op een geheim stuk zijn aantekeningen alleen privé');
+    }
+  }
+
   bool _shared(Resource r) =>
       r.getLink(Props.parent) == drives.caucus ||
       _secret.contains(r.getLink(Props.parent));
@@ -1868,6 +1879,7 @@ class Council extends ChangeNotifier {
   /// drawing at once never overwrite each other.
   Future<void> setStrokes(String doc, int page, List<CanvasStroke> strokes,
       {required bool shared}) async {
+    _checkShared(doc, shared);
     final data = [for (final s in strokes) s.toJson()];
     final now = DateTime.now();
     final existing = myAnnotations(doc, page, shared: shared);
@@ -1910,6 +1922,7 @@ class Council extends ChangeNotifier {
       List<int> delete = const [],
       List<CanvasStroke> add = const []}) async {
     if (replace.isEmpty && delete.isEmpty && add.isEmpty) return null;
+    if (add.isNotEmpty || replace.isNotEmpty) _checkShared(doc, shared);
     var r = myAnnotations(doc, page, shared: shared)?.r;
     if (r == null) {
       if (add.isEmpty) return null;

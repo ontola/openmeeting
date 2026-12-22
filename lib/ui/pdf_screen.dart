@@ -14,6 +14,7 @@ import '../data/models.dart';
 import 'app.dart';
 import 'common.dart';
 import 'remarks.dart';
+import 'save_pdf.dart';
 import 'theme.dart';
 
 /// Where the PDF of [doc] is: the uploaded File, its original URL, or for a
@@ -192,7 +193,9 @@ class PdfScreen extends StatefulWidget {
 class _PdfScreenState extends State<PdfScreen> {
   final _controller = PdfViewerController();
   InkTool _tool = InkTool.lezen;
-  bool _shared = false;
+  bool _sharedPicked = false;
+  bool get _shared =>
+      _sharedPicked && context.council.canShareStrokes(widget.doc);
   bool _showCaucus = true;
   int _pen = 0;
   int _marker = 0;
@@ -576,6 +579,17 @@ class _PdfScreenState extends State<PdfScreen> {
           // Beside the PDF the panel holds the comments too.
           if (d != null && !(panel != null && wide && _panelOpen))
             RemarksButton(about: d.subject, title: d.name, onSpot: _goToSpot),
+          if (canSavePdf(c, widget.doc))
+            IconButton(
+              tooltip: 'Opslaan als PDF',
+              icon: const Icon(Icons.download_outlined),
+              onPressed: () => showSavePdf(context, widget.doc, () {
+                if (!_controller.isReady) {
+                  throw StateError('het stuk is nog niet geladen');
+                }
+                return _controller.document.encodePdf(removeSecurity: true);
+              }),
+            ),
           if (panel != null)
             IconButton(
               tooltip: 'Over dit stuk en de stemming',
@@ -712,9 +726,9 @@ class _PdfScreenState extends State<PdfScreen> {
                   ? 'Annoteren voor de fractie'
                   : 'Annoteren voor jezelf (privé)',
               initialValue: _shared,
-              onSelected: (v) => setState(() => _shared = v),
-              itemBuilder: (context) => const [
-                CheckedPopupMenuItem(
+              onSelected: (v) => setState(() => _sharedPicked = v),
+              itemBuilder: (context) => [
+                const CheckedPopupMenuItem(
                   value: false,
                   child: ListTile(
                     leading: Icon(Icons.lock_outline),
@@ -722,14 +736,15 @@ class _PdfScreenState extends State<PdfScreen> {
                     subtitle: Text('Alleen jij ziet ze'),
                   ),
                 ),
-                CheckedPopupMenuItem(
-                  value: true,
-                  child: ListTile(
-                    leading: Icon(Icons.groups_outlined),
-                    title: Text('Fractie'),
-                    subtitle: Text('Je fractiegenoten zien ze'),
+                if (context.council.canShareStrokes(widget.doc))
+                  const CheckedPopupMenuItem(
+                    value: true,
+                    child: ListTile(
+                      leading: Icon(Icons.groups_outlined),
+                      title: Text('Fractie'),
+                      subtitle: Text('Je fractiegenoten zien ze'),
+                    ),
                   ),
-                ),
               ],
               child: Semantics(
                 button: true,

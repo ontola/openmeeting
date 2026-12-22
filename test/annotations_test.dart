@@ -6,6 +6,7 @@ import 'package:openmeeting/data/council.dart';
 import 'package:openmeeting/data/models.dart';
 import 'package:openmeeting/data/ns.dart';
 import 'package:openmeeting/data/seed.dart';
+import 'package:openmeeting/ui/save_pdf.dart';
 
 void main() {
   late InMemoryBackend backend;
@@ -156,5 +157,42 @@ void main() {
   test('the eraser hits a stroke near its line, not far from it', () {
     expect(marker.hits(const Offset(200, 305), 3), isTrue);
     expect(marker.hits(const Offset(200, 330), 3), isFalse);
+  });
+
+  test('a PDF gets only the annotations of the channels picked', () async {
+    final d = voorstel();
+    await c.setStrokes(d.subject, 2, [pen], shared: false);
+    await c.setStrokes(d.subject, 1, [marker], shared: true);
+    await c.postRemark(d.subject, 'Onderaan',
+        channel: Channel.prive, spot: PdfSpot(1, 50, 700));
+    await c.postRemark(d.subject, 'Bij alles', channel: Channel.prive);
+    await c.postRemark(d.subject, 'Bovenaan',
+        channel: Channel.prive, spot: PdfSpot(1, 50, 20));
+
+    var (ink, notes) = pdfMarks(c, d.subject, {Channel.prive});
+    expect(ink.map((i) => i.page), [2]);
+    expect(notes.map((n) => n.text), ['Bovenaan', 'Onderaan', 'Bij alles']);
+    expect(notes.last.at, isNull);
+    expect(notes.first.author, '${c.me.name} (privé)');
+
+    (ink, notes) = pdfMarks(c, d.subject, {Channel.fractie});
+    expect(ink.any((i) => i.page == 2), isFalse);
+    expect(ink.any((i) => i.stroke.isMarker), isTrue);
+    expect(notes.any((n) => n.text == 'Onderaan'), isFalse);
+    expect(pdfMarks(c, d.subject, {}).$1, isEmpty);
+  });
+
+  test('a geheim document: strokes only for myself, and no PDF', () async {
+    final d = voorstel();
+    expect(canSavePdf(c, d.subject), isTrue);
+    await c.setDocSecrecy(d.subject, Secrecy.geheim);
+    expect(canSavePdf(c, d.subject), isFalse);
+    expect(c.canShareStrokes(d.subject), isFalse);
+    await expectLater(c.editStrokes(d.subject, 1, shared: true, add: [pen]),
+        throwsStateError);
+    await expectLater(
+        c.setStrokes(d.subject, 1, [pen], shared: true), throwsStateError);
+    expect(await c.editStrokes(d.subject, 1, shared: false, add: [pen]),
+        isNotNull);
   });
 }
