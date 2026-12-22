@@ -5,6 +5,7 @@ import 'package:atomic_sync/atomic_sync.dart';
 import 'package:atomic_sync/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openmeeting/data/council.dart';
+import 'package:openmeeting/data/file_text.dart';
 import 'package:openmeeting/data/models.dart';
 import 'package:openmeeting/data/obv.dart';
 import 'package:openmeeting/data/ori.dart';
@@ -151,6 +152,13 @@ void main() {
       expect(docs.every((d) => c.lacksText(c.doc(d.subject)!)), isTrue);
       await c.loadImportedText((_) async => 'tekst', pause: Duration.zero);
       expect(c.allDocs.where(c.lacksText), isEmpty);
+    });
+
+    test('is searched without the marks of Markdown', () {
+      expect(
+          plainMarkdown('## Kop\n_Schuin_ en **vet**, a_b.\n\n'
+              '| Wie | Wat |\n|---|---|\n| Raad<br>Griffie | 1 |\n- punt'),
+          'Kop\nSchuin en vet, a_b.\n\nWie Wat\n\nRaad Griffie 1\npunt');
     });
 
     test('is empty when the source does not have the document', () async {
