@@ -286,7 +286,8 @@
     ],
     "https://atomicdata.dev/properties/recommends": [
       "https://openmeeting.nl/ns/properties/itemKind",
-      "https://openmeeting.nl/ns/properties/decision"
+      "https://openmeeting.nl/ns/properties/decision",
+      "https://openmeeting.nl/ns/properties/mergedFrom"
     ],
     "https://atomicdata.dev/properties/shortname": "agendapunt"
   },
@@ -449,6 +450,24 @@
       "https://atomicdata.dev/classes/Property"
     ],
     "https://atomicdata.dev/properties/shortname": "published-at"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/participants",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/resourceArray",
+    "https://atomicdata.dev/properties/description": "De deelnemers van een vergadering, als dat niet de leden van het gremium zijn.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "participants"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/mergedFrom",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/resourceArray",
+    "https://atomicdata.dev/properties/description": "De agendapunten die in dit agendapunt zijn samengevoegd.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "merged-from"
   },
   {
     "@id": "https://openmeeting.nl/ns/properties/conceptDrive",

@@ -84,6 +84,10 @@ class Meeting extends View {
   DateTime get startsAt => time(OmProp.startsAt) ?? DateTime(2000);
   DateTime? get endsAt => time(OmProp.endsAt);
   String get location => text(OmProp.location);
+
+  /// Who the clerk picked. Empty: the members of the gremium. Use
+  /// `Council.participants` for who takes part.
+  List<String> get participants => links(OmProp.participants);
   MeetingState get state => text(OmProp.meetingStatus) == 'geannuleerd'
       ? MeetingState.cancelled
       : time(AtomicNs.meetingEndedAt) != null
@@ -111,6 +115,9 @@ class AgendaItem extends View {
       ItemKind.values.firstWhere((k) => k.name == text(OmProp.itemKind),
           orElse: () => ItemKind.bespreekpunt);
   String get decision => text(OmProp.decision);
+
+  /// The agenda items that were merged into this one and are gone.
+  List<String> get mergedFrom => links(OmProp.mergedFrom);
   Secrecy get secrecy => secrecyOf(this);
 }
 

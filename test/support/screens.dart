@@ -26,6 +26,7 @@ import 'package:openmeeting/ui/follow_ups.dart';
 import 'package:openmeeting/ui/manage.dart';
 import 'package:openmeeting/ui/meeting_screen.dart';
 import 'package:openmeeting/ui/meldingen_screen.dart';
+import 'package:openmeeting/ui/participants.dart';
 import 'package:openmeeting/ui/people_screen.dart';
 import 'package:openmeeting/ui/planning.dart';
 import 'package:openmeeting/ui/publish.dart';
@@ -259,6 +260,18 @@ void screenTests({required bool fits}) {
     },
     'Stuk toevoegen': (t) async {
       showDocEditor(top(t), item: voted.agendaItem!).ignore();
+      await t.pumpAndSettle(_step);
+    },
+    'Deelnemers kiezen': (t) async {
+      final m = c.meeting(await concept(t))!;
+      pickParticipants(top(t),
+          gremium: m.gremium,
+          now: [for (final p in c.participants(m)) p.subject]).ignore();
+      await t.pumpAndSettle(_step);
+    },
+    'Agendapunt samenvoegen': (t) async {
+      final m = await concept(t);
+      showMergeItem(top(t), c.agenda(m).last).ignore();
       await t.pumpAndSettle(_step);
     },
     'Concept': (t) async => push(t, MeetingScreen.route(await concept(t))),

@@ -180,6 +180,8 @@ void main() {
       push(tester, MeetingScreen.route(m));
       await settle(tester);
       await visit('Concept');
+      await tester.ensureVisible(find.text('Controleren en publiceren'));
+      await settle(tester);
       await tester.tap(find.text('Controleren en publiceren'));
       await settle(tester);
       await visit('Publiceren');

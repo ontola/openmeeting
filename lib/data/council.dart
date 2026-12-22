@@ -14,6 +14,7 @@ import 'ns.dart';
 import 'rights.dart';
 import 'templates.dart';
 
+part 'agenda.dart';
 part 'dossiers.dart';
 part 'follow_ups.dart';
 part 'file_search.dart';
@@ -306,6 +307,7 @@ class Council extends ChangeNotifier {
 
   void _notify() {
     if (_disposed) return;
+    _merged = null;
     _adoptCallRecordings();
     notifyListeners();
   }
@@ -377,7 +379,13 @@ class Council extends ChangeNotifier {
   /// Every resource of the drives, for an index such as `oriIndex`.
   Iterable<Resource> get all => _all.values;
 
-  Resource? resource(String? subject) => subject == null ? null : _all[subject];
+  /// The resource [subject], or for an agenda item that was merged into
+  /// another ([mergeItem]) the item it is part of now.
+  Resource? resource(String? subject) =>
+      subject == null ? null : _all[subject] ?? _all[current(subject)];
+
+  /// See [current]; rebuilt after a change.
+  Map<String, String>? _merged;
 
   final _members = <String, Member>{};
   Member? member(String? subject) {
@@ -423,10 +431,13 @@ class Council extends ChangeNotifier {
   bool isConcept(String? subject) =>
       _concepts != null && driveOf(subject) == _concepts;
 
-  /// Meetings of the gremia I am in.
+  /// Meetings of the gremia I am in, and those I was added to.
   List<Meeting> get myMeetings {
     final mine = myGremia.map((g) => g.subject).toSet();
-    return meetings.where((m) => mine.contains(m.gremium)).toList();
+    return meetings
+        .where((m) =>
+            mine.contains(m.gremium) || m.participants.contains(drives.me))
+        .toList();
   }
 
   Meeting? meeting(String? subject) {
@@ -556,7 +567,8 @@ class Council extends ChangeNotifier {
     final ori = item.text(OmProp.oriIdentifier);
     for (final rec in recordings(m.subject)) {
       for (final ch in rec.chapters) {
-        if (ch.item == item.subject || (ori.isNotEmpty && ch.ori == ori)) {
+        if ((ch.item != null && current(ch.item!) == item.subject) ||
+            (ori.isNotEmpty && ch.ori == ori)) {
           return (rec, ch);
         }
       }
@@ -636,17 +648,17 @@ class Council extends ChangeNotifier {
   /// The comments on [about], oldest first.
   List<Remark> remarks(String about) => [
         for (final r in _remarks)
-          if (r.about == about) r
+          if (current(r.about) == about) r
       ];
 
   /// How many comments [about] has.
   int remarkCount(String about) =>
-      _remarks.where((r) => r.about == about).length;
+      _remarks.where((r) => current(r.about) == about).length;
 
   /// The comments on any of [abouts].
   int remarkCountIn(Iterable<String> abouts) {
     final set = abouts.toSet();
-    return _remarks.where((r) => set.contains(r.about)).length;
+    return _remarks.where((r) => set.contains(current(r.about))).length;
   }
 
   Remark? remark(String? id) {
@@ -1053,8 +1065,10 @@ class Council extends ChangeNotifier {
   }
 
   /// The caucus documents linked to [item] and not yet filed.
-  List<Draft> draftsOf(String item) =>
-      drafts.where((d) => !d.filed && d.agendaItem == item).toList();
+  List<Draft> draftsOf(String item) => drafts
+      .where((d) =>
+          !d.filed && d.agendaItem != null && current(d.agendaItem!) == item)
+      .toList();
 
   /// A new document in the caucus drive from [template], called [title],
   /// linked to [item] when given. Returns its subject.
@@ -1170,8 +1184,9 @@ class Council extends ChangeNotifier {
   /// whole council reads it, and votes and comments can go on it.
   Future<void> fileDraft(String draft) async {
     final r = _all[draft] ?? await store.getResource(draft);
-    final item = r.getLink(OmProp.agendaItem) ??
-        (throw StateError('Koppel het document eerst aan een agendapunt'));
+    final item = current(r.getLink(OmProp.agendaItem) ??
+        (throw StateError('Koppel het document eerst aan een agendapunt')));
+    r.set(OmProp.agendaItem, LinkValue(item));
     r.set(Props.isA, [...r.classes, OmClass.document]);
     if (r.getString(OmProp.docKind) == null) {
       r.set(OmProp.docKind, DocKind.bijlage.name);
@@ -1248,6 +1263,7 @@ class Council extends ChangeNotifier {
     required DateTime start,
     DateTime? end,
     String location = '',
+    List<String>? participants,
     bool concept = false,
   }) async {
     final home = concept ? await _conceptDrive() : _homeOf(gremium);
@@ -1257,6 +1273,8 @@ class Council extends ChangeNotifier {
       OmProp.startsAt: start,
       if (end != null) OmProp.endsAt: end,
       if (location.trim().isNotEmpty) OmProp.location: location.trim(),
+      if (_ownList(gremium, participants) case final own?)
+        OmProp.participants: own,
     });
     return r.subject;
   }
@@ -1272,6 +1290,8 @@ class Council extends ChangeNotifier {
     final r = _all[meeting];
     if (r == null) return;
     r.set(Props.name, name.trim().isEmpty ? 'Vergadering' : name.trim());
+    // Another gremium brings its own members.
+    if (Meeting(r).gremium != gremium) r.remove(OmProp.participants);
     r.set(OmProp.gremium, LinkValue(gremium));
     r.set(OmProp.startsAt, start);
     if (end != null) {
@@ -1967,12 +1987,12 @@ class Council extends ChangeNotifier {
     return Vote(r);
   }
 
-  /// The council members per party, for entering a vote per fractie.
   /// Every member, by name.
   List<Member> get members => [
         for (final r in _of(OmClass.member)) member(r.subject)!
       ]..sort((a, b) => a.name.compareTo(b.name));
 
+  /// The council members per party, for entering a vote per fractie.
   Map<String, List<Member>> get membersByParty {
     final out = <String, List<Member>>{};
     final inGremia = {for (final g in gremia) ...g.members};

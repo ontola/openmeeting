@@ -1,0 +1,151 @@
+part of 'council.dart';
+
+/// Preparing a meeting: who takes part, and putting agenda items together.
+extension AgendaWork on Council {
+  /// Who takes part in [meeting], by name: who the clerk picked, else the
+  /// members of its gremium. On a meeting of a geheim gremium only its
+  /// members, as nobody else can read that it exists.
+  List<Member> participants(Meeting meeting) {
+    final own = meeting.participants;
+    return participantsIn(meeting.gremium, own.isEmpty ? null : own);
+  }
+
+  /// [participants] for a [gremium] and the people [picked], also before
+  /// there is a meeting.
+  List<Member> participantsIn(String? gremium, List<String>? picked) {
+    final g = this.gremium(gremium);
+    final members = g?.members ?? const <String>[];
+    return [
+      for (final s in {...picked ?? members})
+        if (!(g?.secret ?? false) || members.contains(s))
+          if (member(s) case final m?) m
+    ]..sort((a, b) => a.name.compareTo(b.name));
+  }
+
+  /// Sets who takes part in [meeting]. Exactly the members of its gremium,
+  /// or null, is not stored, so it follows the gremium when that changes.
+  Future<void> setParticipants(String meeting, List<String>? picked) async {
+    final r = _all[meeting];
+    if (r == null) return;
+    final own = _ownList(Meeting(r).gremium, picked);
+    own == null
+        ? r.remove(OmProp.participants)
+        : r.set(OmProp.participants, own);
+    await _save(r);
+  }
+
+  /// [picked] as it is stored: null when it is what the gremium gives.
+  List<String>? _ownList(String? gremium, List<String>? picked) {
+    if (picked == null || picked.isEmpty) return null;
+    final own = {for (final m in participantsIn(gremium, picked)) m.subject};
+    final members = {
+      for (final m in participantsIn(gremium, null)) m.subject,
+    };
+    return own.isEmpty || setEquals(own, members) ? null : own.toList();
+  }
+
+  /// [subject], or the agenda item it was merged into.
+  String current(String subject) {
+    if (_all.containsKey(subject)) return subject;
+    final merged = _merged ??= {
+      for (final r in _of(OmClass.agendaItem))
+        for (final s in AgendaItem(r).mergedFrom) s: r.subject,
+    };
+    return merged[subject] ?? subject;
+  }
+
+  /// The agenda items [item] can be merged into: on the same agenda and just
+  /// as confidential, so nothing becomes readable for more people. An item
+  /// with sub-items only goes into a main item. None once the meeting ended.
+  List<AgendaItem> mergeTargets(AgendaItem item) {
+    final m = meetingOf(item);
+    if (m == null || m.state == MeetingState.ended) return const [];
+    final items = agenda(m.subject);
+    final hasSubs = items.any((i) => i.parent == item.subject);
+    return [
+      for (final i in items)
+        if (i.subject != item.subject &&
+            i.parent != item.subject &&
+            secrecyOfItem(i) == secrecyOfItem(item) &&
+            (!hasSubs || i.parent == m.subject))
+          i
+    ];
+  }
+
+  /// Merges [from] into [into], which becomes [name]: its documents with
+  /// their votes, its sub-items and toezeggingen move along, its explanation
+  /// is added, and [from] itself goes. Comments and drafts of others cannot
+  /// be changed by the clerk; [current] leads them to [into].
+  Future<void> mergeItem(String from, String into, {String? name}) async {
+    final f = item(from), t = item(into);
+    final m = f == null ? null : meetingOf(f);
+    if (f == null ||
+        t == null ||
+        m == null ||
+        !mergeTargets(f).any((i) => i.subject == t.subject)) {
+      throw StateError('Deze agendapunten kunnen niet worden samengevoegd');
+    }
+    String join(String a, String b) =>
+        a == b ? a : [a, b].where((s) => s.isNotEmpty).join('\n\n');
+    final moving = docs(from);
+    var docAt = docs(into).fold(0, (n, d) => math.max(n, d.sortOrder + 1));
+    var subAt = _of(OmClass.agendaItem)
+        .where((r) => r.getLink(Props.parent) == into)
+        .fold(0, (n, r) => math.max(n, AgendaItem(r).sortOrder + 1));
+
+    // First the link, so there is no moment without one.
+    if (name != null && name.trim().isNotEmpty) {
+      t.r.set(Props.name, name.trim());
+    }
+    for (final (prop, text) in [
+      (Props.description, join(t.description, f.description)),
+      (OmProp.decision, join(t.decision, f.decision)),
+    ]) {
+      if (text.isNotEmpty) t.r.set(prop, text);
+    }
+    t.r.set(
+        OmProp.mergedFrom, {...t.mergedFrom, ...f.mergedFrom, from}.toList());
+    await _save(t.r);
+
+    for (final d in moving) {
+      d.r.set(Props.sortOrder, docAt++);
+      // Also on one filed from a draft, which is under its item.
+      if (d.r.getLink(OmProp.agendaItem) != null) {
+        d.r.set(OmProp.agendaItem, LinkValue(into));
+      }
+      // Besloten or geheim, in its own drive: it stays there.
+      if (d.parent == from) {
+        await _moveTree(d.r, into);
+      } else {
+        await _save(d.r);
+      }
+    }
+    final under = {
+      for (final s in [...await store.backend.childSubjects(from)]) s,
+      for (final r in _all.values)
+        if (r.getLink(Props.parent) == from) r.subject,
+    };
+    for (final s in under) {
+      final r = _all[s] ?? await store.getResourceOrNull(s);
+      if (r == null || r.getLink(Props.parent) != from) continue;
+      if (r.isA(OmClass.agendaItem)) r.set(Props.sortOrder, subAt++);
+      await _moveTree(r, into);
+    }
+    for (final d in dossiersOf(from)) {
+      final entries = _entries(d.subject).toList();
+      final there = entries.any((e) => e.about == into);
+      for (final e in entries.where((e) => e.about == from)) {
+        if (there) {
+          await deleteTree(e.subject);
+        } else {
+          e.r.set(OmProp.about, LinkValue(into));
+          await _save(e.r);
+        }
+      }
+    }
+    _all.remove(from);
+    await f.r.destroy();
+    _notify();
+    await _renumber(m.subject);
+  }
+}

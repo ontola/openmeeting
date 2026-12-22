@@ -22,7 +22,8 @@ Website: **[openmeeting.eu](https://openmeeting.eu)** · Demo aanvragen: [info@o
 - **Fractieoverleg** bij elk stuk, alleen zichtbaar voor de eigen fractie.
 - **Agenda voorbereiden** (griffie): een vergadering begint als concept dat
   alleen de griffie ziet. Meerdere stukken tegelijk toevoegen, agendapunten
-  verslepen, zien wat nog ontbreekt en dan publiceren.
+  verslepen en samenvoegen, deelnemers kiezen, zien wat nog ontbreekt en dan
+  publiceren.
 - **Besluitenlijst**: na afloop per agendapunt het besluit, met de uitslag van
   de stemmingen.
 - **Zoeken** door vergaderingen, agendapunten, stukken en opmerkingen, ook in

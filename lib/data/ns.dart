@@ -109,6 +109,10 @@ abstract final class OmProp {
   static const endsAt = '${_p}endsAt';
   static const location = '${_p}location';
 
+  /// Who takes part, when that is not simply the members of the gremium.
+  /// It gives nobody rights: those follow from the drive.
+  static const participants = '${_p}participants';
+
   /// Only `geannuleerd` is stored; gepland and gehouden follow from
   /// meetingEndedAt.
   static const meetingStatus = '${_p}meetingStatus';
@@ -121,6 +125,10 @@ abstract final class OmProp {
   static const itemNumber = '${_p}itemNumber';
   static const itemKind = '${_p}itemKind';
   static const decision = '${_p}decision';
+
+  /// The agenda items that were merged into this one. They are gone;
+  /// comments and drafts of others still point at them, and are shown here.
+  static const mergedFrom = '${_p}mergedFrom';
 
   /// ODS-like confidentiality of an agenda item or document: `openbaar`
   /// (default), `besloten` or `geheim`. See [Secrecy].

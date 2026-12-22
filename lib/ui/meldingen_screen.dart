@@ -2,6 +2,7 @@ import 'package:atomic_sync/atomic_sync.dart' show EmailFrequency, InboxItem;
 import 'package:flutter/material.dart';
 
 import '../data/meldingen.dart';
+import '../data/council.dart';
 import '../data/models.dart';
 import 'common.dart';
 import 'remarks.dart' show routeFor, titleOf;
@@ -325,6 +326,15 @@ class _AttenderenSheetState extends State<AttenderenSheet> {
     }
     final groups = <(String, Iterable<String>)>[
       ('Iedereen', cards),
+      if (c.meeting(widget.about) case final m?)
+        if (c.participants(m).any((p) => cards.contains(p.subject)))
+          (
+            'Deelnemers',
+            [
+              for (final p in c.participants(m))
+                if (cards.contains(p.subject)) p.subject
+            ]
+          ),
       for (final g in c.gremia)
         if (g.members.any(cards.contains))
           (g.name, g.members.where(cards.contains)),

@@ -10,6 +10,7 @@ import 'dossiers.dart';
 import 'manage.dart';
 import 'meldingen_screen.dart';
 import 'publish.dart';
+import 'participants.dart';
 import 'recording.dart';
 import 'remarks.dart';
 import 'role.dart';
@@ -189,6 +190,7 @@ class _AgendaList extends StatelessWidget {
               style: Theme.of(context).textTheme.titleMedium),
           if (meeting.location.isNotEmpty)
             Text(meeting.location, style: TextStyle(color: om.muted)),
+          ParticipantsButton(meeting: meeting),
           DossierLinks(about: meeting.subject),
           if (g != null && g.secret)
             Padding(

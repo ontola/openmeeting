@@ -2,9 +2,11 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:pdfrx/pdfrx.dart';
 
+import '../data/council.dart';
 import '../data/models.dart';
 import 'common.dart';
 import 'decisions_screen.dart';
+import 'participants.dart';
 import 'publish.dart';
 import 'role.dart';
 import 'theme.dart';
@@ -29,6 +31,9 @@ class _MeetingEditorState extends State<MeetingEditor> {
   final _name = TextEditingController();
   final _location = TextEditingController();
   String? _gremium;
+
+  /// Who the clerk picked; null is the members of the gremium.
+  List<String>? _participants;
   late DateTime _day;
   TimeOfDay _start = const TimeOfDay(hour: 20, minute: 0);
   TimeOfDay? _end = const TimeOfDay(hour: 22, minute: 0);
@@ -48,6 +53,7 @@ class _MeetingEditorState extends State<MeetingEditor> {
       _name.text = m.name;
       _location.text = m.location;
       _gremium = m.gremium;
+      _participants = m.participants.isEmpty ? null : m.participants;
       _day = DateTime(m.startsAt.year, m.startsAt.month, m.startsAt.day);
       _start = TimeOfDay.fromDateTime(m.startsAt);
       _end = m.endsAt == null ? null : TimeOfDay.fromDateTime(m.endsAt!);
@@ -97,6 +103,7 @@ class _MeetingEditorState extends State<MeetingEditor> {
             start: start,
             end: end,
             location: _location.text,
+            participants: _participants,
             concept: concept);
       } else {
         subject = widget.meeting!;
@@ -106,6 +113,7 @@ class _MeetingEditorState extends State<MeetingEditor> {
             start: start,
             end: end,
             location: _location.text);
+        await c.setParticipants(subject, _participants);
       }
       if (mounted) Navigator.of(context).pop(subject);
     } catch (e) {
@@ -164,6 +172,7 @@ class _MeetingEditorState extends State<MeetingEditor> {
               ],
               onChanged: (g) => setState(() {
                 if (!_nameTouched) _name.text = c.gremium(g)?.name ?? '';
+                if (g != _gremium) _participants = null;
                 _gremium = g;
               }),
             ),
@@ -185,6 +194,7 @@ class _MeetingEditorState extends State<MeetingEditor> {
                   if (g != null && mounted) {
                     setState(() {
                       _gremium = g;
+                      _participants = null;
                       if (!_nameTouched) {
                         _name.text = context.council.gremium(g)?.name ?? '';
                       }
@@ -248,6 +258,21 @@ class _MeetingEditorState extends State<MeetingEditor> {
               controller: _location,
               decoration: const InputDecoration(
                   labelText: 'Locatie', hintText: 'Raadzaal, of online'),
+            ),
+            const SizedBox(height: 16),
+            _PickerField(
+              icon: Icons.groups_outlined,
+              label: 'Deelnemers',
+              value: participantsLabel(context, _gremium, _participants),
+              onTap: () async {
+                final picked = await pickParticipants(context,
+                    gremium: _gremium,
+                    now: [
+                      for (final m in c.participantsIn(_gremium, _participants))
+                        m.subject
+                    ]);
+                if (picked != null) setState(() => _participants = picked);
+              },
             ),
             const SizedBox(height: 20),
             Text(
@@ -440,6 +465,12 @@ class ItemMenu extends StatelessWidget {
               leading: Icon(Icons.note_add_outlined),
               title: Text('Stuk toevoegen')),
         ),
+        if (c.mergeTargets(item).isNotEmpty)
+          PopupMenuItem(
+            value: () => showMergeItem(context, item),
+            child: const ListTile(
+                leading: Icon(Icons.merge), title: Text('Samenvoegen')),
+          ),
         PopupMenuItem(
           value: () async {
             if (await confirmDelete(context, 'dit agendapunt',
@@ -454,6 +485,95 @@ class ItemMenu extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Merges [item] into another one on the same agenda: which, and what it is
+/// called then.
+Future<void> showMergeItem(BuildContext context, AgendaItem item) async {
+  final c = context.council;
+  final targets = c.mergeTargets(item);
+  if (targets.isEmpty) return;
+  // Most often the item right before it.
+  final items = c.agenda(c.meetingOf(item)!.subject);
+  final at = items.indexWhere((i) => i.subject == item.subject);
+  var into = targets.lastWhere(
+      (t) => items.indexWhere((i) => i.subject == t.subject) < at,
+      orElse: () => targets.first);
+  final name = TextEditingController(text: into.name);
+  final count = c.docs(item.subject).length;
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (context) => StatefulBuilder(
+      builder: (context, setState) => AlertDialog(
+        title: const Text('Agendapunt samenvoegen'),
+        content: SizedBox(
+          width: 480,
+          child: SingleChildScrollView(
+            child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text('"${item.name}" gaat op in een ander agendapunt. '
+                      '${switch (count) {
+                    0 => 'De toelichting gaat mee.',
+                    1 => 'Het stuk en de toelichting gaan mee.',
+                    _ => 'De $count stukken en de toelichting gaan mee.',
+                  }}'),
+                  const SizedBox(height: 16),
+                  // Not a dropdown: that cuts off a long name in large text.
+                  _PickerField(
+                    icon: Icons.merge,
+                    label: 'Samenvoegen met',
+                    value: '${into.number}. ${into.name}',
+                    onTap: () async {
+                      final t = await showDialog<AgendaItem>(
+                        context: context,
+                        builder: (context) => SimpleDialog(
+                          title: const Text('Samenvoegen met'),
+                          children: [
+                            for (final t in targets)
+                              ListTile(
+                                contentPadding:
+                                    const EdgeInsets.symmetric(horizontal: 24),
+                                selected: t.subject == into.subject,
+                                title: Text('${t.number}. ${t.name}'),
+                                onTap: () => Navigator.pop(context, t),
+                              ),
+                          ],
+                        ),
+                      );
+                      if (t == null) return;
+                      setState(() {
+                        into = t;
+                        name.text = t.name;
+                      });
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: name,
+                    minLines: 1,
+                    maxLines: 3,
+                    decoration: const InputDecoration(
+                        labelText: 'Titel na samenvoegen'),
+                  ),
+                ]),
+          ),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Annuleren')),
+          FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Samenvoegen')),
+        ],
+      ),
+    ),
+  );
+  if (ok != true || !context.mounted) return;
+  await act(
+      context, () => c.mergeItem(item.subject, into.subject, name: name.text));
 }
 
 const _itemKinds = {
