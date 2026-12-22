@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../data/council.dart';
 import '../data/models.dart';
 import '../data/ns.dart';
 import 'agenda_item_screen.dart';
@@ -356,6 +357,8 @@ class AgendaRow extends StatelessWidget {
         c.remarkCountIn([item.subject, for (final d in docs) d.subject]);
     final heading = item.kind == ItemKind.kop;
     final watch = c.recordingOf(item);
+    final mine = c.isSaved(item.subject, Channel.prive);
+    final ours = c.isSaved(item.subject, Channel.fractie);
     final sub = c.resource(item.parent)?.isA(OmClass.agendaItem) ?? false;
     return Material(
       color: selected ? om.seal.withValues(alpha: 0.07) : Colors.transparent,
@@ -390,13 +393,21 @@ class AgendaRow extends StatelessWidget {
                                     heading ? FontWeight.w500 : FontWeight.w700,
                                 fontSize: 15,
                                 color: heading ? om.muted : om.ink)),
-                        if (all.isNotEmpty ||
+                        if (mine ||
+                            ours ||
+                            all.isNotEmpty ||
                             watch != null ||
                             item.secrecy != Secrecy.openbaar ||
                             item.kind == ItemKind.hamerstuk ||
                             item.decision.isNotEmpty) ...[
                           const SizedBox(height: 6),
                           Wrap(spacing: 6, runSpacing: 4, children: [
+                            if (mine)
+                              Tag('Bewaard',
+                                  icon: Icons.bookmark, color: om.mineInk),
+                            if (ours)
+                              Tag('Fractie',
+                                  icon: Icons.bookmark, color: om.caucusInk),
                             if (item.secrecy != Secrecy.openbaar)
                               SecrecyTag(item.secrecy),
                             if (item.kind == ItemKind.hamerstuk)

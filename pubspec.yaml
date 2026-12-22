@@ -32,6 +32,8 @@ dependencies:
   pdfrx: ^2.4.8
   # Unpacks Word documents, to search in their text.
   archive: ^4.0.0
+  # Reads the XML in Word, Excel and PowerPoint files.
+  xml: ^6.6.1
   # Checksums of the files in an archive package.
   crypto: ^3.0.6
   perfect_freehand: ^2.5.2

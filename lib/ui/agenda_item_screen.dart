@@ -13,6 +13,7 @@ import 'manage.dart';
 import 'remarks.dart';
 import 'role.dart';
 import 'secrecy_register.dart';
+import 'saved_docs.dart';
 import 'theme.dart';
 
 class AgendaItemScreen extends StatelessWidget {
@@ -80,6 +81,8 @@ class AgendaItemPane extends StatelessWidget {
                   Heading(Text(i.name,
                       style: Theme.of(context).textTheme.headlineSmall)),
                   DossierLinks(about: i.subject),
+                  const SizedBox(height: 8),
+                  SaveDocChips(doc: i.subject),
                   if (c.recordingOf(i) != null) ...[
                     const SizedBox(height: 12),
                     WatchItemButton(item: i),

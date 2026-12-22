@@ -1,6 +1,6 @@
 part of 'council.dart';
 
-/// Documents kept at hand: my own on my notes drive, those of my fractie on
+/// Documents and agenda items kept at hand: my own on my notes drive, those of my fractie on
 /// its drive. Only the links, so what someone may no longer read just drops
 /// out of the list.
 extension SavedDocs on Council {
@@ -12,14 +12,21 @@ extension SavedDocs on Council {
 
   /// The documents saved for [by] (me or my fractie), the latest first.
   List<Doc> savedDocs(Channel by) => [
-        for (final s in (_all[_savedOn(by)]?.getLinks(OmProp.savedDocs) ??
-                const <String>[])
-            .reversed)
+        for (final s in _saved(by))
           if (doc(s) case final d?) d
       ];
 
-  bool isSaved(String doc, Channel by) =>
-      _all[_savedOn(by)]?.getLinks(OmProp.savedDocs).contains(doc) ?? false;
+  /// The agenda items marked for [by], the latest first.
+  List<AgendaItem> savedItems(Channel by) => [
+        for (final s in _saved(by))
+          if (item(s) case final i?) i
+      ];
+
+  Iterable<String> _saved(Channel by) =>
+      (_all[_savedOn(by)]?.getLinks(OmProp.savedDocs) ?? const <String>[])
+          .reversed;
+
+  bool isSaved(String about, Channel by) => _saved(by).contains(about);
 
   /// Whether [doc] can be saved for my fractie: everyone in it may read it.
   bool canSaveForFractie(String doc) =>
@@ -27,7 +34,7 @@ extension SavedDocs on Council {
 
   Future<void> setSaved(String doc, Channel by, bool on) async {
     if (by == Channel.fractie && on && !canSaveForFractie(doc)) {
-      throw StateError('Niet iedereen in de fractie mag dit stuk lezen');
+      throw StateError('Niet iedereen in de fractie mag dit lezen');
     }
     final drive = by == Channel.prive ? await _notesDrive() : _savedOn(by)!;
     final r = await store.getResource(drive);

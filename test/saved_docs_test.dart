@@ -63,6 +63,20 @@ void main() {
     expect(saved(c, Channel.prive), [a.subject]);
   });
 
+  test('an agenda item is marked beside the documents', () async {
+    final d = open().firstWhere((d) => c.item(d.agendaItem) != null);
+    final i = d.agendaItem!;
+    await c.setSaved(i, Channel.prive, true);
+    await c.setSaved(d.subject, Channel.prive, true);
+    expect([for (final x in c.savedItems(Channel.prive)) x.subject], [i]);
+    expect(
+        [for (final x in c.savedDocs(Channel.prive)) x.subject], [d.subject]);
+    // For the fractie only while everyone in it may read it.
+    await c.setSaved(i, Channel.fractie, true);
+    await c.setItemSecrecy(i, Secrecy.geheim);
+    expect(c.canSaveForFractie(i), isFalse);
+  });
+
   test('nothing geheim is saved for the fractie', () async {
     final d = open().first;
     await c.setDocSecrecy(d.subject, Secrecy.geheim);

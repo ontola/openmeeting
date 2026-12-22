@@ -22,7 +22,9 @@ Website: **[openmeeting.eu](https://openmeeting.eu)** · Demo aanvragen: [info@o
   en een overzicht van alles waar u iets bij schreef.
   Komt er een nieuwe versie van het stuk, dan gaan aantekeningen mee waar de
   tekst gelijk is gebleven. De rest blijft op de vorige versie staan.
-- **Bewaarde stukken**, voor uzelf en voor de fractie.
+- **Bewaard**: stukken en agendapunten markeren, voor uzelf en voor de fractie.
+- **Word, Excel en PowerPoint** lezen in de app, zonder de opmaak van het
+  origineel.
 - **Stemmen** op voorstellen en moties, elke stem digitaal ondertekend.
 - **Fractieoverleg** bij elk stuk, alleen zichtbaar voor de eigen fractie.
 - **Agenda voorbereiden** (griffie): een vergadering begint als concept dat

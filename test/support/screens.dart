@@ -15,6 +15,7 @@ import 'package:openmeeting/data/meldingen.dart';
 import 'package:openmeeting/data/models.dart';
 import 'package:openmeeting/data/recent_searches.dart';
 import 'package:openmeeting/data/ns.dart';
+import 'package:openmeeting/data/office_view.dart';
 import 'package:openmeeting/data/seed.dart';
 import 'package:openmeeting/ui/clerk_log.dart';
 import 'package:openmeeting/ui/council_settings.dart';
@@ -35,6 +36,7 @@ import 'package:openmeeting/ui/calendar_view.dart';
 import 'package:openmeeting/ui/documents_list.dart';
 import 'package:openmeeting/ui/export_screen.dart';
 import 'package:openmeeting/ui/my_notes.dart';
+import 'package:openmeeting/ui/office_screen.dart';
 import 'package:openmeeting/ui/people_edit.dart';
 import 'package:openmeeting/ui/secrecy_register.dart';
 import 'package:openmeeting/ui/who.dart';
@@ -274,7 +276,21 @@ void screenTests({required bool fits}) {
       showRemarks(top(t), about: voted.subject, title: voted.name).ignore();
       await t.pumpAndSettle(_step);
     },
-    'Bewaarde stukken': (t) async {
+    'Word-stuk': (t) => push(
+        t,
+        MaterialPageRoute<void>(
+            builder: (_) => Scaffold(
+                appBar: AppBar(title: const Text('Advies')),
+                body: OfficeView([
+                  for (final f in ['lezen.docx', 'lezen.xlsx', 'lezen.pptx'])
+                    ...readOffice((
+                      mimetypeOf(f),
+                      File('test/fixtures/$f').readAsBytesSync()
+                    )),
+                ])))),
+    'Bewaard': (t) async {
+      await c.setSaved(plain.agendaItem!, Channel.prive, true);
+      await c.setSaved(plain.agendaItem!, Channel.fractie, true);
       await c.setSaved(voted.subject, Channel.prive, true);
       await c.setSaved(plain.subject, Channel.fractie, true);
       await push(t, SavedDocsScreen.route());

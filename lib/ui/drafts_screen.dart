@@ -29,7 +29,7 @@ class DraftsScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Documenten'), actions: [
         IconButton(
-          tooltip: 'Bewaarde stukken',
+          tooltip: 'Bewaard',
           icon: const Icon(Icons.bookmarks_outlined),
           onPressed: () => Navigator.of(context).push(SavedDocsScreen.route()),
         ),

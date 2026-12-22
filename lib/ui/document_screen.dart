@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../data/council.dart';
 import '../data/models.dart';
+import '../data/office_view.dart';
 import '../data/ori.dart';
 import 'agenda_item_screen.dart';
 import 'app.dart';
@@ -14,6 +15,7 @@ import 'drafts_screen.dart';
 import 'manage.dart';
 import 'meldingen_screen.dart';
 import 'meeting_screen.dart';
+import 'office_screen.dart';
 import 'pdf_screen.dart';
 import 'remarks.dart';
 import 'role.dart';
@@ -194,9 +196,10 @@ class _DocDetails extends StatelessWidget {
                   const SizedBox(height: 16),
                   SaveDocChips(doc: d.subject),
                   const SizedBox(height: 12),
-                  if (withText)
+                  // A file of its own says it all, unless words came with it.
+                  if (withText && (d.file == null || d.description.isNotEmpty))
                     text
-                  else if (d.description.isNotEmpty ||
+                  else if (!withText && d.description.isNotEmpty ||
                       Ori.idOf(d).startsWith('document:'))
                     Theme(
                       data: Theme.of(context)
@@ -294,6 +297,16 @@ class FileCard extends StatelessWidget {
                   ),
                 ),
         ),
+        if (info != null && isReadable(info.mimetype))
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            child: FilledButton.icon(
+              icon: const Icon(Icons.chrome_reader_mode_outlined, size: 18),
+              label: const Text('Lezen'),
+              onPressed: () => Navigator.of(context)
+                  .push(OfficeScreen.route(doc.name, file, info.mimetype)),
+            ),
+          ),
       ]),
     );
   }
