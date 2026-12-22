@@ -398,6 +398,43 @@ class _Seeder {
       });
     }
 
+    // Themadossiers: one subject followed across meetings.
+    final dossiers = await folder(council, 'Dossiers');
+    Future<String> themadossier(String parent, String name, String description,
+            {String terms = ''}) =>
+        make(parent, [
+          OmClass.dossier
+        ], {
+          Props.name: name,
+          Props.description: description,
+          if (terms.isNotEmpty) OmProp.searchTerms: terms,
+        });
+    Future<void> part(String dossier, String about) =>
+        make(dossier, [OmClass.dossierEntry], {OmProp.about: LinkValue(about)});
+    final groen = await themadossier(dossiers, 'Groen en spelen in Eemdorp',
+        'Hoe de raad beslist over groen, speelplekken en ruimte om buiten te zijn in Eemdorp.',
+        terms: 'speeltuin OR volkstuinen OR groen');
+    await part(groen, speel);
+    await part(groen, visie);
+    await make(groen, [
+      OmClass.dossierEntry
+    ], {
+      Props.name: 'Inloopavond met bewoners',
+      Props.description:
+          'Zestig bewoners spraken in buurthuis De Schakel over de toekomst van de speeltuin.',
+      OmProp.eventDate: day(-34, 19, 30),
+    });
+    final zonnepark = await themadossier(dossiers, 'Energietransitie',
+        'Opwek van zon en wind, het warmtenet en energie besparen in Eemdal.',
+        terms: 'zonnepark OR warmtenet OR windmolen');
+    final hoogeWeide = await themadossier(zonnepark, 'Zonnepark De Hooge Weide',
+        'Het zonnepark van 14 hectare ten noorden van Eemdorp.');
+    await part(hoogeWeide, zon);
+    final jeugdzorg = await themadossier(
+        dossiers, 'Jeugdzorg', 'Inkoop, budget en kwaliteit van de jeugdzorg.');
+    await part(jeugdzorg, jeugd);
+    await part(jeugdzorg, begroting);
+
     // Comments in the caucus drive.
     await comment(zonVoorstel, 'thijs', now.subtract(const Duration(hours: 26)),
         'Ik wil vragen of 50 procent lokaal eigendom haalbaar is. Steunen jullie dat?');

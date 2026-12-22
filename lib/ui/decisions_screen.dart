@@ -42,7 +42,7 @@ List<(Doc, Vote)> _votesOf(Council c, AgendaItem item) => [
 String decisionsText(Council c, Meeting m) {
   final out = StringBuffer()
     ..writeln('Besluitenlijst ${m.name}')
-    ..writeln('${capitalize(fmtDate(m.startsAt))}, ${fmtTime(m.startsAt)}'
+    ..writeln('${capitalize(fmtFullDate(m.startsAt))}, ${fmtTime(m.startsAt)}'
         '${m.location.isEmpty ? '' : ', ${m.location}'}');
   for (final i in c.agenda(m.subject)) {
     if (i.kind == ItemKind.kop && i.decision.isEmpty) continue;

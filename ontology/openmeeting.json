@@ -452,5 +452,53 @@
       "https://atomicdata.dev/classes/Property"
     ],
     "https://atomicdata.dev/properties/shortname": "concept-drive"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/classes/Dossier",
+    "https://atomicdata.dev/properties/description": "Een themadossier: alles over een onderwerp, over vergaderingen en jaren heen. Een Dossier onder een Dossier is een subthema.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Class"
+    ],
+    "https://atomicdata.dev/properties/requires": [
+      "https://atomicdata.dev/properties/name"
+    ],
+    "https://atomicdata.dev/properties/recommends": [
+      "https://atomicdata.dev/properties/description",
+      "https://openmeeting.nl/ns/properties/searchTerms"
+    ],
+    "https://atomicdata.dev/properties/shortname": "dossier"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/classes/Dossieronderdeel",
+    "https://atomicdata.dev/properties/description": "Een onderdeel van een dossier: een verwijzing (about) naar een vergadering, agendapunt of stuk, of een eigen gebeurtenis met naam en datum.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Class"
+    ],
+    "https://atomicdata.dev/properties/recommends": [
+      "https://openmeeting.nl/ns/properties/about",
+      "https://atomicdata.dev/properties/name",
+      "https://atomicdata.dev/properties/description",
+      "https://openmeeting.nl/ns/properties/eventDate",
+      "https://openmeeting.nl/ns/properties/documentUrl"
+    ],
+    "https://atomicdata.dev/properties/shortname": "dossieronderdeel"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/searchTerms",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/string",
+    "https://atomicdata.dev/properties/description": "Zoekwoorden waarmee de app nieuwe onderdelen voor een dossier voorstelt.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "search-terms"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/eventDate",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/timestamp",
+    "https://atomicdata.dev/properties/description": "Wanneer een gebeurtenis in een dossier plaatsvond.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "event-date"
   }
 ]

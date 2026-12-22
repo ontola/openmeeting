@@ -533,3 +533,18 @@ class Draft extends View {
   /// Filed with the council: a Stuk under its agenda item.
   bool get filed => r.isA(OmClass.document);
 }
+
+/// A themadossier (see [OmClass.dossier]).
+class Dossier extends View {
+  Dossier(super.r);
+  String get searchTerms => text(OmProp.searchTerms);
+}
+
+/// One part of a [Dossier]: a link to something of the council ([about]), or
+/// an event with its own name, [date] and perhaps a [url].
+class DossierEntry extends View {
+  DossierEntry(super.r);
+  String? get about => link(OmProp.about);
+  DateTime? get date => time(OmProp.eventDate);
+  String get url => text(OmProp.documentUrl);
+}

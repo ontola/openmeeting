@@ -53,6 +53,16 @@ abstract final class OmClass {
   /// that meeting. The media stay at the supplier; we keep the URLs, the
   /// chapters per agenda item and the transcript.
   static const recording = '${_c}Opname';
+
+  /// A themadossier: what the council did on one subject, across meetings and
+  /// years. Its parts are [dossierEntry] resources under it; a Dossier under
+  /// a Dossier is a sub-theme.
+  static const dossier = '${_c}Dossier';
+
+  /// One part of a dossier: a link ([OmProp.about]) to a meeting, agenda item
+  /// or document, or an event of its own with a date and perhaps a web
+  /// address.
+  static const dossierEntry = '${_c}Dossieronderdeel';
 }
 
 /// OpenMeeting properties.
@@ -196,4 +206,12 @@ abstract final class OmProp {
   /// On my member card: my own drive for personal annotations, which only I
   /// can read.
   static const notesDrive = '${_p}notesDrive';
+
+  // Dossier
+  /// The words ([SearchQuery] syntax) the app suggests new parts with; without
+  /// them it uses the dossier's name.
+  static const searchTerms = '${_p}searchTerms';
+
+  /// When an event in a dossier took place.
+  static const eventDate = '${_p}eventDate';
 }

@@ -26,6 +26,8 @@ Website: **[openmeeting.eu](https://openmeeting.eu)** · Demo aanvragen: [info@o
 - **Besluitenlijst**: na afloop per agendapunt het besluit, met de uitslag van
   de stemmingen.
 - **Zoeken** door vergaderingen, agendapunten, stukken en opmerkingen.
+- **Themadossiers**: de griffie bundelt een onderwerp over vergaderingen heen in
+  één tijdlijn, met besluiten, stukken, stemmingen en het fragment in de opname.
 - **Elke gemeente openen**: de app laadt de echte vergaderingen van ruim 330
   gemeenten, provincies en waterschappen via
   [openbesluitvorming.nl](https://openbesluitvorming.nl).

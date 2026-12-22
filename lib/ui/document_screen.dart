@@ -8,6 +8,7 @@ import '../data/ori.dart';
 import 'agenda_item_screen.dart';
 import 'app.dart';
 import 'common.dart';
+import 'dossiers.dart';
 import 'drafts_screen.dart';
 import 'manage.dart';
 import 'meldingen_screen.dart';
@@ -163,6 +164,7 @@ class _DocDetails extends StatelessWidget {
                         if (d.pages > 0) '${d.pages} pagina\'s',
                       ].join(' · '),
                       style: TextStyle(color: om.muted)),
+                  DossierLinks(about: d.subject),
                   if (d.file != null && withText) ...[
                     const SizedBox(height: 16),
                     FileCard(doc: d),
