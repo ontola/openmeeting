@@ -21,6 +21,8 @@ Website: **[openmeeting.eu](https://openmeeting.eu)** · Demo aanvragen: [info@o
 - **Stemmen** op voorstellen en moties, elke stem digitaal ondertekend.
 - **Fractieoverleg** bij elk stuk, alleen zichtbaar voor de eigen fractie.
 - **Zoeken** door vergaderingen, agendapunten, stukken en opmerkingen.
+- **Themadossiers**: de griffie bundelt een onderwerp over vergaderingen heen in
+  één tijdlijn, met besluiten, stukken, stemmingen en het fragment in de opname.
 - **Elke gemeente openen**: de app laadt de echte vergaderingen van ruim 330
   gemeenten, provincies en waterschappen via
   [openbesluitvorming.nl](https://openbesluitvorming.nl).

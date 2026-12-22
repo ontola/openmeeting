@@ -12,6 +12,8 @@ import 'ns.dart';
 import 'rights.dart';
 import 'templates.dart';
 
+part 'dossiers.dart';
+
 /// Where a council's data lives: two drives with their own rights.
 class CouncilDrives {
   const CouncilDrives({
@@ -876,12 +878,18 @@ class Council extends ChangeNotifier {
         r.getString(Props.name) ?? '',
         r.getString(Props.description) ?? '',
         r.getString(OmProp.body) ?? '',
+        if (type == SearchType.dossier) r.getString(OmProp.searchTerms) ?? '',
       ].join('\n'))) {
         continue;
       }
       hits.add((r, when ?? DateTime(2000)));
     }
-    hits.sort((a, b) => b.$2.compareTo(a.$2));
+    // A dossier has no date of its own and gathers the rest: it goes first.
+    int first((Resource, DateTime) h) => h.$1.isA(OmClass.dossier) ? 0 : 1;
+    hits.sort((a, b) {
+      final byType = first(a).compareTo(first(b));
+      return byType != 0 ? byType : b.$2.compareTo(a.$2);
+    });
     return [for (final h in hits.take(100)) h.$1];
   }
 
@@ -1175,7 +1183,14 @@ class Council extends ChangeNotifier {
     collect(subject);
     final docs = under.where((s) => _all[s]?.isA(OmClass.document) ?? false);
     final about = {...docs, subject};
+    final linked = {...under, subject};
     for (final r in _all.values.toList()) {
+      // A dossier keeps no link to something that is gone.
+      if (r.isA(OmClass.dossierEntry) &&
+          !linked.contains(r.subject) &&
+          linked.contains(r.getLink(OmProp.about))) {
+        under.insert(0, r.subject);
+      }
       if ((r.isA(OmClass.comment) || r.isA(CanvasNs.canvas)) &&
           about.contains(r.getLink(OmProp.about))) {
         under.insert(0, r.subject);
@@ -2090,6 +2105,7 @@ enum SearchType {
   vergadering,
   agendapunt,
   stuk,
+  dossier,
   opmerking,
 
   /// What was said in a recording (the transcript).
@@ -2101,7 +2117,9 @@ enum SearchType {
           ? agendapunt
           : r.isA(OmClass.document)
               ? stuk
-              : null;
+              : r.isA(OmClass.dossier)
+                  ? dossier
+                  : null;
 }
 
 /// A parsed search: groups of terms that must all match, any group enough

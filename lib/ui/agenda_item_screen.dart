@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/models.dart';
 import 'common.dart';
 import 'doc_thumb.dart';
+import 'dossiers.dart';
 import 'recording.dart';
 import 'document_screen.dart';
 import 'drafts_screen.dart';
@@ -70,6 +71,7 @@ class AgendaItemPane extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(i.name,
                       style: Theme.of(context).textTheme.headlineSmall),
+                  DossierLinks(about: i.subject),
                   if (c.recordingOf(i) != null) ...[
                     const SizedBox(height: 12),
                     WatchItemButton(item: i),
