@@ -56,7 +56,7 @@ class DocumentScreen extends StatelessWidget {
           onPressed: () => showAttenderen(context,
               about: d.subject, title: 'Nieuw stuk: ${d.name}'),
         ),
-      if (context.clerk && c.secretGremiumOf(d.subject) == null)
+      if (context.clerk && !c.inSecretMeeting(d.subject))
         SecrecyMenu(
             current: d.secrecy, onPick: (s) => c.setDocSecrecy(d.subject, s)),
       if (context.clerk)

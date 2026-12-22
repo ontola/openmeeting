@@ -105,10 +105,8 @@ extension Dossiers on Council {
     final r = resource(subject);
     if (r == null) return false;
     final secrecy = switch (SearchType.of(r)) {
-      SearchType.vergadering ||
-      SearchType.vraag ||
-      SearchType.planning =>
-        Secrecy.openbaar,
+      SearchType.vergadering => secrecyOfMeeting(Meeting(r)),
+      SearchType.vraag || SearchType.planning => Secrecy.openbaar,
       SearchType.agendapunt => secrecyOfItem(AgendaItem(r)),
       SearchType.stuk => secrecyOfDoc(Doc(r)),
       _ => Secrecy.geheim,

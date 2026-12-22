@@ -168,6 +168,7 @@ class _AgendaList extends StatelessWidget {
                           icon: Icons.lock_outline,
                           color: om.caucusInk,
                           background: om.caucus),
+                    if (g != null && !g.secret) SecrecyTag(meeting.secrecy),
                     if (g != null && g.secret)
                       Tag('Geheim',
                           icon: Icons.visibility_off_outlined, color: om.ink),

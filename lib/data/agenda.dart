@@ -23,7 +23,8 @@ extension AgendaWork on Council {
   }
 
   /// Sets who takes part in [meeting]. Exactly the members of its gremium,
-  /// or null, is not stored, so it follows the gremium when that changes.
+  /// or null, is not stored, so it follows the gremium when that changes. A
+  /// geheim meeting is readable for exactly these people.
   Future<void> setParticipants(String meeting, List<String>? picked) async {
     final r = _all[meeting];
     if (r == null) return;
@@ -31,7 +32,7 @@ extension AgendaWork on Council {
     own == null
         ? r.remove(OmProp.participants)
         : r.set(OmProp.participants, own);
-    await _save(r);
+    await _saveMeeting(r);
   }
 
   /// [picked] as it is stored: null when it is what the gremium gives.
@@ -149,6 +150,12 @@ extension AgendaWork on Council {
     await _renumber(m.subject);
   }
 
+  /// Whether [item] may be in the standard agenda, which everyone who reads
+  /// the gremium reads.
+  bool fitsStandardAgenda(AgendaItem item) =>
+      secretGremiumOf(item.subject) != null ||
+      secrecyOfItem(item) == Secrecy.openbaar;
+
   /// Keeps [items] of an agenda as the standard agenda of [gremium], with
   /// their name, kind and explanation; an empty list removes it. The council
   /// can read a gremium, so nothing besloten or geheim goes in.
@@ -157,7 +164,7 @@ extension AgendaWork on Council {
     if (g == null) return;
     final chosen = {
       for (final i in items)
-        if (g.secret || i.secrecy == Secrecy.openbaar) i.subject: i
+        if (fitsStandardAgenda(i)) i.subject: i
     };
     List<StandardItem> under(bool Function(AgendaItem) at) => [
           for (final i in chosen.values.where(at))
@@ -226,7 +233,14 @@ extension AgendaWork on Council {
   }
 
   /// Not what is geheim: its readers were chosen for that one meeting.
-  bool canCopy(AgendaItem item) => item.secrecy != Secrecy.geheim;
+  bool canCopy(AgendaItem item) => _levelToCopy(item) != Secrecy.geheim;
+
+  /// What a copy of [item] is marked as. In a geheim gremium's drive all is
+  /// geheim already, and only its own meetings take over from it.
+  Secrecy _levelToCopy(AgendaItem item) =>
+      gremium(meetingOf(item)?.gremium)?.secret ?? false
+          ? item.secrecy
+          : secrecyOfItem(item);
 
   /// Adds copies of [items] of another meeting to the end of [meeting]'s
   /// agenda, with their explanation, sub-items among [items] and documents.
@@ -254,7 +268,7 @@ extension AgendaWork on Council {
           name: i.name,
           kind: i.kind,
           description: i.description,
-          secrecy: i.secrecy);
+          secrecy: _levelToCopy(i));
       for (final d in docs(i.subject)) {
         final secrecy = secrecyOf(d);
         // One written in the app has its text in the document itself.

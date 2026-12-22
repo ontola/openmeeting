@@ -223,6 +223,151 @@ void main() {
     });
   });
 
+  group('a closed meeting', () {
+    final bytes = Uint8List.fromList('Tekst'.codeUnits);
+
+    /// A meeting with an openbaar and a besloten document, and their files.
+    Future<(String, String, Doc, Doc)> full({bool concept = false}) async {
+      final m = await meeting(concept: concept);
+      final i = await c.addItem(m, name: 'Grond');
+      final a = await c.addDoc(i, name: 'A', file: PickedFile('a.txt', bytes));
+      final b = await c.addDoc(i, name: 'B', file: PickedFile('b.txt', bytes));
+      await c.setDocSecrecy(b, Secrecy.besloten);
+      return (m, i, c.doc(a)!, c.doc(b)!);
+    }
+
+    Set<String> readers(String subject) =>
+        c.resource(c.driveOf(subject))!.getLinks(Props.read).toSet();
+
+    test('besloten: all of it leaves the open drive, and comes back', () async {
+      final (m, i, a, b) = await full();
+      await c.setMeetingSecrecy(m, Secrecy.besloten);
+      final drive = c.driveOf(b.subject);
+      for (final s in [m, i, a.subject, a.file!, b.subject, b.file!]) {
+        expect(c.driveOf(s), drive);
+      }
+      // What moves along gets the drive too: the server gives read on it.
+      for (final s in [i, a.subject, a.file!]) {
+        final r = await store.getResource(s, fresh: true);
+        expect(r.getLink(AtomicNs.drive), drive);
+      }
+      expect(drive, isNot(drives.council));
+      expect(c.isPublic(c.meeting(m)!.r), isFalse);
+      expect(c.isPublic(c.item(i)!.r), isFalse);
+      expect(c.isPublic(a.r), isFalse);
+      expect(c.callable(c.meeting(m)!), isFalse);
+      expect(c.channelsFor(i), [Channel.fractie, Channel.prive]);
+      expect(c.docs(i), hasLength(2));
+
+      await c.setMeetingSecrecy(m, Secrecy.openbaar);
+      expect(c.driveOf(m), drives.council);
+      expect(c.driveOf(a.file), drives.council);
+      expect(c.driveOf(b.file), drive, reason: 'B is besloten by itself');
+      expect(c.docs(i), hasLength(2));
+    });
+
+    test('geheim: only the participants read it, also after a change',
+        () async {
+      final (m, i, a, _) = await full();
+      final two = gremium('Gemeenteraad')
+          .members
+          .where((s) => s != drives.me)
+          .take(2)
+          .toList();
+      await c.setParticipants(m, two);
+      await c.setMeetingSecrecy(m, Secrecy.geheim);
+      expect(readers(m), {
+        for (final s in two) c.member(s)!.agent,
+        ...c.clerkAgents,
+        c.me.agent
+      });
+      expect(c.driveOf(a.file), c.driveOf(m));
+      expect(c.channelsFor(i), [Channel.prive]);
+      expect(c.canBeInDossier(m), isFalse);
+
+      await c.setParticipants(m, [two.first]);
+      expect(readers(m), isNot(contains(c.member(two.last)!.agent)));
+      expect(readers(a.file!), readers(m));
+
+      // Someone who does not take part never loads it.
+      Future<Council> as(String card) async {
+        final other = Council(
+            store,
+            CouncilDrives(
+                council: drives.council, caucus: drives.caucus, me: card));
+        await other.load();
+        addTearDown(other.dispose);
+        return other;
+      }
+
+      expect((await as(two.first)).meeting(m), isNotNull);
+      expect((await as(two.last)).meeting(m), isNull);
+    });
+
+    test('a concept is published straight to its readers', () async {
+      final (m, i, a, b) = await full(concept: true);
+      await c.setMeetingSecrecy(m, Secrecy.geheim);
+      expect(c.isConcept(m), isTrue);
+      await c.publish(m);
+      expect(c.isConcept(m), isFalse);
+      for (final s in [i, a.subject, a.file!, b.subject, b.file!]) {
+        expect(c.driveOf(s), c.driveOf(m));
+      }
+      expect(c.driveOf(m), isNot(anyOf(drives.council, isNull)));
+      await c.unpublish(m);
+      expect(c.isConcept(a.file), isTrue);
+    });
+
+    test('a new document is never in the open drive, and is not copied open',
+        () async {
+      final m = await c.createMeeting(
+          gremium: gremium('Gemeenteraad').subject,
+          name: 'Besloten raad',
+          start: DateTime.now(),
+          secrecy: Secrecy.besloten);
+      expect(c.driveOf(m), isNot(drives.council));
+      final i = await c.addItem(m, name: 'Grond');
+      final d = await c.addDoc(i, name: 'A', file: PickedFile('a.txt', bytes));
+      expect(c.driveOf(d), c.driveOf(m));
+
+      final open = await meeting();
+      await c.copyItems([i], open);
+      final copy = c.agenda(open).single;
+      expect(copy.secrecy, Secrecy.besloten);
+      expect(c.driveOf(c.docs(copy.subject).single.file), c.driveOf(m));
+      // The next openbare meeting is not made next to the besloten one.
+      expect(c.driveOf(await meeting()), drives.council);
+    });
+
+    test('a meeting of a fractie goes to its own drive', () async {
+      final f = c.gremia.firstWhere((g) => g.kind == GremiumKind.fractie);
+      f.r.set(OmProp.gremiumDrive, LinkValue(drives.caucus));
+      await f.r.save();
+      final m = await meeting(of: f.subject);
+      expect(c.driveOf(m), drives.caucus);
+      final i = await c.addItem(m, name: 'Standpunt');
+      expect(c.driveOf(await c.addDoc(i, name: 'X')), drives.caucus);
+    });
+
+    test('a sub-item is as closed as the item it is under', () async {
+      final m = await meeting();
+      final i = await c.addItem(m, name: 'Grond');
+      final sub = store.newResource(parent: i, isA: [
+        OmClass.agendaItem
+      ], props: {
+        Props.name: 'Prijs',
+        OmProp.itemNumber: '1a',
+      });
+      await sub.save();
+      await c.load();
+      final d = await c.addDoc(sub.subject, name: 'Taxatie');
+      expect(c.driveOf(d), drives.council);
+      await c.setItemSecrecy(i, Secrecy.besloten);
+      expect(c.driveOf(d), isNot(drives.council));
+      expect(c.secrecyOfItem(c.item(sub.subject)!), Secrecy.besloten);
+    });
+  });
+
   group('repeating', () {
     test('keeps the time and the weekday', () {
       final start = DateTime(2027, 3, 9, 19, 30); // second Tuesday

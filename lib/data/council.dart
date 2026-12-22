@@ -489,21 +489,50 @@ class Council extends ChangeNotifier {
   Secrecy secrecyOfDoc(Doc doc) {
     if (secretGremiumOf(doc.subject) != null) return Secrecy.geheim;
     final item = this.item(doc.agendaItem);
-    return item == null ? doc.secrecy : stricter(doc.secrecy, item.secrecy);
+    return item == null
+        ? doc.secrecy
+        : stricter(doc.secrecy, secrecyOfItem(item));
   }
 
-  /// The secrecy of [item]: geheim for everything of a geheim gremium.
-  Secrecy secrecyOfItem(AgendaItem item) =>
-      secretGremiumOf(item.subject) != null ? Secrecy.geheim : item.secrecy;
+  /// The secrecy of [item]: the strictest of its own, that of the item it is
+  /// under and that of its meeting.
+  Secrecy secrecyOfItem(AgendaItem item) {
+    var level = item.secrecy;
+    var at = item;
+    for (var i = 0; i < 4; i++) {
+      final up = this.item(at.parent);
+      if (up == null) break;
+      level = stricter(level, up.secrecy);
+      at = up;
+    }
+    final m = meeting(at.parent);
+    return m == null ? level : stricter(level, secrecyOfMeeting(m));
+  }
+
+  /// The secrecy of [meeting]: geheim for one of a geheim gremium, at least
+  /// besloten for one of a fractie, else what the clerk chose.
+  Secrecy secrecyOfMeeting(Meeting meeting) {
+    final g = gremium(meeting.gremium);
+    if (g != null && g.secret) return Secrecy.geheim;
+    return g?.kind == GremiumKind.fractie
+        ? stricter(Secrecy.besloten, meeting.secrecy)
+        : meeting.secrecy;
+  }
+
+  /// Whether the whole meeting of [subject] is geheim, so there is nothing
+  /// to choose per item or document.
+  bool inSecretMeeting(String subject) {
+    final r = resource(subject);
+    final m = r == null ? null : _meetingFor(r);
+    return m != null && secrecyOfMeeting(m) == Secrecy.geheim;
+  }
 
   /// Whether [meeting] may have a call: only an openbaar one. A call is open
   /// to whoever knows the meeting, as its rights are not checked yet, so a
   /// fractie (besloten) or a geheim gremium stays out.
   bool callable(Meeting meeting) {
     if (isConcept(meeting.subject)) return false;
-    final g = gremium(meeting.gremium);
-    if (g == null) return true;
-    return g.kind != GremiumKind.fractie && g.secrecy == Secrecy.openbaar;
+    return secrecyOfMeeting(meeting) == Secrecy.openbaar;
   }
 
   /// Whether [r] may leave the council: openbaar itself and, for a document,
@@ -519,13 +548,10 @@ class Council extends ChangeNotifier {
       return at != null && isPublic(at.r);
     }
     if (r.isA(OmClass.agendaItem)) {
-      var item = AgendaItem(r);
-      for (var i = 0; i < 4; i++) {
-        if (item.secrecy != Secrecy.openbaar) return false;
-        final up = this.item(item.parent);
-        if (up == null) break;
-        item = up;
-      }
+      return secrecyOfItem(AgendaItem(r)) == Secrecy.openbaar;
+    }
+    if (r.isA(AtomicNs.meeting)) {
+      return secrecyOfMeeting(Meeting(r)) == Secrecy.openbaar;
     }
     return true;
   }
@@ -709,12 +735,29 @@ class Council extends ChangeNotifier {
   /// The channels a comment on [about] can go to. On what a geheim gremium
   /// discusses only the gremium itself and Privé: a comment in the caucus or
   /// council drive would tell non-members what is on its agenda. On a concept
-  /// only Privé, for the same reason.
-  List<Channel> channelsFor(String about) => isConcept(about)
-      ? const [Channel.prive]
-      : secretGremiumOf(about) != null
-          ? const [Channel.commissie, Channel.prive]
-          : const [Channel.fractie, Channel.prive, Channel.raad];
+  /// or anything geheim only Privé, for the same reason, and on what is
+  /// besloten not the council drive, which others read too.
+  List<Channel> channelsFor(String about) {
+    if (isConcept(about)) return const [Channel.prive];
+    if (secretGremiumOf(about) != null) {
+      return const [Channel.commissie, Channel.prive];
+    }
+    final r = resource(about);
+    final level = r == null
+        ? Secrecy.openbaar
+        : r.isA(OmClass.document)
+            ? secrecyOfDoc(Doc(r))
+            : r.isA(OmClass.agendaItem)
+                ? secrecyOfItem(AgendaItem(r))
+                : r.isA(AtomicNs.meeting)
+                    ? secrecyOfMeeting(Meeting(r))
+                    : Secrecy.openbaar;
+    return switch (level) {
+      Secrecy.openbaar => const [Channel.fractie, Channel.prive, Channel.raad],
+      Secrecy.besloten => const [Channel.fractie, Channel.prive],
+      Secrecy.geheim => const [Channel.prive],
+    };
+  }
 
   /// Where a new comment on [about] goes unless the member picks another.
   Channel defaultChannel(String about) => channelsFor(about).first;
@@ -1192,7 +1235,10 @@ class Council extends ChangeNotifier {
       r.set(OmProp.docKind, DocKind.bijlage.name);
     }
     r.set(Props.sortOrder, docs(item).length);
-    await _moveTree(r, item);
+    // On a besloten or geheim item it goes to the drive for that, not under
+    // the item.
+    await _save(r);
+    await _place(Doc(r));
   }
 
   // Writing: each is one signed commit.
@@ -1243,17 +1289,60 @@ class Council extends ChangeNotifier {
         return r.subject;
       }
     }
-    return meetings.firstOrNull?.parent ?? drives.council;
+    for (final m in meetings) {
+      if (driveOf(m.subject) == drives.council) return m.parent!;
+    }
+    return drives.council;
   }
 
-  /// Where meetings of [gremium] live: a geheim gremium's own drive, else
-  /// the meetings folder of the council drive.
-  String _homeOf(String gremium) {
+  /// Where a meeting of [gremium] lives, so that only its audience reads it:
+  /// the own drive of a geheim gremium or fractie, the besloten drive, a
+  /// geheim drive for its [participants], else the meetings folder of the
+  /// council drive.
+  Future<String> _homeOf(String gremium,
+      {Secrecy secrecy = Secrecy.openbaar, List<String>? participants}) async {
     final g = this.gremium(gremium);
-    return g != null && g.secret && g.drive != null
-        ? g.drive!
-        : _meetingsFolder;
+    if (g != null &&
+        g.drive != null &&
+        (g.secret || g.kind == GremiumKind.fractie)) {
+      return g.drive!;
+    }
+    return switch (secrecy) {
+      Secrecy.openbaar => _meetingsFolder,
+      Secrecy.besloten => await _beslotenDrive(),
+      Secrecy.geheim => await _geheimDrive(
+          [for (final m in participantsIn(gremium, participants)) m.agent]),
+    };
   }
+
+  Future<String> _homeOfMeeting(Meeting m) => _homeOf(m.gremium ?? '',
+      secrecy: m.secrecy,
+      participants: m.participants.isEmpty ? null : m.participants);
+
+  /// Moves [meeting] with its agenda to [home]. Documents that are stricter
+  /// than their new surroundings go to their own drive first, so they are
+  /// never readable for more people; the others come along.
+  Future<void> _rehome(Resource meeting, String home) async {
+    final to = _levelOf(driveOf(home) ?? home);
+    final all = [
+      for (final i in agenda(meeting.subject)) ...docs(i.subject),
+    ];
+    for (final d in all) {
+      await _place(d, within: to);
+    }
+    await _moveTree(meeting, home);
+    for (final d in all) {
+      await _place(d);
+    }
+  }
+
+  /// How closed [drive] is by itself. In a drive read by a few people (the
+  /// concepts, a fractie's, a geheim one) nothing needs to be set apart.
+  Secrecy _levelOf(String? drive) => drive == null || drive == drives.council
+      ? Secrecy.openbaar
+      : drive == _confidential
+          ? Secrecy.besloten
+          : Secrecy.geheim;
 
   /// A new meeting of [gremium], with [concept] only for the clerks until
   /// [publish]. Returns its subject.
@@ -1264,9 +1353,12 @@ class Council extends ChangeNotifier {
     DateTime? end,
     String location = '',
     List<String>? participants,
+    Secrecy secrecy = Secrecy.openbaar,
     bool concept = false,
   }) async {
-    final home = concept ? await _conceptDrive() : _homeOf(gremium);
+    final home = concept
+        ? await _conceptDrive()
+        : await _homeOf(gremium, secrecy: secrecy, participants: participants);
     final r = await _create(home, AtomicNs.meeting, {
       Props.name: name.trim().isEmpty ? 'Vergadering' : name.trim(),
       OmProp.gremium: LinkValue(gremium),
@@ -1275,10 +1367,14 @@ class Council extends ChangeNotifier {
       if (location.trim().isNotEmpty) OmProp.location: location.trim(),
       if (_ownList(gremium, participants) case final own?)
         OmProp.participants: own,
+      if (secrecy != Secrecy.openbaar) OmProp.secrecy: secrecy.name,
     });
     return r.subject;
   }
 
+  /// Changes [meeting] in one step, so it never has readers in between.
+  /// Without [participants] they stay as they are; an empty list is the
+  /// members of the gremium.
   Future<void> updateMeeting(
     String meeting, {
     required String gremium,
@@ -1286,12 +1382,21 @@ class Council extends ChangeNotifier {
     required DateTime start,
     DateTime? end,
     String location = '',
+    List<String>? participants,
+    Secrecy? secrecy,
   }) async {
     final r = _all[meeting];
     if (r == null) return;
     r.set(Props.name, name.trim().isEmpty ? 'Vergadering' : name.trim());
     // Another gremium brings its own members.
     if (Meeting(r).gremium != gremium) r.remove(OmProp.participants);
+    if (participants != null) {
+      final own = _ownList(gremium, participants);
+      own == null
+          ? r.remove(OmProp.participants)
+          : r.set(OmProp.participants, own);
+    }
+    if (secrecy != null) r.set(OmProp.secrecy, secrecy.name);
     r.set(OmProp.gremium, LinkValue(gremium));
     r.set(OmProp.startsAt, start);
     if (end != null) {
@@ -1304,14 +1409,29 @@ class Council extends ChangeNotifier {
     } else {
       r.set(OmProp.location, location.trim());
     }
-    // To or from a geheim gremium: the meeting and its agenda move drive.
-    // A concept stays with the clerks.
-    final home = _homeOf(gremium);
-    if (!isConcept(meeting) && driveOf(home) != driveOf(meeting)) {
-      await _moveTree(r, home);
-    } else {
-      await _save(r);
+    await _saveMeeting(r);
+  }
+
+  /// Sets who may read [meeting] with its whole agenda: everyone, only the
+  /// council, or only its participants.
+  Future<void> setMeetingSecrecy(String meeting, Secrecy secrecy) async {
+    final r = _all[meeting];
+    if (r == null || Meeting(r).secrecy == secrecy) return;
+    r.set(OmProp.secrecy, secrecy.name);
+    await _saveMeeting(r);
+  }
+
+  /// Saves [r], a meeting, and moves it with its agenda when it now has
+  /// other readers. A concept stays with the clerks.
+  Future<void> _saveMeeting(Resource r) async {
+    if (!isConcept(r.subject)) {
+      final home = await _homeOfMeeting(Meeting(r));
+      if ((driveOf(home) ?? home) != driveOf(r.subject)) {
+        await _rehome(r, home);
+        return;
+      }
     }
+    await _save(r);
   }
 
   // Concept and publishing. A meeting the clerk prepares is in the concept
@@ -1371,16 +1491,8 @@ class Council extends ChangeNotifier {
   Future<void> publish(String meeting) async {
     final r = _all[meeting];
     if (r == null || !isConcept(meeting)) return;
-    final m = Meeting(r);
-    if (!(gremium(m.gremium)?.secret ?? false)) {
-      for (final i in agenda(meeting)) {
-        for (final d in docs(i.subject)) {
-          await _place(d, publishing: true);
-        }
-      }
-    }
     r.set(OmProp.publishedAt, DateTime.now());
-    await _moveTree(r, _homeOf(m.gremium ?? ''));
+    await _rehome(r, await _homeOfMeeting(Meeting(r)));
   }
 
   /// Why [meeting] cannot be taken back, or null when it can. What was voted
@@ -1408,12 +1520,7 @@ class Council extends ChangeNotifier {
     if (blocked != null) throw StateError(blocked);
     final home = await _conceptDrive();
     r.remove(OmProp.publishedAt);
-    await _moveTree(r, home);
-    for (final i in agenda(meeting)) {
-      for (final d in docs(i.subject)) {
-        await _place(d);
-      }
-    }
+    await _rehome(r, home);
   }
 
   /// Moves [r] under [parent], with everything below it. A move changes only
@@ -1635,9 +1742,7 @@ class Council extends ChangeNotifier {
     // under the item everyone could read it.
     final on = this.item(item);
     final level = on == null ? secrecy : stricter(secrecy, secrecyOfItem(on));
-    final apart = level != Secrecy.openbaar &&
-        secretGremiumOf(item) == null &&
-        !isConcept(item);
+    final apart = level.index > _levelOf(driveOf(item)).index;
     final home = !apart
         ? item
         : level == Secrecy.besloten
@@ -2112,8 +2217,16 @@ class Council extends ChangeNotifier {
     if (r == null) return;
     r.set(OmProp.secrecy, secrecy.name);
     await _save(r);
-    for (final d in docs(item)) {
-      await _place(d, readers: readers);
+    final under = [
+      AgendaItem(r),
+      if (meetingOf(AgendaItem(r)) case final m?)
+        for (final i in agenda(m.subject))
+          if (i.parent == item) i
+    ];
+    for (final i in under) {
+      for (final d in docs(i.subject)) {
+        await _place(d, readers: readers);
+      }
     }
   }
 
@@ -2138,21 +2251,20 @@ class Council extends ChangeNotifier {
     ];
   }
 
-  /// Puts [d] where the readers of its secrecy, and nobody else, can read it.
-  /// On a concept it stays under its item, whatever its secrecy: only the
-  /// clerks read there, and in a besloten drive the council would already see
-  /// it. [publish] places it.
-  Future<void> _place(Doc d,
-      {List<String>? readers, bool publishing = false}) async {
+  /// Puts [d] where the readers of its secrecy, and nobody else, can read it:
+  /// under its item when the drive that is in is closed enough. So on a
+  /// concept it stays under its item, whatever its secrecy: only the clerks
+  /// read there, and in a besloten drive the council would already see it.
+  /// With [within], the level of the drive the meeting is about to move to,
+  /// only what cannot come along is set apart.
+  Future<void> _place(Doc d, {List<String>? readers, Secrecy? within}) async {
     final item = d.agendaItem;
     if (item == null) return;
     final level = secrecyOfDoc(d);
     final r = d.r;
-    // A geheim gremium's drive is already read by its members only.
-    if (level == Secrecy.openbaar ||
-        secretGremiumOf(item) != null ||
-        (isConcept(item) && !publishing)) {
-      if (r.getLink(Props.parent) == item) return;
+    final base = within ?? _levelOf(driveOf(item));
+    if (level.index <= base.index) {
+      if (within != null || r.getLink(Props.parent) == item) return;
       r.remove(OmProp.agendaItem);
       await _moveTree(r, item);
       return;

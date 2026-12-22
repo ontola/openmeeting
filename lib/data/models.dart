@@ -158,6 +158,11 @@ class Meeting extends View {
   DateTime? get endsAt => time(OmProp.endsAt);
   String get location => text(OmProp.location);
 
+  /// Openbaar (default), besloten (the council) or geheim (only its
+  /// participants), as the clerk chose. Use `Council.secrecyOfMeeting` for
+  /// what applies.
+  Secrecy get secrecy => secrecyOf(this);
+
   /// Who the clerk picked. Empty: the members of the gremium. Use
   /// `Council.participants` for who takes part.
   List<String> get participants => links(OmProp.participants);

@@ -59,7 +59,8 @@ abstract final class Ori {
           if (c.isPublic(i.r)) item(i)
       ],
       'recordings': [
-        for (final r in c.recordings(m.subject))
+        for (final r
+            in c.isPublic(m.r) ? c.recordings(m.subject) : const <Recording>[])
           {
             'id': idOf(r),
             'type': 'Recording',

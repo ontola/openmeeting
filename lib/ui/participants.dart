@@ -48,6 +48,7 @@ class ParticipantsButton extends StatelessWidget {
     if (context.clerk) {
       final picked = await pickParticipants(context,
           gremium: meeting.gremium,
+          secrecy: meeting.secrecy,
           now: [for (final m in c.participants(meeting)) m.subject]);
       if (picked == null || !context.mounted) return;
       await act(context, () => c.setParticipants(meeting.subject, picked));
@@ -88,7 +89,9 @@ Widget? _about(Member m) {
 /// Ticks people, one by one or a whole gremium. Null when cancelled. For a
 /// geheim gremium only its members: nobody else can read the meeting.
 Future<List<String>?> pickParticipants(BuildContext context,
-    {required String? gremium, required List<String> now}) {
+    {required String? gremium,
+    required List<String> now,
+    Secrecy secrecy = Secrecy.openbaar}) {
   final c = context.council;
   final om = context.om;
   final own = c.gremium(gremium);
@@ -116,8 +119,11 @@ Future<List<String>?> pickParticipants(BuildContext context,
                   Text(
                       secret
                           ? 'Alleen leden van ${own!.name} kunnen meedoen.'
-                          : 'Deelnemers krijgen hiermee geen extra rechten op '
-                              'besloten of geheime stukken.',
+                          : secrecy == Secrecy.geheim
+                              ? 'Deze vergadering is geheim: alleen de '
+                                  'deelnemers en de griffie zien haar.'
+                              : 'Deelnemers krijgen hiermee geen extra '
+                                  'rechten op besloten of geheime stukken.',
                       style: TextStyle(color: om.muted, fontSize: 13)),
                   if (groups.isNotEmpty) ...[
                     const SizedBox(height: 12),

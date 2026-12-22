@@ -35,6 +35,7 @@ class _MeetingEditorState extends State<MeetingEditor> {
 
   /// Who the clerk picked; null is the members of the gremium.
   List<String>? _participants;
+  Secrecy _secrecy = Secrecy.openbaar;
   late DateTime _day;
   TimeOfDay _start = const TimeOfDay(hour: 20, minute: 0);
   TimeOfDay? _end = const TimeOfDay(hour: 22, minute: 0);
@@ -61,6 +62,7 @@ class _MeetingEditorState extends State<MeetingEditor> {
       _name.text = m.name;
       _location.text = m.location;
       _gremium = m.gremium;
+      _secrecy = m.secrecy;
       _participants = m.participants.isEmpty ? null : m.participants;
       _day = DateTime(m.startsAt.year, m.startsAt.month, m.startsAt.day);
       _start = TimeOfDay.fromDateTime(m.startsAt);
@@ -88,6 +90,15 @@ class _MeetingEditorState extends State<MeetingEditor> {
       context.clerk &&
       context.council.gremium(_gremium)?.kind != GremiumKind.fractie;
 
+  /// A geheime commissie and a fractie always meet behind closed doors.
+  bool _choosesSecrecy(BuildContext context) {
+    final g = context.council.gremium(_gremium);
+    return context.clerk &&
+        g != null &&
+        !g.secret &&
+        g.kind != GremiumKind.fractie;
+  }
+
   DateTime _at(TimeOfDay t) =>
       DateTime(_day.year, _day.month, _day.day, t.hour, t.minute);
 
@@ -96,6 +107,7 @@ class _MeetingEditorState extends State<MeetingEditor> {
     final gremium = _gremium;
     if (gremium == null) return;
     final concept = _asConcept(context);
+    final secrecy = _choosesSecrecy(context) ? _secrecy : null;
     setState(() => _saving = true);
     final start = _at(_start);
     var end = _end == null ? null : _at(_end!);
@@ -115,6 +127,7 @@ class _MeetingEditorState extends State<MeetingEditor> {
               end: length == null ? null : at.add(length),
               location: _location.text,
               participants: _participants,
+              secrecy: secrecy ?? Secrecy.openbaar,
               concept: concept);
           if (_standard) await c.addStandardAgenda(made);
           first ??= made;
@@ -127,8 +140,9 @@ class _MeetingEditorState extends State<MeetingEditor> {
             name: _name.text,
             start: start,
             end: end,
-            location: _location.text);
-        await c.setParticipants(subject, _participants);
+            location: _location.text,
+            participants: _participants ?? const [],
+            secrecy: secrecy);
       }
       if (mounted) Navigator.of(context).pop(subject);
     } catch (e) {
@@ -164,6 +178,13 @@ class _MeetingEditorState extends State<MeetingEditor> {
           width: 560,
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            // The top bar has too little room for large text.
+            if (context.largeText) ...[
+              Heading(Text(
+                  widget.meeting == null ? 'Nieuwe vergadering' : 'Vergadering',
+                  style: Theme.of(context).textTheme.titleLarge)),
+              const SizedBox(height: 16),
+            ],
             DropdownButtonFormField<String>(
               isExpanded: true,
               initialValue: _gremium,
@@ -282,6 +303,7 @@ class _MeetingEditorState extends State<MeetingEditor> {
               onTap: () async {
                 final picked = await pickParticipants(context,
                     gremium: _gremium,
+                    secrecy: _secrecy,
                     now: [
                       for (final m in c.participantsIn(_gremium, _participants))
                         m.subject
@@ -289,6 +311,30 @@ class _MeetingEditorState extends State<MeetingEditor> {
                 if (picked != null) setState(() => _participants = picked);
               },
             ),
+            if (_choosesSecrecy(context)) ...[
+              const SizedBox(height: 16),
+              DropdownButtonFormField<Secrecy>(
+                isExpanded: true,
+                initialValue: _secrecy,
+                decoration: const InputDecoration(labelText: 'Openbaarheid'),
+                items: [
+                  for (final s in Secrecy.values)
+                    DropdownMenuItem(value: s, child: Text(secrecyLabel(s))),
+                ],
+                onChanged: (s) => setState(() => _secrecy = s ?? _secrecy),
+              ),
+              if (_secrecy != Secrecy.openbaar)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                      _secrecy == Secrecy.besloten
+                          ? 'Alleen de raad, het college en de griffie zien '
+                              'deze vergadering en alles erin.'
+                          : 'Alleen de deelnemers en de griffie zien deze '
+                              'vergadering en alles erin.',
+                      style: TextStyle(color: om.muted, fontSize: 13)),
+                ),
+            ],
             if (widget.meeting == null) ...[
               const SizedBox(height: 16),
               DropdownButtonFormField<Repeat>(
@@ -435,7 +481,7 @@ class MeetingMenu extends StatelessWidget {
                 leading: Icon(Icons.copy_all_outlined),
                 title: Text('Agendapunten overnemen')),
           ),
-        if (c.agenda(meeting.subject).isNotEmpty)
+        if (c.agenda(meeting.subject).any(c.fitsStandardAgenda))
           PopupMenuItem(
             value: () => showStandardAgenda(context, meeting),
             child: const ListTile(

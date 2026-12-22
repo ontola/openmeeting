@@ -64,7 +64,7 @@ class AgendaItemPane extends StatelessWidget {
                               color: om.muted, fontWeight: FontWeight.w700)),
                     ),
                     SecrecyTag(c.secrecyOfItem(i)),
-                    if (context.clerk && c.secretGremiumOf(i.subject) == null)
+                    if (context.clerk && !c.inSecretMeeting(i.subject))
                       SecrecyMenu(
                           current: i.secrecy,
                           onPick: (s) => c.setItemSecrecy(i.subject, s)),

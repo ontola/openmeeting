@@ -24,7 +24,9 @@ Website: **[openmeeting.eu](https://openmeeting.eu)** · Demo aanvragen: [info@o
   alleen de griffie ziet. Meerdere stukken tegelijk toevoegen, agendapunten
   verslepen en samenvoegen, deelnemers kiezen, zien wat nog ontbreekt en dan
   publiceren. Met vergaderreeksen, een standaardagenda per gremium en punten
-  overnemen uit een andere vergadering, met kopieën van de stukken.
+  overnemen uit een andere vergadering, met kopieën van de stukken. Een
+  vergadering is openbaar, besloten of geheim; geheim is alleen te zien voor de
+  deelnemers en de griffie.
 - **Besluitenlijst**: na afloop per agendapunt het besluit, met de uitslag van
   de stemmingen.
 - **Zoeken** door vergaderingen, agendapunten, stukken en opmerkingen, ook in
@@ -186,8 +188,8 @@ daarmee speel je de griffie die een stemming opent en sluit.
   plugin in Atomic Server geladen worden voordat de lokale node met
   OpenMeeting-eigenschappen naar een server synct.
 - Webcast en een publieksportaal.
-- Griffie: standaardagenda's, vergaderreeksen en agendapunten overnemen uit een
-  andere vergadering.
+- Wie pas na het geheim maken van een vergadering of stuk een account koppelt,
+  ziet het niet vanzelf; de griffie stelt de deelnemers dan opnieuw in.
 
 ## Licentie
 

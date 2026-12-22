@@ -114,7 +114,7 @@ abstract final class OmProp {
   static const location = '${_p}location';
 
   /// Who takes part, when that is not simply the members of the gremium.
-  /// It gives nobody rights: those follow from the drive.
+  /// They are the readers of a geheim meeting; else it gives nobody rights.
   static const participants = '${_p}participants';
 
   /// Only `geannuleerd` is stored; gepland and gehouden follow from
@@ -134,7 +134,7 @@ abstract final class OmProp {
   /// comments and drafts of others still point at them, and are shown here.
   static const mergedFrom = '${_p}mergedFrom';
 
-  /// ODS-like confidentiality of an agenda item or document: `openbaar`
+  /// ODS-like confidentiality of a meeting, agenda item or document: `openbaar`
   /// (default), `besloten` or `geheim`. See [Secrecy].
   static const secrecy = '${_p}secrecy';
 

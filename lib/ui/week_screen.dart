@@ -240,6 +240,15 @@ class MeetingTile extends StatelessWidget {
                               color: om.caucusInk,
                               semanticLabel: 'Besloten'),
                         ],
+                        if (g?.kind != GremiumKind.fractie &&
+                            !(g?.secret ?? false) &&
+                            meeting.secrecy != Secrecy.openbaar) ...[
+                          const SizedBox(width: 8),
+                          Icon(Icons.lock_outline,
+                              size: 14,
+                              color: om.ink,
+                              semanticLabel: secrecyLabel(meeting.secrecy)),
+                        ],
                         if (g != null && g.secret) ...[
                           const SizedBox(width: 8),
                           Icon(Icons.visibility_off_outlined,

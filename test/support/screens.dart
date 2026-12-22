@@ -271,6 +271,11 @@ void screenTests({required bool fits}) {
       await tap(t, find.text('Niet'));
       await tap(t, find.text('Elke maand').last);
     },
+    'Geheime vergadering bewerken': (t) async {
+      final m = await concept(t);
+      await t.runAsync(() => c.setMeetingSecrecy(m, Secrecy.geheim));
+      await push(t, MeetingEditor.route(m));
+    },
     'Overnemen uit': (t) async {
       showCopyItems(top(t), await concept(t)).ignore();
       await t.pumpAndSettle(_step);

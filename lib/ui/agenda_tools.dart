@@ -80,7 +80,7 @@ Future<void> showStandardAgenda(BuildContext context, Meeting meeting) async {
           'punten, zonder stukken.'
           '${g.standardAgenda.isEmpty ? '' : ' De huidige standaardagenda wordt vervangen.'}',
       action: 'Bewaren',
-      allow: (i) => g.secret || i.secrecy == Secrecy.openbaar,
+      allow: c.fitsStandardAgenda,
       // What returns every time, such as the opening, has no documents.
       ticked: (i) => c.docs(i.subject).isEmpty);
   if (items == null || items.isEmpty || !context.mounted) return;
