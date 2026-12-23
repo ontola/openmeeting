@@ -37,6 +37,7 @@ part 'saved_docs.dart';
 part 'people.dart';
 part 'planning.dart';
 part 'secrecy_register.dart';
+part 'server_search.dart';
 part 'voting_record.dart';
 part 'zaak_link.dart';
 
