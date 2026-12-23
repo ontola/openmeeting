@@ -32,6 +32,7 @@ part 'saved_docs.dart';
 part 'people.dart';
 part 'planning.dart';
 part 'secrecy_register.dart';
+part 'server_search.dart';
 part 'voting_record.dart';
 
 /// Where a council's data lives: two drives with their own rights.

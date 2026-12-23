@@ -39,6 +39,7 @@ class _SearchScreenState extends State<SearchScreen> {
   @override
   void dispose() {
     _remember?.cancel();
+    _ask?.cancel();
     _q.dispose();
     super.dispose();
   }
@@ -46,8 +47,36 @@ class _SearchScreenState extends State<SearchScreen> {
   /// A search counts once you stop typing.
   Timer? _remember;
 
+  /// The server is asked once you pause: that is a request.
+  Timer? _ask;
+
+  /// What the server is or will be asked, or null.
+  String? _asking;
+
+  /// The request is under way. Without a connection it ends at once.
+  bool _waiting = false;
+
+  void _askServer() {
+    _ask?.cancel();
+    final c = context.council;
+    final query = _q.text;
+    _asking = c.canAskServer(query) ? query : null;
+    _waiting = false;
+    if (_asking == null) return;
+    _ask = Timer(const Duration(milliseconds: 500), () async {
+      if (mounted) setState(() => _waiting = true);
+      await c.searchServer(query);
+      if (mounted && _asking == query) {
+        setState(() {
+          _asking = null;
+          _waiting = false;
+        });
+      }
+    });
+  }
+
   void _typed() {
-    setState(() {});
+    setState(_askServer);
     _remember?.cancel();
     final history = recentSearches.value;
     _remember = Timer(const Duration(seconds: 2), () => history.add(_q.text));
@@ -56,6 +85,7 @@ class _SearchScreenState extends State<SearchScreen> {
   void _again(String query) => setState(() {
         _q.text = query;
         recentSearches.value.add(query);
+        _askServer();
       });
 
   SearchFilter get _filter => SearchFilter(
@@ -141,7 +171,10 @@ class _SearchScreenState extends State<SearchScreen> {
                                 : IconButton(
                                     tooltip: 'Wissen',
                                     icon: const Icon(Icons.close),
-                                    onPressed: () => setState(_q.clear)),
+                                    onPressed: () => setState(() {
+                                          _q.clear();
+                                          _askServer();
+                                        })),
                           ),
                         )),
                     const SizedBox(height: 6),
@@ -193,7 +226,14 @@ class _SearchScreenState extends State<SearchScreen> {
                                     'nog opgehaald.',
                             style: TextStyle(color: om.muted, fontSize: 12)),
                       ),
+                    if (searching && _waiting)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+                        child: Text('Ook op de server wordt gezocht.',
+                            style: TextStyle(color: om.muted, fontSize: 12)),
+                      ),
                     if (searching &&
+                        _asking == null &&
                         hits.isEmpty &&
                         remarks.isEmpty &&
                         moments.isEmpty &&
