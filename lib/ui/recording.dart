@@ -55,13 +55,19 @@ class RecordingCard extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: ListTile(
         leading: CircleAvatar(
-          backgroundColor: om.seal,
+          backgroundColor: r.isLive ? const Color(0xFFB3261E) : om.seal,
           foregroundColor: Colors.white,
-          child: Icon(r.isAudio ? Icons.headphones : Icons.play_arrow),
+          child: Icon(r.isAudio
+              ? Icons.headphones
+              : r.isLive
+                  ? Icons.live_tv
+                  : Icons.play_arrow),
         ),
-        title: const Text('Opname bekijken',
-            style: TextStyle(fontWeight: FontWeight.w700)),
-        subtitle: Text(parts.join(' · ')),
+        title: Text(r.isLive ? 'Live kijken' : 'Opname bekijken',
+            style: const TextStyle(fontWeight: FontWeight.w700)),
+        subtitle: Text(r.isLive
+            ? 'De uitzending loopt. Je kunt ook terugspoelen naar het begin.'
+            : parts.join(' · ')),
         trailing: const Icon(Icons.chevron_right),
         onTap: () =>
             Navigator.of(context).push(RecordingScreen.route(r.subject)),
@@ -232,7 +238,8 @@ class _RecordingScreenState extends State<RecordingScreen> {
   Uri? _source(Recording r) {
     // In a browser only Safari plays HLS itself, and the platform does not
     // tell Chrome on a Mac from Safari: there the file goes first.
-    final hlsOk = !kIsWeb;
+    // Live there is no file yet: only the stream.
+    final hlsOk = !kIsWeb || r.isLive;
     final url = (hlsOk && r.streamUrl.isNotEmpty)
         ? r.streamUrl
         : r.mediaUrl.isNotEmpty
@@ -254,7 +261,13 @@ class _RecordingScreenState extends State<RecordingScreen> {
     v.addListener(_tick);
     try {
       await v.initialize();
-      if (widget.at > 0) await v.seekTo(_dur(widget.at));
+      // Live, from the start of the screen: where it is now. Else from the
+      // asked moment, past what the clerk cut away.
+      if (r!.isLive && widget.at == 0) {
+        await v.seekTo(_liveEdge(v));
+      } else if (r.playable(widget.at) case final at? when at > 0) {
+        await v.seekTo(_dur(at));
+      }
       if (mounted) {
         setState(() {});
         await v.play();
@@ -268,6 +281,16 @@ class _RecordingScreenState extends State<RecordingScreen> {
     final v = _video;
     if (v == null || !mounted || !v.value.isInitialized) return;
     final p = v.value.position.inMilliseconds / 1000;
+    final rec = _recording;
+    if (rec != null && rec.isCut && v.value.isPlaying && !_skipping) {
+      final to = rec.playable(p);
+      if (to == null) {
+        unawaited(v.pause());
+      } else if (to > p + 0.25) {
+        _skipping = true;
+        unawaited(v.seekTo(_dur(to)).whenComplete(() => _skipping = false));
+      }
+    }
     // Rebuild about four times a second, not on every frame.
     if ((p - _position).abs() >= 0.25 || v.value.isPlaying != _wasPlaying) {
       _wasPlaying = v.value.isPlaying;
@@ -277,7 +300,17 @@ class _RecordingScreenState extends State<RecordingScreen> {
 
   bool _wasPlaying = false;
 
+  /// Jumping over a cut stretch; the next ticks wait for it.
+  bool _skipping = false;
+
   static Duration _dur(double s) => Duration(milliseconds: (s * 1000).round());
+
+  /// Just before the end of what a live stream has so far: at the very end
+  /// the player takes it as finished and starts over.
+  static Duration _liveEdge(VideoPlayerController v) {
+    final edge = v.value.duration - const Duration(seconds: 3);
+    return edge.isNegative ? Duration.zero : edge;
+  }
 
   Future<void> _seek(double seconds) async {
     setState(() => _position = seconds);
@@ -371,6 +404,7 @@ class _RecordingScreenState extends State<RecordingScreen> {
       _screen(rec),
       _controls(rec),
       if (context.clerk) _clerkBar(rec),
+      if (context.clerk && _cutting && !rec.isLive) _cutBar(rec),
     ]);
     final panes = _panes(rec);
     return Scaffold(
@@ -432,7 +466,8 @@ class _RecordingScreenState extends State<RecordingScreen> {
               // Large text or a low window leaves no room for the list under
               // the player: then the whole page scrolls.
               final low = context.largeText ||
-                  box.maxHeight < (context.clerk ? 700 : 560);
+                  box.maxHeight <
+                      (context.clerk ? (_cutting ? 820 : 700) : 560);
               return low
                   ? SingleChildScrollView(
                       child: Column(children: [
@@ -625,7 +660,23 @@ class _RecordingScreenState extends State<RecordingScreen> {
         onPressed: ready ? () => _seek((_position + 10).clamp(0, total)) : null,
       ),
     ];
+    final behind = total - _position;
     final more = [
+      if (rec.isLive)
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: behind > 30
+              ? ActionChip(
+                  key: const ValueKey('to-live'),
+                  avatar: const Icon(Icons.skip_next, size: 18),
+                  label: const Text('Naar live'),
+                  tooltip: 'Verder kijken waar de uitzending nu is',
+                  onPressed: ready
+                      ? () => _seek(_liveEdge(v).inMilliseconds / 1000)
+                      : null,
+                )
+              : const LiveBadge(),
+        ),
       PopupMenuButton<double>(
         tooltip: 'Snelheid',
         enabled: ready,
@@ -945,6 +996,14 @@ class _RecordingScreenState extends State<RecordingScreen> {
               label: Text('Markeer op ${fmtSeconds(_position)}'),
               onPressed: () => _mark(rec),
             ),
+            if (!rec.isLive)
+              IconButton(
+                key: const ValueKey('cutting'),
+                tooltip: _cutting ? 'Knippen sluiten' : 'Knippen',
+                isSelected: _cutting,
+                icon: const Icon(Icons.content_cut),
+                onPressed: () => setState(() => _cutting = !_cutting),
+              ),
             for (final s in recent)
               ActionChip(
                 avatar: const Icon(Icons.record_voice_over_outlined, size: 18),
@@ -964,45 +1023,90 @@ class _RecordingScreenState extends State<RecordingScreen> {
     );
   }
 
+  /// The clerk's cutting: where it begins and ends, and stretches out (a
+  /// break, a closed part). Nothing leaves the file; the player skips it.
+  Widget _cutBar(Recording rec) {
+    final c = context.council;
+    final at = _position;
+    final v = _video;
+    final whole = v != null && v.value.isInitialized
+        ? v.value.duration.inMilliseconds / 1000
+        : rec.duration.inSeconds.toDouble();
+    Future<void> clip(
+        {double? start,
+        double? end,
+        List<Cut>? cuts,
+        bool keepEnd = true}) async {
+      await c.setClip(rec.subject,
+          start: start ?? rec.clipStart,
+          end: keepEnd ? (end ?? rec.clipEnd) : end,
+          cuts: cuts ?? rec.cuts);
+      if (mounted) setState(() {});
+    }
+
+    final from = _cutFrom;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+      child: Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            OutlinedButton(
+              key: const ValueKey('clip-start'),
+              onPressed: () => clip(start: at),
+              child: Text('Begint op ${fmtSeconds(at)}'),
+            ),
+            OutlinedButton(
+              key: const ValueKey('clip-end'),
+              onPressed: at > rec.clipStart ? () => clip(end: at) : null,
+              child: Text('Eindigt op ${fmtSeconds(at)}'),
+            ),
+            if (from == null)
+              OutlinedButton(
+                key: const ValueKey('cut-from'),
+                onPressed: () => setState(() => _cutFrom = at),
+                child: Text('Stuk eruit vanaf ${fmtSeconds(at)}'),
+              )
+            else
+              FilledButton.tonal(
+                key: const ValueKey('cut-to'),
+                onPressed: at > from
+                    ? () {
+                        setState(() => _cutFrom = null);
+                        clip(cuts: [...rec.cuts, Cut(from, at)]);
+                      }
+                    : null,
+                child:
+                    Text('Eruit van ${fmtSeconds(from)} tot ${fmtSeconds(at)}'),
+              ),
+            if (rec.isCut)
+              TextButton(
+                key: const ValueKey('clip-reset'),
+                onPressed: () {
+                  setState(() => _cutFrom = null);
+                  clip(start: 0, cuts: const [], keepEnd: false);
+                },
+                child: const Text('Knippen ongedaan maken'),
+              ),
+            if (rec.isCut && whole > 0)
+              Text('Speelt ${fmtSeconds(rec.playLength(whole))}',
+                  style: TextStyle(color: context.om.muted)),
+          ]),
+    );
+  }
+
+  /// Where the stretch to cut out begins, while the clerk looks for its end.
+  double? _cutFrom;
+
+  /// The clerk opened the cutting tools.
+  bool _cutting = false;
+
   /// The clerk marks, at the current position, the agenda item that starts
   /// or who gets the floor.
   Future<void> _mark(Recording rec) async {
-    final c = context.council;
-    final at = _position;
-    final picked = await showModalBottomSheet<Object>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (_) => _MarkSheet(
-        at: at,
-        items: c.agenda(rec.parent ?? ''),
-        members: c.members,
-        recent: [
-          for (final s in rec.speakers.reversed)
-            if (c.member(s.member) case final m?) m
-        ],
-      ),
-    );
-    if (!mounted || picked == null) return;
-    switch (picked) {
-      case AgendaItem item:
-        final title =
-            [item.number, item.name].where((x) => x.isNotEmpty).join(' ');
-        await _saveChapters(rec, [
-          ...rec.chapters.where((x) => x.start != at),
-          Chapter(start: at, title: title, item: item.subject),
-        ]);
-      case String title:
-        await _saveChapters(rec, [
-          ...rec.chapters.where((x) => x.start != at),
-          Chapter(start: at, title: title),
-        ]);
-      case Member m:
-        await _saveSpeakers(rec, [
-          ...rec.speakers.where((x) => x.start != at),
-          Speaker(start: at, name: m.name, member: m.subject),
-        ]);
-    }
+    await markRecording(context, rec, _position);
+    if (mounted) setState(() {});
   }
 
   static List<InlineSpan> _highlight(
@@ -1024,6 +1128,47 @@ class _RecordingScreenState extends State<RecordingScreen> {
     }
     out.add(TextSpan(text: text.substring(at)));
     return out;
+  }
+}
+
+/// The clerk marks on [rec], at [at] seconds, the agenda item that starts or
+/// who gets the floor: from the player, or live during a broadcast.
+Future<void> markRecording(
+    BuildContext context, Recording rec, double at) async {
+  final c = context.council;
+  final picked = await showModalBottomSheet<Object>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (_) => MarkSheet(
+      at: at,
+      items: c.agenda(rec.parent ?? ''),
+      members: c.members,
+      recent: [
+        for (final s in rec.speakers.reversed)
+          if (c.member(s.member) case final m?) m
+      ],
+    ),
+  );
+  if (!context.mounted || picked == null) return;
+  switch (picked) {
+    case AgendaItem item:
+      final title =
+          [item.number, item.name].where((x) => x.isNotEmpty).join(' ');
+      await c.setChapters(rec.subject, [
+        ...rec.chapters.where((x) => x.start != at),
+        Chapter(start: at, title: title, item: item.subject),
+      ]);
+    case String title:
+      await c.setChapters(rec.subject, [
+        ...rec.chapters.where((x) => x.start != at),
+        Chapter(start: at, title: title),
+      ]);
+    case Member m:
+      await c.setSpeakers(rec.subject, [
+        ...rec.speakers.where((x) => x.start != at),
+        Speaker(start: at, name: m.name, member: m.subject),
+      ]);
   }
 }
 
@@ -1080,9 +1225,10 @@ class _MarkMenu extends StatelessWidget {
 
 /// What starts at [at]: an agenda item, a pause, or someone gets the floor.
 /// Pops an [AgendaItem], a chapter title or a [Member].
-class _MarkSheet extends StatefulWidget {
-  const _MarkSheet(
-      {required this.at,
+class MarkSheet extends StatefulWidget {
+  const MarkSheet(
+      {super.key,
+      required this.at,
       required this.items,
       required this.members,
       required this.recent});
@@ -1092,10 +1238,10 @@ class _MarkSheet extends StatefulWidget {
   final List<Member> recent;
 
   @override
-  State<_MarkSheet> createState() => _MarkSheetState();
+  State<MarkSheet> createState() => _MarkSheetState();
 }
 
-class _MarkSheetState extends State<_MarkSheet> {
+class _MarkSheetState extends State<MarkSheet> {
   final _query = TextEditingController();
 
   @override
@@ -1175,6 +1321,37 @@ class _MarkSheetState extends State<_MarkSheet> {
         ],
         const SizedBox(height: 24),
       ]),
+    );
+  }
+}
+
+/// A red "Live" tag: this broadcast runs now.
+class LiveBadge extends StatelessWidget {
+  const LiveBadge({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: 'Live',
+      child: ExcludeSemantics(
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          decoration: BoxDecoration(
+              // Dark red: white text on it passes 4.5:1.
+              color: const Color(0xFFB3261E),
+              borderRadius: BorderRadius.circular(4)),
+          child: const Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(Icons.circle, color: Colors.white, size: 8),
+            SizedBox(width: 4),
+            Text('LIVE',
+                style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 12,
+                    letterSpacing: 0.5)),
+          ]),
+        ),
+      ),
     );
   }
 }

@@ -236,6 +236,26 @@ abstract final class OmProp {
   /// recordings: written on the LiveKit box after the meeting).
   static const transcriptUrl = '${_p}transcriptUrl';
 
+  /// `live` while a broadcast of ours runs, `ended` once it stopped. Absent
+  /// on a recording that was never live.
+  static const broadcast = '${_p}broadcast';
+
+  /// When our recording started (Unix ms): time 0 on its timeline, so a mark
+  /// set during the broadcast lands where the viewers see it.
+  static const recordedFrom = '${_p}recordedFrom';
+
+  /// The id the recording service stops it by; only its starter can.
+  static const egressId = '${_p}egressId';
+
+  /// Seconds: where the recording begins and ends after cutting. The file
+  /// stays whole; the player keeps to it.
+  static const clipStart = '${_p}clipStart';
+  static const clipEnd = '${_p}clipEnd';
+
+  /// JSON `[{start, end}]` in seconds: stretches cut out, which the player
+  /// skips (a break, a closed session).
+  static const cuts = '${_p}cuts';
+
   // Stuk
   static const documentUrl = '${_p}documentUrl';
 

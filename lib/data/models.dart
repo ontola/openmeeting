@@ -35,6 +35,12 @@ abstract class View {
         _ => null,
       };
 
+  static double? _num(Value? v) => switch (v) {
+        IntegerValue i => i.value.toDouble(),
+        FloatValue f => f.value,
+        _ => null,
+      };
+
   @override
   bool operator ==(Object other) =>
       other is View &&
@@ -407,6 +413,44 @@ class Speaker {
       Speaker(start: seconds, end: end, name: name, member: member);
 }
 
+/// A stretch cut out of a recording, from [start] to [end] seconds.
+class Cut {
+  const Cut(this.start, this.end);
+  final double start;
+  final double end;
+
+  static Cut? fromJson(Object? raw) {
+    if (raw is! Map) return null;
+    final start = raw['start'], end = raw['end'];
+    if (start is! num || end is! num || end <= start) return null;
+    return Cut(start.toDouble(), end.toDouble());
+  }
+
+  Map<String, Object?> toJson() => {'start': start, 'end': end};
+
+  /// In order, with overlapping or touching stretches joined.
+  static List<Cut> merge(Iterable<Cut> cuts) {
+    final sorted = cuts.toList()..sort((a, b) => a.start.compareTo(b.start));
+    final out = <Cut>[];
+    for (final c in sorted) {
+      if (out.isNotEmpty && c.start <= out.last.end) {
+        final last = out.removeLast();
+        out.add(Cut(last.start, c.end > last.end ? c.end : last.end));
+      } else {
+        out.add(c);
+      }
+    }
+    return out;
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is Cut && other.start == start && other.end == end;
+
+  @override
+  int get hashCode => Object.hash(start, end);
+}
+
 /// A video or audio registration of a meeting (ORI `Recording`).
 class Recording extends View {
   Recording(super.r);
@@ -418,6 +462,67 @@ class Recording extends View {
       Duration(seconds: View._int(r.get(OmProp.durationSeconds)) ?? 0);
   bool get machineTranscript => text(OmProp.transcriptKind) != 'corrected';
   String get transcriptUrl => text(OmProp.transcriptUrl);
+
+  /// A broadcast of ours that runs now: watch it live, or from the start.
+  bool get isLive => text(OmProp.broadcast) == 'live';
+
+  /// One of our broadcasts, running or ended.
+  bool get wasBroadcast => text(OmProp.broadcast).isNotEmpty;
+
+  /// Time 0 on our recording's timeline, when known.
+  DateTime? get recordedFrom => switch (View._int(r.get(OmProp.recordedFrom))) {
+        final int ms => DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true),
+        null => null,
+      };
+
+  /// Where [now] is on the timeline of a broadcast that runs: what a mark set
+  /// now points at. Zero when the start is unknown.
+  double secondsAt(DateTime now) {
+    final from = recordedFrom;
+    if (from == null) return 0;
+    final s = now.difference(from).inMilliseconds / 1000;
+    return s < 0 ? 0 : s;
+  }
+
+  String get egressId => text(OmProp.egressId);
+
+  /// After cutting: where it begins (0 when uncut) and ends (null: at the
+  /// end of the file).
+  double get clipStart => View._num(r.get(OmProp.clipStart)) ?? 0;
+  double? get clipEnd => View._num(r.get(OmProp.clipEnd));
+
+  /// The stretches cut out, in order, without overlap.
+  late final List<Cut> cuts = Cut.merge(
+      (r.getJson(OmProp.cuts) as List? ?? const [])
+          .map(Cut.fromJson)
+          .whereType<Cut>());
+
+  /// Whether the clerk cut anything: begin, end or a stretch.
+  bool get isCut => clipStart > 0 || clipEnd != null || cuts.isNotEmpty;
+
+  /// Where playing on from [seconds] should be: past a cut stretch, at the
+  /// begin when before it. Null when [seconds] is past the end.
+  double? playable(double seconds) {
+    var s = seconds < clipStart ? clipStart : seconds;
+    for (final c in cuts) {
+      if (c.start <= s && s < c.end) s = c.end;
+    }
+    final end = clipEnd;
+    if (end != null && s >= end) return null;
+    return s;
+  }
+
+  /// How long it plays after cutting, given the file's [whole] length.
+  double playLength(double whole) {
+    final end = clipEnd ?? whole;
+    var out = end - clipStart;
+    for (final c in cuts) {
+      final from = c.start < clipStart ? clipStart : c.start;
+      final to = c.end > end ? end : c.end;
+      if (to > from) out -= to - from;
+    }
+    return out < 0 ? 0 : out;
+  }
 
   late final List<Chapter> chapters = (r.getJson(OmProp.chapters) as List? ??
           const [])

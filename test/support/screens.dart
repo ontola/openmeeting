@@ -24,6 +24,8 @@ import 'package:openmeeting/ui/saved_docs.dart';
 import 'package:openmeeting/ui/agenda_item_screen.dart';
 import 'package:openmeeting/ui/agenda_tools.dart';
 import 'package:openmeeting/ui/app.dart';
+import 'package:openmeeting/ui/broadcast.dart';
+import 'package:atomic_sync_ui/atomic_sync_ui.dart' show AtomicMeetingIngress;
 import 'package:openmeeting/ui/decisions_screen.dart';
 import 'package:openmeeting/ui/doc_thumb.dart';
 import 'package:openmeeting/ui/document_screen.dart';
@@ -231,6 +233,43 @@ void screenTests({required bool fits}) {
     'Opname griffie': (t) async {
       viewAsClerk.value = true;
       await openRecording(t);
+    },
+    'Opname knippen': (t) async {
+      viewAsClerk.value = true;
+      await openRecording(t);
+      await tap(t, find.byTooltip('Knippen'));
+    },
+    'Uitzending griffie': (t) async {
+      viewAsClerk.value = true;
+      BroadcastScreen.refresh = null;
+      BroadcastService.current = BroadcastService(
+          ingress: (m, {name = '', reset = false}) async =>
+              const AtomicMeetingIngress(
+                  url: 'rtmp://livekit.example/live',
+                  streamKey: 'k1',
+                  streamUrl: 'rtmp://livekit.example/live/k1'));
+      addTearDown(() {
+        BroadcastService.current = const BroadcastService();
+        BroadcastScreen.refresh = const Duration(seconds: 1);
+      });
+      await t.runAsync(() => c.startBroadcast(meeting,
+          liveUrl: 'https://livekit.example/r/a/index.m3u8',
+          mediaUrl: 'https://livekit.example/r/a.mp4',
+          egressId: 'EG_1',
+          startedAt: DateTime.now().subtract(const Duration(minutes: 12))));
+      await push(t, BroadcastScreen.route(meeting));
+      await t.runAsync(() async {
+        await t.tap(find.byKey(const ValueKey('ingress-show')));
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await t.pumpAndSettle(_step);
+    },
+    'Opname live': (t) async {
+      final rec = await t.runAsync(() => c.startBroadcast(meeting,
+          liveUrl: 'https://livekit.example/r/b/index.m3u8',
+          mediaUrl: 'https://livekit.example/r/b.mp4',
+          egressId: 'EG_2'));
+      await push(t, RecordingScreen.route(rec!));
     },
     'Opname markeren': (t) async {
       viewAsClerk.value = true;
