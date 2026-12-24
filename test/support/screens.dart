@@ -18,6 +18,8 @@ import 'package:openmeeting/data/recent_searches.dart';
 import 'package:openmeeting/data/ns.dart';
 import 'package:openmeeting/data/office_view.dart';
 import 'package:openmeeting/data/seed.dart';
+import 'package:openmeeting/data/own_calendar.dart';
+import 'package:openmeeting/ui/own_calendar_screen.dart';
 import 'package:openmeeting/ui/clerk_log.dart';
 import 'package:openmeeting/ui/council_settings.dart';
 import 'package:openmeeting/ui/saved_docs.dart';
@@ -354,6 +356,13 @@ void screenTests({required bool fits}) {
     },
     'Meldingen instellen': (t) =>
         push(t, MeldingenSettingsScreen.route(c.meldingen!)),
+    'Eigen agenda': (t) async {
+      final own = OwnCalendar(c, c.meldingen!.homeDrive,
+          origin: 'https://raad.example', fetch: (_) async => true);
+      await t.runAsync(() => own.turn(true));
+      addTearDown(own.dispose);
+      await push(t, OwnCalendarScreen.route(own));
+    },
     'Attendering sturen': (t) async {
       showAttenderen(top(t), about: voted.subject, title: voted.name).ignore();
       await t.pumpAndSettle(_step);

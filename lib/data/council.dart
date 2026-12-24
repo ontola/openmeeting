@@ -12,6 +12,7 @@ import 'file_text.dart';
 import 'meldingen.dart';
 import 'models.dart';
 import 'ns.dart';
+import 'own_calendar.dart';
 import 'ori.dart';
 import 'rights.dart';
 import 'templates.dart';
@@ -121,6 +122,22 @@ class Council extends ChangeNotifier {
   /// My notifications (what I follow, mail, the Inbox); null where the app
   /// has no own drive of mine (the web demo).
   Meldingen? meldingen;
+
+  /// My meetings in my own calendar app; null without a server.
+  OwnCalendar? ownCalendar;
+
+  /// The drives besides the council's where meetings I read can be: the
+  /// besloten one, my fractie's and those of closed gremia and meetings.
+  Set<String> get closedDrives => {
+        if (_confidential != null) _confidential!,
+        drives.caucus,
+        ..._secret,
+        for (final g in isClerk ? gremia : myGremia)
+          if (g.drive != null && g.drive != drives.council) g.drive!,
+      };
+
+  /// My claim, where what I sign up for is kept.
+  String? get myClaimSubject => _myClaim?.subject;
 
   /// The council drives I read, which my notification topics follow: the
   /// council's, the confidential one and those of my geheime gremia.
@@ -253,6 +270,7 @@ class Council extends ChangeNotifier {
       await _walk(confidential, 0);
       _follows(confidential);
       unawaited(meldingen?.followNewDrives());
+      unawaited(ownCalendar?.refresh());
     }
     final concepts = await _readableConcepts(council, me.agent);
     if (concepts != null && concepts != _concepts) {
@@ -316,6 +334,9 @@ class Council extends ChangeNotifier {
       _follows(d);
     }
     if (added.isNotEmpty) unawaited(meldingen?.followNewDrives());
+    if (added.isNotEmpty || gone.isNotEmpty) {
+      unawaited(ownCalendar?.refresh());
+    }
     if (gone.isNotEmpty) {
       _all.removeWhere((s, r) => !_inScope(r) && s != drives.me);
     }
@@ -412,6 +433,7 @@ class Council extends ChangeNotifier {
     _disposed = true;
     _remarksTimer?.cancel();
     meldingen?.dispose();
+    ownCalendar?.dispose();
     super.dispose();
   }
 

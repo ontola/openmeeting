@@ -58,7 +58,9 @@ Website: **[openmeeting.eu](https://openmeeting.eu)** · Demo aanvragen: [info@o
   openbare stukken, en bij elk stuk de metadata in MDTO.
 - **Export**: alles wat openbaar is als tabellen (CSV), JSON of XML.
 - **Kalender**: ook aankondigingen en evenementen, met aan- en afmelden. Een
-  bijeenkomst zet je met een agendabestand in je eigen agenda.
+  bijeenkomst zet je met een agendabestand in je eigen agenda. Of abonneer je
+  agenda-app (Google, Outlook, Apple) op je vergaderingen, dan komt elke
+  wijziging er vanzelf in. Dat vraagt een server.
 - **Stukken**: alle stukken per soort, gremium en periode. Elk overzicht gaat mee
   naar Excel, Word of CSV, alleen met wat openbaar is.
 - **Themadossiers**: de griffie bundelt een onderwerp over vergaderingen heen in

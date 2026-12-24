@@ -12,6 +12,7 @@ import 'data/council.dart';
 import 'data/file_text.dart';
 import 'data/join.dart';
 import 'data/meldingen.dart';
+import 'data/own_calendar.dart';
 import 'data/ns.dart';
 import 'data/obv.dart';
 import 'data/ocr.dart';
@@ -347,6 +348,12 @@ class _NodeAppState extends State<NodeApp> {
           .load()
           .then((_) => _linkPush(m))
           .catchError((Object e) => debugPrint('[openmeeting] meldingen: $e')));
+      if (saved.server case final server?) {
+        final calendar = OwnCalendar(council, home, origin: server);
+        council.ownCalendar = calendar;
+        unawaited(calendar.load().catchError(
+            (Object e) => debugPrint('[openmeeting] eigen agenda: $e')));
+      }
     }
     if (agent != _agent) {
       council.dispose();
