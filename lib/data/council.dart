@@ -15,6 +15,7 @@ import 'migration_source.dart';
 import 'models.dart';
 import 'ns.dart';
 import 'obv.dart' show ObvLoader, oriIndex;
+import 'ods_feed.dart';
 import 'ori.dart';
 import 'rights.dart';
 import 'templates.dart';
@@ -170,6 +171,12 @@ class Council extends ChangeNotifier {
   /// The drives of the [NoteGroup]s I am in, and those I asked the server for.
   Set<String> _groups = {};
   final _askedGroups = <String>{};
+
+  /// The Atomic server the council lives on, when it is on one.
+  String? server;
+
+  /// Keeps the publication feed in line while a clerk has the app open.
+  PublicationKeeper? publication;
 
   /// Starts syncing a drive that came up after [load]; null where the app has
   /// no server.
@@ -498,6 +505,7 @@ class Council extends ChangeNotifier {
     _remarksTimer?.cancel();
     _later?.cancel();
     meldingen?.dispose();
+    publication?.dispose();
     super.dispose();
   }
 

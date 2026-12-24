@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../data/archive_export.dart';
 import '../data/open_export.dart';
 import 'common.dart';
+import 'publication_section.dart';
 import 'theme.dart';
 
 /// Everything openbaar as a file for another system.
@@ -70,6 +71,7 @@ class ExportScreen extends StatelessWidget {
                             'openmeeting.xml', (e) => e.xml()),
                       ]),
                     ),
+                    if (c.isClerk) const PublicationSection(),
                     if (ArchiveExport.years(c) case final years
                         when years.isNotEmpty) ...[
                       const SectionTitle('Voor het archief'),

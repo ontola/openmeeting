@@ -65,7 +65,34 @@ dezelfde ids, 12 stemmen waarvan 9 voor).
 | Stem `voter` | `voter` (+ `voter_name`, `group_name`) | `aanwezigeDeelnemer` |
 | Stemming `voteResult` | (`vote_summary`) | `Besluit.besluitresultaat` |
 
+## Publiceren voor inwoners (ODS-feed)
+
+De griffie zet onder "Gegevens exporteren" een organisatiecode (zoals `gm0342`).
+De app maakt dan een drive "<naam> (openbaar)" die iedereen mag lezen, met een
+`Feed` erin. Voor elke openbare vergadering, elk agendapunt en elk stuk staat
+daar een `FeedEntry` met het record volgens ODS Open Raadsinformatie 0.0.3
+(event polling): `resourceType` `Vergadering`, `Agendapunt` of
+`Informatieobject`, sleutel (`organisatiecode`, `bronidentificatie`) en `data`.
+Code: `lib/data/ods_feed.dart`.
+
+- AtomicServer serveert de feed op `/sync-feed/<id>` (servicedocument),
+  `/snapshot` en `/feed` met cursor. Nummering, `contentHash` en intrekken doet
+  de server; zie "Publication feeds" in de docs van atomic-server.
+- Alleen wat `exportable` is, geen geïmporteerde items (die hebben al een
+  `oriIdentifier`) en geen stukken die als concept zijn achtergehouden.
+  Concepten, besloten en geheim gaan nooit mee.
+- Bestanden worden gekopieerd naar de openbare drive; `bestandsurl` en
+  `webpaginalink` wijzen naar die kopie. De bron zelf blijft in de gemeente-drive.
+- Wordt iets niet meer openbaar, dan wordt het een `delete` met reden
+  `niet_langer_openbaar` en verdwijnt de kopie. `redact` haalt ook de eerdere
+  regels weg.
+- Zolang de app bij de griffie open is, houdt hij de feed bij (5 seconden na
+  een wijziging) en meldt hij OpenBesluitvorming dat er iets nieuws is
+  (`POST https://openbesluitvorming.nl/api/ods/ping`, alleen het feedadres).
+
 ## Nog open
+
+- De feed wordt alleen bijgewerkt zolang een griffie-app openstaat.
 
 - Export van themadossiers, toezeggingen, schriftelijke vragen en indieners, zodra de velden daarvoor in ODS vaststaan.
 - `Fractie` als eigen resource in plaats van tekst op het Raadslid.
