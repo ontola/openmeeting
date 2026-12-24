@@ -16,6 +16,8 @@ class PublicationSection extends StatefulWidget {
 
 class _PublicationSectionState extends State<PublicationSection> {
   final _code = TextEditingController();
+  final _text = TextEditingController();
+  final _contact = TextEditingController();
   String? _current;
   String? _url;
   bool _loaded = false;
@@ -37,12 +39,15 @@ class _PublicationSectionState extends State<PublicationSection> {
     final publication = _publication;
     final server = context.council.server;
     final code = await publication.organisatiecode();
+    final page = await publication.page();
     final url = server == null ? null : await publication.serviceUrl(server);
     if (!mounted) return;
     setState(() {
       _current = code;
       _url = url;
       if (code != null) _code.text = code;
+      _text.text = page.text;
+      _contact.text = page.contact;
     });
   }
 
@@ -70,9 +75,26 @@ class _PublicationSectionState extends State<PublicationSection> {
         : 'Alles was al bijgewerkt.');
   }
 
+  Future<void> _savePage() => act(context, () async {
+        setState(() => _busy = true);
+        try {
+          await _publication
+              .setPage((text: _text.text, contact: _contact.text));
+          if (mounted) {
+            setState(() => _status = 'De publieke pagina is bijgewerkt.');
+          }
+        } on ArgumentError catch (e) {
+          throw '${e.message}';
+        } finally {
+          if (mounted) setState(() => _busy = false);
+        }
+      });
+
   @override
   void dispose() {
     _code.dispose();
+    _text.dispose();
+    _contact.dispose();
     super.dispose();
   }
 
@@ -83,8 +105,8 @@ class _PublicationSectionState extends State<PublicationSection> {
       const SectionTitle('Publiceren voor inwoners'),
       Text(
           'Openbare vergaderingen, agendapunten en stukken komen in een '
-          'openbare lijst van wijzigingen. OpenBesluitvorming leest die en '
-          'toont ze aan inwoners. Concepten, besloten en geheim gaan nooit '
+          'openbare lijst van wijzigingen. De publieke pagina van de gemeente '
+          'en OpenBesluitvorming lezen die. Concepten, besloten en geheim gaan nooit '
           'mee. Wat niet meer openbaar is, wordt daar ingetrokken.',
           style: muted),
       const SizedBox(height: 12),
@@ -129,7 +151,7 @@ class _PublicationSectionState extends State<PublicationSection> {
               if (_url case final url?)
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Adres voor OpenBesluitvorming'),
+                  title: const Text('Adres van de openbare lijst'),
                   subtitle: SelectableText(url),
                   trailing: IconButton(
                       tooltip: 'Kopiëren',
@@ -146,6 +168,35 @@ class _PublicationSectionState extends State<PublicationSection> {
                   'Wijzigingen gaan vanzelf mee zolang de app bij de griffie '
                   'open is.',
                   style: muted),
+              const Divider(height: 32),
+              Text(
+                  'Op de publieke pagina staan ook het logo en de hoofdkleur '
+                  'uit de huisstijl.',
+                  style: muted),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _text,
+                minLines: 2,
+                maxLines: 6,
+                decoration: const InputDecoration(
+                    labelText: 'Tekst voor inwoners',
+                    helperText: 'Staat bovenaan de publieke pagina'),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _contact,
+                keyboardType: TextInputType.emailAddress,
+                decoration: const InputDecoration(
+                    labelText: 'E-mailadres voor vragen',
+                    helperText: 'Zoals griffie@gemeente.nl'),
+              ),
+              const SizedBox(height: 12),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: OutlinedButton(
+                    onPressed: _busy ? null : _savePage,
+                    child: const Text('Pagina opslaan')),
+              ),
             ],
           ]),
         ),

@@ -3,8 +3,9 @@
 Stand van 22 december 2026. Doel: WCAG 2.2 niveau AA (EN 301 549) voor de
 app van raadsleden en griffie, met een WCAG-EM-rapport.
 
-Het openbare deel (inwoners die een vergadering volgen) krijgt een gewone
-HTML-site via OpenBesluitvorming. Dit document gaat over de app zelf.
+Het openbare deel (inwoners die een vergadering volgen) heeft een
+eigen site van gewone HTML, met eigen tests: [publiek/](../publiek/README.md).
+Dit document gaat over de app zelf.
 
 ## Kort
 

@@ -59,6 +59,9 @@ Website: **[openmeeting.eu](https://openmeeting.eu)** · Demo aanvragen: [info@o
 - **Zaaksysteem** (griffie): stukken ophalen uit een zaak en terugzetten, met
   vergadering, agendapunt en besluit, via de ZGW-API's. Geprobeerd met Open Zaak;
   zie [docs/ZAAKSYSTEEM.md](docs/ZAAKSYSTEEM.md).
+- **Publieke pagina** voor inwoners: de openbare vergaderingen, agenda's en
+  stukken op een eenvoudige site in de huisstijl van de gemeente, zonder
+  inloggen. Zie [publiek/README.md](publiek/README.md).
 - **Export**: alles wat openbaar is als tabellen (CSV), JSON of XML.
 - **Kalender**: ook aankondigingen en evenementen, met aan- en afmelden. Een
   bijeenkomst zet je met een agendabestand in je eigen agenda.
@@ -96,8 +99,8 @@ De meeste gemeenten gebruiken een van deze systemen:
 
 OpenMeeting verschilt doordat de broncode open is (EUPL-1.2), de data in open
 standaarden staat en altijd exporteerbaar is, en u kunt beginnen met één
-fractie of commissie naast uw huidige systeem. Webcast, een publieksportaal en
-een volledig griffieproces zijn nog niet af; zie [Nog niet af](#nog-niet-af).
+fractie of commissie naast uw huidige systeem. Webcast en een volledig
+griffieproces zijn nog niet af; zie [Nog niet af](#nog-niet-af).
 
 ## Feedback
 
@@ -238,7 +241,8 @@ daarmee speel je de griffie die een stemming opent en sluit.
 - **Ontologie op de server.** `ontology/openmeeting.json` moet als defaults of
   plugin in Atomic Server geladen worden voordat de lokale node met
   OpenMeeting-eigenschappen naar een server synct.
-- Webcast en een publieksportaal.
+- Webcast. De [publieke pagina](publiek/README.md) voor inwoners toont nog geen
+  besluiten, stemuitslagen en opnames.
 - Wie pas na het geheim maken van een vergadering of stuk een account koppelt,
   ziet het niet vanzelf; de griffie stelt de deelnemers dan opnieuw in.
 
