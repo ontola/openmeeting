@@ -6,8 +6,11 @@ import 'agenda_item_screen.dart';
 import 'common.dart';
 import 'editor/doc_editor.dart';
 import 'manage.dart';
+import 'my_notes.dart';
 import 'remarks.dart';
 import 'role.dart';
+import 'saved_docs.dart';
+import 'side_bar.dart';
 import 'theme.dart';
 
 /// The caucus's documents: start one from a template, write it together,
@@ -25,7 +28,18 @@ class DraftsScreen extends StatelessWidget {
     final clerk = context.clerk;
     final templates = c.councilTemplates;
     return Scaffold(
-      appBar: AppBar(title: const Text('Documenten')),
+      appBar: AppBar(title: const Text('Documenten'), actions: [
+        IconButton(
+          tooltip: 'Bewaard',
+          icon: const Icon(Icons.bookmarks_outlined),
+          onPressed: () => Navigator.of(context).push(SavedDocsScreen.route()),
+        ),
+        IconButton(
+          tooltip: 'Mijn aantekeningen',
+          icon: const Icon(Icons.border_color_outlined),
+          onPressed: () => Navigator.of(context).push(MyNotesScreen.route()),
+        ),
+      ]),
       floatingActionButton: FloatingActionButton.extended(
         // Another tab has its own button in the same IndexedStack.
         heroTag: 'new-draft',
@@ -135,7 +149,7 @@ class DraftRow extends StatelessWidget {
                 : docKindLabel(draft.kind)),
             if (item != null)
               Text('bij ${item.name}',
-                  maxLines: 1, overflow: TextOverflow.ellipsis),
+                  maxLines: context.lines(1), overflow: TextOverflow.ellipsis),
             if (comments > 0) RemarkCount(comments),
           ]),
       trailing: const Icon(Icons.chevron_right),
@@ -164,8 +178,8 @@ Future<void> startDraft(BuildContext context, {String? item}) async {
       child: ListView(shrinkWrap: true, children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-          child: Text('Nieuw document',
-              style: Theme.of(context).textTheme.titleLarge),
+          child: Heading(Text('Nieuw document',
+              style: Theme.of(context).textTheme.titleLarge)),
         ),
         if (kept.isEmpty)
           for (final t in draftTemplates)
@@ -256,8 +270,8 @@ Future<void> _addTemplate(BuildContext context) async {
       child: ListView(shrinkWrap: true, children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-          child: Text('Sjabloon toevoegen',
-              style: Theme.of(context).textTheme.titleLarge),
+          child: Heading(Text('Sjabloon toevoegen',
+              style: Theme.of(context).textTheme.titleLarge)),
         ),
         for (final t in draftTemplates)
           ListTile(
@@ -285,8 +299,9 @@ class DraftScreen extends StatelessWidget {
   const DraftScreen({super.key, required this.draft});
   final String draft;
 
-  static Route<void> route(String draft) =>
-      MaterialPageRoute(builder: (_) => DraftScreen(draft: draft));
+  static Route<void> route(String draft) => MaterialPageRoute(
+      builder: (_) =>
+          RememberOpened(doc: draft, child: DraftScreen(draft: draft)));
 
   @override
   Widget build(BuildContext context) {
@@ -370,7 +385,7 @@ class DraftScreen extends StatelessWidget {
                   d.filed
                       ? 'Ingediend bij ${item?.name ?? 'de raad'}'
                       : 'Bij ${item!.name}',
-                  maxLines: 1,
+                  maxLines: context.lines(1),
                   overflow: TextOverflow.ellipsis),
               trailing: item == null ? null : const Icon(Icons.chevron_right),
               onTap: item == null
@@ -421,17 +436,17 @@ Future<String?> pickAgendaItem(BuildContext context) {
       builder: (context, scroll) => ListView(controller: scroll, children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-          child: Text('Kies een agendapunt',
-              style: Theme.of(context).textTheme.titleLarge),
+          child: Heading(Text('Kies een agendapunt',
+              style: Theme.of(context).textTheme.titleLarge)),
         ),
         if (meetings.isEmpty)
           const ListTile(title: Text('Geen vergaderingen in de komende tijd.')),
         for (final m in meetings) ...[
           ListTile(
             dense: true,
-            title: Text(m.name,
+            title: Heading(Text(m.name,
                 style: TextStyle(
-                    color: context.om.muted, fontWeight: FontWeight.w700)),
+                    color: context.om.muted, fontWeight: FontWeight.w700))),
           ),
           for (final i in c.agenda(m.subject))
             ListTile(

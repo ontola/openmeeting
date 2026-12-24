@@ -51,6 +51,28 @@ void main() {
             'bibliobus', const SearchFilter(types: {SearchType.stuk})),
         isEmpty);
 
+    // By speaker, party and agenda item, also together.
+    final turns = rec.speakers;
+    final who = turns.first;
+    final party = c.member(who.member)!.party;
+    final said = c.searchMoments(who.name);
+    expect(said, hasLength(turns.where((s) => s.name == who.name).length));
+    expect(said.first.speaker!.name, who.name);
+    expect(c.searchMoments(party), isNotEmpty);
+    final title = rec.chapterAt(who.start)!.title;
+    final both = c.searchMoments('"${who.name}" "$title"');
+    expect(both.first.speaker!.name, who.name);
+    expect(both.first.chapter!.title, title);
+    final item = c.searchMoments('"$title"');
+    expect(item.single.speaker, isNull);
+    expect(item.single.start, rec.chapterAt(who.start)!.start);
+    // The meeting alone is not every chapter of it.
+    expect(c.searchMoments(m.name), isEmpty);
+    expect(
+        c.searchMoments(who.name,
+            SearchFilter(from: m.startsAt.add(const Duration(days: 2)))),
+        isEmpty);
+
     // ORI export carries it, chapters pointing at the agenda items.
     final ori = Ori.meeting(c, m);
     final recs = ori['recordings'] as List;

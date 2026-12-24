@@ -4,14 +4,19 @@ import 'package:atomic_sync/atomic_sync.dart' show PdfSpot;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart' show SemanticsBinding;
+import 'package:flutter/services.dart';
 import 'package:pdfrx/pdfrx.dart';
 import 'package:perfect_freehand/perfect_freehand.dart';
 
 import '../data/annotations.dart';
+import '../data/council.dart';
 import '../data/models.dart';
 import 'app.dart';
+import 'audience.dart';
 import 'common.dart';
 import 'remarks.dart';
+import 'save_pdf.dart';
 import 'theme.dart';
 
 /// Where the PDF of [doc] is: the uploaded File, its original URL, or for a
@@ -32,6 +37,7 @@ PdfSource? pdfSourceOf(BuildContext context, Doc doc) {
   }
   return PdfSource.asset(switch (doc.kind) {
     DocKind.voorstel ||
+    DocKind.initiatiefvoorstel ||
     DocKind.besluitvormingsstuk =>
       'assets/stukken/raadsvoorstel.pdf',
     DocKind.motie || DocKind.amendement => 'assets/stukken/motie.pdf',
@@ -162,7 +168,16 @@ class PdfScreen extends StatefulWidget {
       this.panel,
       this.panelBadge = false,
       this.focus,
+      this.page = 1,
+      this.version,
       this.actions = const []});
+
+  /// An earlier file of the document, to read with what was written on it;
+  /// null for the one there now.
+  final String? version;
+
+  /// The page it opens at.
+  final int page;
 
   /// A comment marked when the screen opens, in the panel on a wide screen.
   final String? focus;
@@ -179,6 +194,10 @@ class PdfScreen extends StatefulWidget {
   static Route<void> route(String doc, PdfSource source) =>
       MaterialPageRoute(builder: (_) => PdfScreen(doc: doc, source: source));
 
+  static Route<void> versionRoute(String doc, String file) => MaterialPageRoute(
+      builder: (_) =>
+          PdfScreen(doc: doc, source: PdfSource.file(file), version: file));
+
   @override
   State<PdfScreen> createState() => _PdfScreenState();
 }
@@ -186,8 +205,22 @@ class PdfScreen extends StatefulWidget {
 class _PdfScreenState extends State<PdfScreen> {
   final _controller = PdfViewerController();
   InkTool _tool = InkTool.lezen;
-  bool _shared = false;
-  bool _showCaucus = true;
+  Audience _picked = Audience.prive;
+
+  /// Who new annotations are for: as picked, while the document allows it.
+  Audience get _to =>
+      context.council.strokeAudiences(widget.doc).contains(_picked)
+          ? _picked
+          : Audience.prive;
+
+  /// The layers I may have strokes in.
+  Set<Audience> get _myLayers => {
+        Audience.prive,
+        ...context.council.strokeAudiences(widget.doc),
+        for (final a in context.council.annotations(widget.doc))
+          if (a.author == context.council.drives.me) a.to,
+      };
+  bool _showOthers = true;
   int _pen = 0;
   int _marker = 0;
   bool _stylusSeen = false;
@@ -200,23 +233,25 @@ class _PdfScreenState extends State<PdfScreen> {
   final _active = ValueNotifier<(int, CanvasStroke)?>(null);
 
   /// Strokes erased while the eraser is down, applied when it lifts.
-  final _erasing = ValueNotifier<Set<(int, bool, int)>>({});
+  final _erasing = ValueNotifier<Set<(int, Audience, int)>>({});
 
-  /// My strokes as last written, per (page, shared), so a new stroke shows
+  /// My strokes as last written, per page and layer, so a new stroke shows
   /// at once, before its commit comes back.
-  final _mine = <(int, bool), List<CanvasStroke>>{};
+  final _mine = <(int, Audience), List<CanvasStroke>>{};
 
   /// Undo and redo: the page, layer and canvas of each edit, in order. The
   /// edits themselves are undone by Atomic (the canvas' Loro history), so
   /// another device's strokes in between stay.
-  final _undo = <(int, bool, String)>[];
-  final _redo = <(int, bool, String)>[];
+  final _undo = <(int, Audience, String)>[];
+  final _redo = <(int, Audience, String)>[];
 
   /// Edits per layer still being saved; [_mine] shows them meanwhile.
-  final _saving = <(int, bool), int>{};
+  final _saving = <(int, Audience), int>{};
 
   static const _pens = [0xFF1F3A93, 0xFFC0392B, 0xFF1E7B4B, 0xFF222222];
   static const _markers = [0x66FFE600, 0x6650E3A0, 0x66FF7EB6, 0x6661C6FF];
+  static const _penNames = ['Blauw', 'Rood', 'Groen', 'Zwart'];
+  static const _markerNames = ['Geel', 'Groen', 'Roze', 'Lichtblauw'];
 
   @override
   void dispose() {
@@ -227,27 +262,137 @@ class _PdfScreenState extends State<PdfScreen> {
 
   bool get _drawing => _tool != InkTool.lezen;
 
-  bool _caucusAnnotated(BuildContext context) {
-    final c = context.council;
-    return c.annotations(widget.doc).any(
-        (a) => a.shared && a.author != c.drives.me && a.strokes.isNotEmpty);
+  /// What was written on earlier versions, with its place on this one, and
+  /// what that was found for.
+  CarriedMarks? _marks;
+  Object? _marksFor;
+  bool _carrying = false;
+
+  /// The versions whose lost annotations were waved away, while the app runs.
+  static final _seen = <String>{};
+
+  void _findMarks(Council c, Doc? d) {
+    if (d == null || widget.version != null) return;
+    final key = !c.hasOldMarks(d)
+        ? d.file
+        : Object.hashAll([
+            d.file,
+            for (final a in c.annotations(d.subject))
+              if (c.versionOf(d, a) != d.file) ...[a.subject, a.strokes.length],
+            for (final r in c.remarks(d.subject))
+              if (c.isOnOldVersion(d, r)) r.id,
+          ]);
+    if (key == _marksFor) return;
+    _marksFor = key;
+    unawaited(c.carriedMarks(d).then((marks) async {
+      if (!mounted || _marksFor != key) return;
+      if (marks != null) {
+        setState(() => _marks = marks);
+        return;
+      }
+      // A version is still on its way from another device.
+      await Future<void>.delayed(const Duration(seconds: 5));
+      if (mounted && _marksFor == key) setState(() => _marksFor = null);
+    }));
   }
 
-  List<CanvasStroke> _myStrokes(int page, bool shared) =>
-      _mine[(page, shared)] ??
-      context.council
-          .myAnnotations(widget.doc, page, shared: shared)
-          ?.strokes ??
+  /// Where [r] is on the version shown; null when it has no place there.
+  PdfSpot? _spotOf(Remark r) {
+    final c = context.council;
+    final d = c.doc(widget.doc);
+    if (r.spot == null || d == null) return r.spot;
+    if (widget.version case final version?) {
+      return c.versionOfRemark(d, r) == version ? r.spot : null;
+    }
+    return c.isOnOldVersion(d, r) ? _marks?.spots[r.id] : r.spot;
+  }
+
+  void _openVersion(String file) =>
+      Navigator.of(context).push(PdfScreen.versionRoute(widget.doc, file));
+
+  Future<void> _carryOver(Doc d, CarriedMarks marks) async {
+    setState(() => _carrying = true);
+    final c = context.council;
+    final messenger = ScaffoldMessenger.of(context);
+    await act(context, () async {
+      final n = await c.carryOver(d, marks);
+      messenger.showSnackBar(SnackBar(
+          content: Text(n == 1
+              ? '1 aantekening staat nu op deze versie.'
+              : '$n aantekeningen staan nu op deze versie.')));
+    });
+    if (mounted) setState(() => _carrying = false);
+  }
+
+  /// Offers to bring my annotations along to a new version, and leads to the
+  /// ones that have no place on it.
+  Widget? _versionBar(BuildContext context, Doc? d) {
+    final marks = _marks;
+    if (d == null || marks == null || widget.version != null) return null;
+    final c = context.council;
+    final om = context.om;
+    final allowed = {Audience.prive, ...c.strokeAudiences(d.subject)};
+    final can = marks.mine.where((m) => allowed.contains(m.$1.to)).length;
+    final lost = marks.lost.values.fold(0, (a, b) => a + b);
+    final old = marks.lost.keys.firstOrNull;
+    if (can == 0 && (old == null || _seen.contains(d.file))) return null;
+    String count(int n) => n == 1 ? '1 aantekening' : '$n aantekeningen';
+    return Material(
+      color: om.card,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+        child: Wrap(
+            spacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Semantics(
+                liveRegion: true,
+                child: Text([
+                  if (can > 0)
+                    'Dit is een nieuwe versie. ${count(can)} van jou '
+                        '${can == 1 ? 'kan' : 'kunnen'} mee.',
+                  if (lost > 0)
+                    '${count(lost)} ${lost == 1 ? 'blijft' : 'blijven'} op de '
+                        'vorige versie, omdat de tekst is veranderd.',
+                ].join(' ')),
+              ),
+              if (can > 0)
+                TextButton(
+                    onPressed: _carrying ? null : () => _carryOver(d, marks),
+                    child: const Text('Meenemen')),
+              if (old != null)
+                TextButton(
+                    onPressed: () => _openVersion(old),
+                    child: const Text('Vorige versie')),
+              if (can == 0)
+                TextButton(
+                    onPressed: () => setState(() => _seen.add(d.file!)),
+                    child: const Text('Sluiten')),
+            ]),
+      ),
+    );
+  }
+
+  bool _othersAnnotated(BuildContext context) {
+    final c = context.council;
+    return (_marks?.others.isNotEmpty ?? false) ||
+        c.annotationsOn(widget.doc).any(
+            (a) => a.shared && a.author != c.drives.me && a.strokes.isNotEmpty);
+  }
+
+  List<CanvasStroke> _myStrokes(int page, Audience to) =>
+      _mine[(page, to)] ??
+      context.council.myAnnotations(widget.doc, page, to: to)?.strokes ??
       const [];
 
-  /// Edits my strokes on [page]'s layer ([shared] or personal) as one undo
+  /// Edits my strokes on [page]'s layer for [to] as one undo
   /// step: [replace] by index, then [delete] by index, then [add].
-  Future<void> _edit(int page, bool shared,
+  Future<void> _edit(int page, Audience to,
       {Map<int, CanvasStroke> replace = const {},
       List<int> delete = const [],
       List<CanvasStroke> add = const []}) async {
-    final key = (page, shared);
-    final next = [..._myStrokes(page, shared)];
+    final key = (page, to);
+    final next = [..._myStrokes(page, to)];
     replace.forEach((i, s) => next[i] = s);
     final gone = {...delete}.toList()..sort();
     for (final i in gone.reversed) {
@@ -260,9 +405,9 @@ class _PdfScreenState extends State<PdfScreen> {
     final messenger = ScaffoldMessenger.of(context);
     try {
       final canvas = await council.editStrokes(widget.doc, page,
-          shared: shared, replace: replace, delete: gone, add: add);
+          to: to, replace: replace, delete: gone, add: add);
       if (canvas != null) {
-        _undo.add((page, shared, canvas));
+        _undo.add((page, to, canvas));
         _redo.clear();
       }
     } catch (e) {
@@ -274,7 +419,7 @@ class _PdfScreenState extends State<PdfScreen> {
 
   /// Once a layer's edits are saved, show what the store has (with any
   /// strokes from my other device) instead of the local guess.
-  void _settle((int, bool) key) {
+  void _settle((int, Audience) key) {
     final left = (_saving[key] ?? 1) - 1;
     if (left > 0) {
       _saving[key] = left;
@@ -289,8 +434,8 @@ class _PdfScreenState extends State<PdfScreen> {
   Future<void> _step({required bool undo}) async {
     final from = undo ? _undo : _redo;
     if (from.isEmpty || _busy) return;
-    final (page, shared, canvas) = from.removeLast();
-    final key = (page, shared);
+    final (page, to, canvas) = from.removeLast();
+    final key = (page, to);
     _saving[key] = 1;
     setState(() {});
     final council = context.council;
@@ -298,7 +443,7 @@ class _PdfScreenState extends State<PdfScreen> {
       final done = undo
           ? await council.undoStrokes(canvas)
           : await council.redoStrokes(canvas);
-      if (done) (undo ? _redo : _undo).add((page, shared, canvas));
+      if (done) (undo ? _redo : _undo).add((page, to, canvas));
     } finally {
       _settle(key);
     }
@@ -310,6 +455,11 @@ class _PdfScreenState extends State<PdfScreen> {
     if (!_controller.isReady) return;
     _controller.value = Matrix4.translationValues(delta.dx, delta.dy, 0)
       ..multiply(_controller.value);
+  }
+
+  void _zoom({required bool up}) {
+    if (!_controller.isReady) return;
+    unawaited(up ? _controller.zoomUp() : _controller.zoomDown());
   }
 
   // Pointer handling on a page, in page points.
@@ -370,30 +520,29 @@ class _PdfScreenState extends State<PdfScreen> {
       final path = stroke.path.length == 1
           ? [stroke.path.first, stroke.path.first + const Offset(0.1, 0.1)]
           : stroke.path;
-      _edit(page, _shared, add: [
+      _edit(page, _to, add: [
         CanvasStroke(color: stroke.color, width: stroke.width, path: path),
       ]);
     }
     final erased = _erasing.value;
     if (erased.isNotEmpty) {
       _erasing.value = {};
-      final byLayer = <(int, bool), Set<int>>{};
-      for (final (page, shared, i) in erased) {
-        (byLayer[(page, shared)] ??= {}).add(i);
+      final byLayer = <(int, Audience), Set<int>>{};
+      for (final (page, to, i) in erased) {
+        (byLayer[(page, to)] ??= {}).add(i);
       }
-      for (final MapEntry(key: (page, shared), value: gone)
-          in byLayer.entries) {
-        _edit(page, shared, delete: gone.toList());
+      for (final MapEntry(key: (page, to), value: gone) in byLayer.entries) {
+        _edit(page, to, delete: gone.toList());
       }
     }
   }
 
-  /// Marks my strokes under [at] on [page] (both layers) as erased.
+  /// Marks my strokes under [at] on [page] (every layer) as erased.
   void _erase(int page, Offset at) {
     final hit = {..._erasing.value};
-    for (final shared in [false, true]) {
-      for (final (i, s) in _myStrokes(page, shared).indexed) {
-        if (s.hits(at, 3)) hit.add((page, shared, i));
+    for (final to in _myLayers) {
+      for (final (i, s) in _myStrokes(page, to).indexed) {
+        if (s.hits(at, 3)) hit.add((page, to, i));
       }
     }
     if (hit.length != _erasing.value.length) _erasing.value = hit;
@@ -403,18 +552,24 @@ class _PdfScreenState extends State<PdfScreen> {
   /// other, privé or for the caucus as the toolbar says.
   Future<void> _addNote(int page, Offset at) async {
     final c = context.council;
-    final options = c.channelsFor(widget.doc);
-    final start = _shared ? c.defaultChannel(widget.doc) : Channel.prive;
-    final picked = await showDialog<(String, Channel)>(
+    final picked = await showDialog<(String, Audience)>(
       context: context,
-      builder: (_) => _PlaceRemarkDialog(options: options, initial: start),
+      builder: (_) =>
+          _PlaceRemarkDialog(options: c.audiencesFor(widget.doc), initial: _to),
     );
     if (picked == null || !mounted) return;
-    final (text, channel) = picked;
+    final (text, to) = picked;
     await act(
         context,
         () => c.postRemark(widget.doc, text,
-            channel: channel, spot: PdfSpot(page, at.dx, at.dy)));
+            to: to, spot: PdfSpot(page, at.dx, at.dy)));
+  }
+
+  /// A comment on the page in view without pointing at a spot, for who works
+  /// with a keyboard or a screen reader (WCAG 2.1.1): at the top left.
+  Future<void> _addNoteOnPage() async {
+    if (!_controller.isReady) return;
+    await _addNote(_controller.pageNumber ?? 1, const Offset(40, 60));
   }
 
   /// The comment of a pin on the PDF: beside it on a wide screen, else in
@@ -439,7 +594,18 @@ class _PdfScreenState extends State<PdfScreen> {
 
   /// Shows the spot of a comment placed on the PDF, its pin marked.
   void _goToSpot(Remark r) {
-    final spot = r.spot;
+    final spot = _spotOf(r);
+    if (spot == null && r.spot != null) {
+      final d = context.council.doc(widget.doc);
+      final file = d == null ? null : context.council.versionOfRemark(d, r);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: const Text('Deze plek staat alleen in een andere versie.'),
+          action: file == null || widget.version != null
+              ? null
+              : SnackBarAction(
+                  label: 'Vorige versie',
+                  onPressed: () => _openVersion(file))));
+    }
     if (spot == null || !_controller.isReady) return;
     setState(() => _focus = r.id);
     final c = _controller;
@@ -455,7 +621,7 @@ class _PdfScreenState extends State<PdfScreen> {
         duration: const Duration(milliseconds: 300));
   }
 
-  Future<void> _openNote(int page, bool shared, int index, CanvasStroke note,
+  Future<void> _openNote(int page, Audience to, int index, CanvasStroke note,
       {required bool mine, required String author}) async {
     if (!mine) {
       await showDialog<void>(
@@ -473,15 +639,15 @@ class _PdfScreenState extends State<PdfScreen> {
       return;
     }
     final text = await _noteDialog(context,
-        title: shared ? 'Notitie (fractie)' : 'Notitie (privé)',
+        title: 'Notitie (${context.council.audienceInline(to)})',
         initial: note.text,
         canDelete: true);
     if (text == null) return;
-    if (index >= _myStrokes(page, shared).length) return;
+    if (index >= _myStrokes(page, to).length) return;
     if (text.isEmpty) {
-      _edit(page, shared, delete: [index]);
+      _edit(page, to, delete: [index]);
     } else {
-      _edit(page, shared, replace: {
+      _edit(page, to, replace: {
         index: CanvasStroke.note(note.path.first, text, color: note.color)
       });
     }
@@ -492,8 +658,12 @@ class _PdfScreenState extends State<PdfScreen> {
     final c = context.council;
     final om = context.om;
     final d = c.doc(widget.doc);
+    _findMarks(c, d);
+    final old = widget.version != null;
     final params = PdfViewerParams(
       backgroundColor: om.line,
+      // The last page too opens at its top, where the reading starts.
+      pageAnchorEnd: PdfPageAnchor.top,
       // Flat pages on the grey: no drop shadow.
       pageDropShadow: null,
       // Flinging keeps its momentum, as in any list on the platform.
@@ -514,39 +684,65 @@ class _PdfScreenState extends State<PdfScreen> {
       ],
     );
     final viewer = switch (widget.source) {
-      _UriSource(:final uri) =>
-        PdfViewer.uri(uri, controller: _controller, params: params),
-      _AssetSource(:final name) =>
-        PdfViewer.asset(name, controller: _controller, params: params),
+      _UriSource(:final uri) => PdfViewer.uri(uri,
+          initialPageNumber: widget.page,
+          controller: _controller,
+          params: params),
+      _AssetSource(:final name) => PdfViewer.asset(name,
+          initialPageNumber: widget.page,
+          controller: _controller,
+          params: params),
       _FileSource(:final subject) => FileBytes(
           file: subject,
           waiting: const Center(
               child:
                   Text('Het bestand komt nog binnen van je andere apparaat…')),
           builder: (context, bytes) => PdfViewer.data(bytes,
-              sourceName: subject, controller: _controller, params: params),
+              sourceName: subject,
+              initialPageNumber: widget.page,
+              controller: _controller,
+              params: params),
         ),
     };
     final panel = widget.panel;
     final wide = MediaQuery.sizeOf(context).width >= 900;
-    final reader = Stack(children: [
+    final pages = Stack(children: [
       Positioned.fill(child: viewer),
-      Positioned(
-        left: 8,
-        right: 8,
-        // Above the system's navigation bar or gesture area.
-        bottom: 12 + MediaQuery.viewPaddingOf(context).bottom,
-        child: Center(child: _toolbar(context)),
-      ),
+      if (!old)
+        Positioned(
+          left: 8,
+          right: 8,
+          // Above the system's navigation bar or gesture area.
+          bottom: 12 + MediaQuery.viewPaddingOf(context).bottom,
+          child: Center(child: _toolbar(context)),
+        ),
+    ]);
+    // Always a column, so the PDF keeps its place when the bar goes.
+    final reader = Column(children: [
+      SizedBox(
+          width: double.infinity,
+          child: _versionBar(context, d) ?? const SizedBox.shrink()),
+      Expanded(child: pages),
     ]);
     return Scaffold(
       appBar: AppBar(
-        title: Text(d?.name ?? 'Stuk',
+        title: Text('${old ? 'Vorige versie: ' : ''}${d?.name ?? 'Stuk'}',
             maxLines: 1, overflow: TextOverflow.ellipsis),
         actions: [
           // Beside the PDF the panel holds the comments too.
-          if (d != null && !(panel != null && wide && _panelOpen))
+          if (d != null && !old && !(panel != null && wide && _panelOpen))
             RemarksButton(about: d.subject, title: d.name, onSpot: _goToSpot),
+          if (!old && canSavePdf(c, widget.doc))
+            IconButton(
+              tooltip: 'Opslaan als PDF',
+              icon: const Icon(Icons.download_outlined),
+              onPressed: () => showSavePdf(context, widget.doc, () {
+                if (!_controller.isReady) {
+                  throw StateError('het stuk is nog niet geladen');
+                }
+                return _controller.document.encodePdf(removeSecurity: true);
+              }, carried: _marks),
+            ),
           if (panel != null)
             IconButton(
               tooltip: 'Over dit stuk en de stemming',
@@ -599,6 +795,7 @@ class _PdfScreenState extends State<PdfScreen> {
   }
 
   Widget _toolbar(BuildContext context) {
+    final c = context.council;
     final om = context.om;
     final narrow = MediaQuery.sizeOf(context).width < 520;
     Widget tool(InkTool t, IconData icon, String label) {
@@ -615,19 +812,34 @@ class _PdfScreenState extends State<PdfScreen> {
       );
     }
 
-    Widget swatch(int color, bool on, VoidCallback tap) => InkWell(
-          onTap: tap,
-          customBorder: const CircleBorder(),
-          child: Container(
-            width: 26,
-            height: 26,
-            margin: const EdgeInsets.symmetric(horizontal: 3),
-            decoration: BoxDecoration(
-              color: Color(color | 0xFF000000)
-                  .withValues(alpha: (color >>> 24) == 0xFF ? 1 : 0.75),
-              shape: BoxShape.circle,
-              border: Border.all(
-                  color: on ? om.ink : Colors.transparent, width: 2.5),
+    Widget swatch(int color, String name, bool on, VoidCallback tap) =>
+        Semantics(
+          button: true,
+          inMutuallyExclusiveGroup: true,
+          selected: on,
+          label: name,
+          child: Tooltip(
+            message: name,
+            excludeFromSemantics: true,
+            child: InkWell(
+              onTap: tap,
+              customBorder: const CircleBorder(),
+              child: SizedBox.square(
+                dimension: 48,
+                child: Center(
+                  child: Container(
+                    width: on ? 34 : 26,
+                    height: on ? 34 : 26,
+                    decoration: BoxDecoration(
+                      color: Color(color | 0xFF000000)
+                          .withValues(alpha: (color >>> 24) == 0xFF ? 1 : 0.75),
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                          color: on ? om.ink : om.edge, width: on ? 3 : 1),
+                    ),
+                  ),
+                ),
+              ),
             ),
           ),
         );
@@ -662,55 +874,76 @@ class _PdfScreenState extends State<PdfScreen> {
                   _redo.isEmpty || _busy ? null : () => _step(undo: false),
             ),
             const SizedBox(width: 8),
-            // Where new annotations go: one icon, the two choices in a menu.
-            PopupMenuButton<bool>(
-              tooltip: _shared
-                  ? 'Annoteren voor de fractie'
-                  : 'Annoteren voor jezelf (privé)',
-              initialValue: _shared,
-              onSelected: (v) => setState(() => _shared = v),
-              itemBuilder: (context) => const [
-                CheckedPopupMenuItem(
-                  value: false,
-                  child: ListTile(
-                    leading: Icon(Icons.lock_outline),
-                    title: Text('Privé'),
-                    subtitle: Text('Alleen jij ziet ze'),
+            // Where new annotations go: one icon, the choices in a menu.
+            PopupMenuButton<Audience?>(
+              tooltip: _to == Audience.prive
+                  ? 'Annoteren voor jezelf (privé)'
+                  : 'Annoteren voor ${_to == Audience.fractie ? 'de fractie' : c.audienceLabel(_to)}',
+              initialValue: _to,
+              onSelected: (to) {
+                if (to != null) setState(() => _picked = to);
+              },
+              itemBuilder: (context) => [
+                for (final to in [
+                  Audience.prive,
+                  for (final to in c.strokeAudiences(widget.doc))
+                    if (to != Audience.prive) to
+                ])
+                  CheckedPopupMenuItem(
+                    value: to,
+                    child: ListTile(
+                      leading: Icon(channelIcon(to.channel)),
+                      title: Text(c.audienceLabel(to)),
+                      subtitle: Text(audienceHint(c, to)),
+                    ),
                   ),
-                ),
-                CheckedPopupMenuItem(
-                  value: true,
-                  child: ListTile(
-                    leading: Icon(Icons.groups_outlined),
-                    title: Text('Fractie'),
-                    subtitle: Text('Je fractiegenoten zien ze'),
+                if (c.canShareWithPeople(widget.doc))
+                  PopupMenuItem(
+                    onTap: () async {
+                      final to = await pickPeople(this.context, widget.doc);
+                      if (to != null && mounted) setState(() => _picked = to);
+                    },
+                    child: const ListTile(
+                      leading: Icon(Icons.add),
+                      title: Text('Personen kiezen'),
+                    ),
                   ),
-                ),
               ],
-              child: Padding(
-                padding: const EdgeInsets.all(8),
-                child: Icon(
-                    _shared ? Icons.groups_outlined : Icons.lock_outline,
-                    color: om.seal),
+              child: Semantics(
+                button: true,
+                child: SizedBox.square(
+                  dimension: 48,
+                  child: Icon(channelIcon(_to.channel), color: om.seal),
+                ),
               ),
             ),
-            // Only when fellow caucus members annotated this document.
-            if (_caucusAnnotated(context)) ...[
+            // Without them zooming takes two fingers (WCAG 2.5.1).
+            IconButton(
+              tooltip: 'Uitzoomen',
+              icon: const Icon(Icons.zoom_out),
+              onPressed: () => _zoom(up: false),
+            ),
+            IconButton(
+              tooltip: 'Inzoomen',
+              icon: const Icon(Icons.zoom_in),
+              onPressed: () => _zoom(up: true),
+            ),
+            // Only when others annotated this document.
+            if (_othersAnnotated(context)) ...[
               const SizedBox(width: 4),
               FilterChip(
-                tooltip: _showCaucus
-                    ? 'Annotaties van de fractie verbergen'
-                    : 'Annotaties van de fractie tonen',
+                tooltip: _showOthers
+                    ? 'Annotaties van anderen verbergen'
+                    : 'Annotaties van anderen tonen',
                 avatar: Icon(
-                    _showCaucus
+                    _showOthers
                         ? Icons.visibility_outlined
                         : Icons.visibility_off_outlined,
                     size: 16),
-                label: Text(narrow ? 'Fractie' : 'Fractie tonen'),
-                selected: _showCaucus,
+                label: Text(narrow ? 'Anderen' : 'Anderen tonen'),
+                selected: _showOthers,
                 showCheckmark: false,
-                visualDensity: VisualDensity.compact,
-                onSelected: (on) => setState(() => _showCaucus = on),
+                onSelected: (on) => setState(() => _showOthers = on),
               ),
             ],
           ]),
@@ -720,7 +953,7 @@ class _PdfScreenState extends State<PdfScreen> {
     return Column(mainAxisSize: MainAxisSize.min, children: [
       // The colours sit above the tools, so the tools never move.
       Visibility(
-        visible: colours,
+        visible: colours || _tool == InkTool.notitie,
         maintainSize: true,
         maintainAnimation: true,
         maintainState: true,
@@ -729,21 +962,31 @@ class _PdfScreenState extends State<PdfScreen> {
           color: om.card,
           borderRadius: BorderRadius.circular(20),
           child: Padding(
-            padding: const EdgeInsets.all(6),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              for (final (i, col)
-                  in (_tool == InkTool.markeer ? _markers : _pens).indexed)
-                swatch(
-                    col,
-                    i == (_tool == InkTool.markeer ? _marker : _pen),
-                    () => setState(() {
-                          if (_tool == InkTool.markeer) {
-                            _marker = i;
-                          } else {
-                            _pen = i;
-                          }
-                        })),
-            ]),
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: _tool == InkTool.notitie
+                ? TextButton.icon(
+                    onPressed: _addNoteOnPage,
+                    icon: const Icon(Icons.vertical_align_top),
+                    label: const Text('Tik op een plek, of kies deze pagina'),
+                  )
+                : Row(mainAxisSize: MainAxisSize.min, children: [
+                    for (final (i, col)
+                        in (_tool == InkTool.markeer ? _markers : _pens)
+                            .indexed)
+                      swatch(
+                          col,
+                          (_tool == InkTool.markeer
+                              ? _markerNames
+                              : _penNames)[i],
+                          i == (_tool == InkTool.markeer ? _marker : _pen),
+                          () => setState(() {
+                                if (_tool == InkTool.markeer) {
+                                  _marker = i;
+                                } else {
+                                  _pen = i;
+                                }
+                              })),
+                  ]),
           ),
         ),
       ),
@@ -789,6 +1032,11 @@ class _PageScrollerState extends State<_PageScroller> {
     _scheduleHide();
   }
 
+  /// With a screen reader or while it has focus the button stays: neither
+  /// scrolls the document to bring it back.
+  bool get _stays => _focused || SemanticsBinding.instance.semanticsEnabled;
+  bool _focused = false;
+
   void _scheduleHide() {
     _hide?.cancel();
     if (_held) return;
@@ -813,7 +1061,8 @@ class _PageScrollerState extends State<_PageScroller> {
             controller: field,
             autofocus: true,
             keyboardType: TextInputType.number,
-            decoration: InputDecoration(suffixText: 'van ${c.pageCount}'),
+            decoration: InputDecoration(
+                labelText: 'Pagina', suffixText: 'van ${c.pageCount}'),
             onSubmitted: (_) => done(),
           ),
           actions: [
@@ -837,37 +1086,42 @@ class _PageScrollerState extends State<_PageScroller> {
   @override
   Widget build(BuildContext context) {
     final c = widget.controller;
+    final shown = _shown || _stays;
     return IgnorePointer(
-      ignoring: !_shown,
+      ignoring: !shown,
       child: AnimatedOpacity(
-        opacity: _shown ? 1 : 0,
+        opacity: shown ? 1 : 0,
         duration: const Duration(milliseconds: 250),
         child: Stack(children: [
           if (c.isReady)
             PdfViewerScrollThumb(
               controller: c,
               orientation: ScrollbarOrientation.right,
-              thumbSize: const Size(76, 36),
+              thumbSize: Size(76 * context.textScale, 36 * context.textScale),
               margin: 6,
               thumbBuilder: (context, size, page, controller) => Semantics(
                 button: true,
-                label: 'Pagina ${page ?? 1} van ${controller.pageCount}',
-                child: GestureDetector(
-                  onTap: () => _pick(context),
-                  child: Container(
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: const Color(0xDD202020),
-                      borderRadius: BorderRadius.circular(18),
-                      boxShadow: const [
-                        BoxShadow(color: Colors.black26, blurRadius: 6)
-                      ],
+                label: 'Pagina ${page ?? 1} van ${controller.pageCount}, '
+                    'kies een pagina',
+                excludeSemantics: true,
+                onTap: () => _pick(context),
+                child: Material(
+                  color: const Color(0xDD202020),
+                  borderRadius: BorderRadius.circular(18),
+                  elevation: 3,
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () => _pick(context),
+                    onFocusChange: (on) => setState(() => _focused = on),
+                    child: Center(
+                      child: FittedBox(
+                        child: Text('${page ?? 1} / ${controller.pageCount}',
+                            style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w600,
+                                fontFeatures: [FontFeature.tabularFigures()])),
+                      ),
                     ),
-                    child: Text('${page ?? 1} / ${controller.pageCount}',
-                        style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w600,
-                            fontFeatures: [FontFeature.tabularFigures()])),
                   ),
                 ),
               ),
@@ -904,7 +1158,8 @@ class _SidePanel extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
           child: Row(children: [
-            Text('Reacties', style: Theme.of(context).textTheme.titleMedium),
+            Heading(Text('Reacties',
+                style: Theme.of(context).textTheme.titleMedium)),
             const SizedBox(width: 8),
             if (n > 0) RemarkCount(n),
           ]),
@@ -919,9 +1174,9 @@ class _SidePanel extends StatelessWidget {
 
 class _Layer {
   const _Layer(this.strokes,
-      {required this.shared, required this.mine, required this.author});
+      {required this.to, required this.mine, required this.author});
   final List<CanvasStroke> strokes;
-  final bool shared;
+  final Audience to;
   final bool mine;
   final String author;
 }
@@ -939,17 +1194,25 @@ class _PageInk extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.council;
+    final version = state.widget.version;
+    _Layer read(Annotations a, List<CanvasStroke> strokes) => _Layer(strokes,
+        to: a.to, mine: false, author: c.member(a.author)?.name ?? 'een ander');
     final layers = <_Layer>[
-      for (final shared in [false, true])
-        _Layer(state._myStrokes(page, shared),
-            shared: shared, mine: true, author: c.me.name),
-      if (state._showCaucus)
-        for (final a in c.annotations(state.widget.doc))
+      if (version != null)
+        for (final a in c.annotationsOn(state.widget.doc, version))
+          if (a.page == page) read(a, a.strokes),
+      if (version == null)
+        for (final to in state._myLayers)
+          _Layer(state._myStrokes(page, to),
+              to: to, mine: true, author: c.me.name),
+      if (version == null && state._showOthers) ...[
+        for (final a in c.annotationsOn(state.widget.doc))
           if (a.shared && a.page == page && a.author != c.drives.me)
-            _Layer(a.strokes,
-                shared: true,
-                mine: false,
-                author: c.member(a.author)?.name ?? 'fractielid'),
+            read(a, a.strokes),
+        for (final (a, n, strokes) in state._marks?.others ??
+            const <(Annotations, int, List<CanvasStroke>)>[])
+          if (n == page) read(a, strokes),
+      ],
     ];
     Offset toPage(Offset local) => local / scale;
     return Positioned.fill(
@@ -987,7 +1250,7 @@ class _PageInk extends StatelessWidget {
           ),
           // Comments placed on this page; replies show in their thread.
           for (final r in c.remarks(state.widget.doc))
-            if (r.spot case final spot? when spot.page == page)
+            if (state._spotOf(r) case final spot? when spot.page == page)
               if (r.replyTo == null)
                 Positioned(
                   left: spot.x * scale - 14,
@@ -1000,6 +1263,7 @@ class _PageInk extends StatelessWidget {
                         .length,
                     marked: state._focus == r.id,
                     onTap: () => state._openRemark(r),
+                    onFocus: () => state._goToSpot(r),
                   ),
                 ),
           // Notes from before they were comments (a caucus member's, until
@@ -1012,10 +1276,10 @@ class _PageInk extends StatelessWidget {
                   top: s.path.first.dy * scale - 14,
                   child: _NoteMark(
                     note: s,
-                    shared: l.shared,
+                    to: l.to,
                     mine: l.mine,
                     author: l.author,
-                    onTap: () => state._openNote(page, l.shared, i, s,
+                    onTap: () => state._openNote(page, l.to, i, s,
                         mine: l.mine, author: l.author),
                   ),
                 ),
@@ -1029,8 +1293,8 @@ class _PageInk extends StatelessWidget {
 /// of the document, starting from the toolbar's choice.
 class _PlaceRemarkDialog extends StatefulWidget {
   const _PlaceRemarkDialog({required this.options, required this.initial});
-  final List<Channel> options;
-  final Channel initial;
+  final List<Audience> options;
+  final Audience initial;
 
   @override
   State<_PlaceRemarkDialog> createState() => _PlaceRemarkDialogState();
@@ -1038,7 +1302,7 @@ class _PlaceRemarkDialog extends StatefulWidget {
 
 class _PlaceRemarkDialogState extends State<_PlaceRemarkDialog> {
   final _text = TextEditingController();
-  late Channel _channel = widget.initial;
+  late Audience _to = widget.initial;
 
   @override
   void dispose() {
@@ -1049,11 +1313,12 @@ class _PlaceRemarkDialogState extends State<_PlaceRemarkDialog> {
   void _place() {
     final text = _text.text.trim();
     if (text.isEmpty) return;
-    Navigator.pop(context, (text, _channel));
+    Navigator.pop(context, (text, _to));
   }
 
   @override
   Widget build(BuildContext context) {
+    final c = context.council;
     return AlertDialog(
       title: const Text('Reactie op deze plek'),
       content: SizedBox(
@@ -1063,30 +1328,30 @@ class _PlaceRemarkDialogState extends State<_PlaceRemarkDialog> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Wrap(spacing: 8, runSpacing: 8, children: [
-                for (final ch in widget.options)
+                for (final to in widget.options)
                   ChoiceChip(
-                    avatar: Icon(channelIcon(ch),
-                        size: 16, color: channelInk(context, ch)),
-                    label: Text(ch.label),
-                    showCheckmark: false,
-                    selected: ch == _channel,
-                    onSelected: (_) => setState(() => _channel = ch),
+                    avatar: Icon(channelIcon(to.channel),
+                        size: 16, color: channelInk(context, to.channel)),
+                    label: Text(c.audienceLabel(to)),
+                    selected: to == _to,
+                    onSelected: (_) => setState(() => _to = to),
                   ),
               ]),
               const SizedBox(height: 6),
-              Text(channelHint(_channel),
+              Text(audienceHint(c, _to),
                   style: TextStyle(fontSize: 12, color: context.om.muted)),
               const SizedBox(height: 12),
-              TextField(
-                controller: _text,
-                autofocus: true,
-                minLines: 3,
-                maxLines: 8,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(
-                    hintText: 'Reactie, @ om iemand te noemen',
-                    border: OutlineInputBorder()),
-              ),
+              Named('Reactie',
+                  child: TextField(
+                    controller: _text,
+                    autofocus: true,
+                    minLines: 3,
+                    maxLines: 8,
+                    textCapitalization: TextCapitalization.sentences,
+                    decoration: const InputDecoration(
+                        hintText: 'Reactie, @ om iemand te noemen',
+                        border: OutlineInputBorder()),
+                  )),
             ]),
       ),
       actions: [
@@ -1099,6 +1364,52 @@ class _PlaceRemarkDialogState extends State<_PlaceRemarkDialog> {
   }
 }
 
+/// Something to tap on a page of the PDF. The viewer handles the tap itself
+/// and keeps pointers from [child], and with that also screen readers and the
+/// keyboard: here they get a button with a name.
+class PinButton extends StatelessWidget {
+  const PinButton(
+      {super.key,
+      required this.label,
+      required this.onTap,
+      this.onFocus,
+      required this.child});
+  final String label;
+  final VoidCallback onTap;
+  final VoidCallback? onFocus;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        container: true,
+        button: true,
+        label: label,
+        excludeSemantics: true,
+        onTap: onTap,
+        child: Focus(
+          onFocusChange: (on) {
+            if (on) onFocus?.call();
+          },
+          onKeyEvent: (_, e) {
+            if (e is! KeyDownEvent ||
+                (e.logicalKey != LogicalKeyboardKey.enter &&
+                    e.logicalKey != LogicalKeyboardKey.space)) {
+              return KeyEventResult.ignored;
+            }
+            onTap();
+            return KeyEventResult.handled;
+          },
+          child: PdfOverlayInteractionRegion(
+            onTap: (_) {
+              onTap();
+              return true;
+            },
+            child: child,
+          ),
+        ),
+      );
+}
+
 /// A comment placed on the PDF: a pin in its channel's colour, pointing at
 /// the spot, with the number of comments in its thread.
 class _RemarkPin extends StatelessWidget {
@@ -1106,11 +1417,15 @@ class _RemarkPin extends StatelessWidget {
       {required this.remark,
       required this.replies,
       required this.marked,
-      required this.onTap});
+      required this.onTap,
+      required this.onFocus});
   final Remark remark;
   final int replies;
   final bool marked;
   final VoidCallback onTap;
+
+  /// The keyboard landed here: bring it into view, clear of the toolbar.
+  final VoidCallback onFocus;
 
   @override
   Widget build(BuildContext context) {
@@ -1118,7 +1433,8 @@ class _RemarkPin extends StatelessWidget {
     final ink = channelInk(context, remark.channel);
     final who = remark.mine ? 'Jij' : remark.member?.name ?? 'Onbekend';
     final pin = Tooltip(
-      message: '$who (${remark.channel.label.toLowerCase()}): ${remark.plain}',
+      message:
+          '$who (${context.council.audienceInline(remark.to)}): ${remark.plain}',
       child: Container(
         height: 28,
         constraints: const BoxConstraints(minWidth: 28),
@@ -1148,11 +1464,12 @@ class _RemarkPin extends StatelessWidget {
         ]),
       ),
     );
-    return PdfOverlayInteractionRegion(
-      onTap: (_) {
-        onTap();
-        return true;
-      },
+    return PinButton(
+      label: 'Reactie van ${remark.mine ? 'jou' : who}, '
+          '${context.council.audienceInline(remark.to)}: ${remark.plain}'
+          '${replies > 0 ? ', $replies ${replies == 1 ? 'antwoord' : 'antwoorden'}' : ''}',
+      onTap: onTap,
+      onFocus: onFocus,
       child: pin,
     );
   }
@@ -1161,12 +1478,12 @@ class _RemarkPin extends StatelessWidget {
 class _NoteMark extends StatelessWidget {
   const _NoteMark(
       {required this.note,
-      required this.shared,
+      required this.to,
       required this.mine,
       required this.author,
       required this.onTap});
   final CanvasStroke note;
-  final bool shared;
+  final Audience to;
   final bool mine;
   final String author;
   final VoidCallback onTap;
@@ -1174,7 +1491,8 @@ class _NoteMark extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final mark = Tooltip(
-      message: '${mine ? 'Ik' : author}${shared ? ' (fractie)' : ' (privé)'}: '
+      message:
+          '${mine ? 'Ik' : author}${' (${context.council.audienceInline(to)})'}: '
           '${note.text}',
       child: Container(
         width: 28,
@@ -1183,22 +1501,22 @@ class _NoteMark extends StatelessWidget {
           color: Color(note.color),
           borderRadius: BorderRadius.circular(6),
           border: Border.all(
-              color: shared ? context.om.caucusInk : Colors.black26,
-              width: shared ? 2 : 1),
+              color: to == Audience.prive
+                  ? Colors.black26
+                  : channelInk(context, to.channel),
+              width: to == Audience.prive ? 1 : 2),
           boxShadow: const [
             BoxShadow(
                 color: Colors.black26, blurRadius: 3, offset: Offset(1, 1))
           ],
         ),
-        child: Icon(shared ? Icons.groups : Icons.sticky_note_2,
+        child: Icon(to == Audience.prive ? Icons.sticky_note_2 : Icons.groups,
             size: 16, color: Colors.black87),
       ),
     );
-    return PdfOverlayInteractionRegion(
-      onTap: (_) {
-        onTap();
-        return true;
-      },
+    return PinButton(
+      label: 'Notitie van ${mine ? 'jou' : author}: ${note.text}',
+      onTap: onTap,
       child: mark,
     );
   }
@@ -1217,7 +1535,7 @@ class _InkPainter extends CustomPainter {
   final int page;
   final double scale;
   final ValueNotifier<(int, CanvasStroke)?> active;
-  final ValueNotifier<Set<(int, bool, int)>> erasing;
+  final ValueNotifier<Set<(int, Audience, int)>> erasing;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -1225,7 +1543,7 @@ class _InkPainter extends CustomPainter {
     final all = <CanvasStroke>[
       for (final l in layers)
         for (final (i, s) in l.strokes.indexed)
-          if (!s.isNote && !(l.mine && gone.contains((page, l.shared, i)))) s,
+          if (!s.isNote && !(l.mine && gone.contains((page, l.to, i)))) s,
       if (active.value case (final p, final s) when p == page) s,
     ];
     // Markers first, so pen lines stay on top of them.
@@ -1292,14 +1610,15 @@ Future<String?> _noteDialog(BuildContext context,
       title: Text(title),
       content: SizedBox(
         width: 420,
-        child: TextField(
-          controller: text,
-          autofocus: true,
-          minLines: 3,
-          maxLines: 8,
-          decoration: InputDecoration(
-              hintText: hint, border: const OutlineInputBorder()),
-        ),
+        child: Named('Notitie',
+            child: TextField(
+              controller: text,
+              autofocus: true,
+              minLines: 3,
+              maxLines: 8,
+              decoration: InputDecoration(
+                  hintText: hint, border: const OutlineInputBorder()),
+            )),
       ),
       actions: [
         if (canDelete)

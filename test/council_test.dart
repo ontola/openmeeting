@@ -89,11 +89,11 @@ void main() {
     expect(mine.channel, Channel.fractie);
     expect(backend.comments.last.drive, c.drives.caucus);
 
-    await c.postRemark(doc.subject, 'Voor mezelf', channel: Channel.prive);
+    await c.postRemark(doc.subject, 'Voor mezelf', to: Audience(Channel.prive));
     expect(c.remarks(doc.subject).last.channel, Channel.prive);
     // A reply stays where the comment it answers is.
     await c.postRemark(doc.subject, 'Eens',
-        channel: Channel.raad, replyTo: mine.id);
+        to: Audience(Channel.raad), replyTo: mine.id);
     expect(c.remarks(doc.subject).last.channel, Channel.fractie);
     expect(c.remarks(doc.subject).last.replyTo, mine.id);
 
@@ -106,7 +106,7 @@ void main() {
     backend.agent = other.agent;
     await c.postRemark(
         meeting, 'Kwispelvraag voor ${Comment.mention(c.me.agent, c.me.name)}',
-        channel: Channel.raad);
+        to: Audience(Channel.raad));
     backend.agent = c.drives.me;
     await Future<void>.delayed(const Duration(milliseconds: 400));
     final forMe = c.forMe.first;

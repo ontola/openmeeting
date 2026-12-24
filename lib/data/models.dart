@@ -26,6 +26,9 @@ abstract class View {
   String? link(String prop) => r.getLink(prop);
   List<String> links(String prop) => r.getLinks(prop);
 
+  /// On an agenda item or a meeting: documents of another agenda.
+  List<String> get linkedDocs => links(OmProp.linkedDocuments);
+
   static int? _int(Value? v) => switch (v) {
         IntegerValue i => i.value,
         FloatValue f => f.value.round(),
@@ -56,8 +59,81 @@ class Gremium extends View {
   bool get secret => secrecy == Secrecy.geheim;
   String? get drive => link(OmProp.gremiumDrive);
 
+  /// The agenda a new meeting starts with. Empty: none.
+  List<StandardItem> get standardAgenda =>
+      StandardItem.listFromJson(r.getJson(OmProp.standardAgenda));
+
   /// The gremium's colour as 0xRRGGBB, for its chip and stripe.
   int get color => int.tryParse(text(OmProp.color), radix: 16) ?? 0x6B6B6B;
+}
+
+/// An item of a gremium's standard agenda, with its sub-items.
+class StandardItem {
+  const StandardItem(this.name,
+      {this.kind = ItemKind.bespreekpunt,
+      this.description = '',
+      this.items = const []});
+  final String name;
+  final ItemKind kind;
+  final String description;
+  final List<StandardItem> items;
+
+  static List<StandardItem> listFromJson(Object? json) => [
+        if (json is List)
+          for (final e in json)
+            if (e is Map && e['name'] is String)
+              StandardItem(e['name'] as String,
+                  kind: ItemKind.values.firstWhere((k) => k.name == e['kind'],
+                      orElse: () => ItemKind.bespreekpunt),
+                  description: '${e['description'] ?? ''}',
+                  items: listFromJson(e['items'])),
+      ];
+
+  Map<String, Object?> toJson() => {
+        'name': name,
+        'kind': kind.name,
+        if (description.isNotEmpty) 'description': description,
+        if (items.isNotEmpty) 'items': [for (final i in items) i.toJson()],
+      };
+}
+
+/// How often a new meeting repeats.
+enum Repeat {
+  none('Niet'),
+  weekly('Elke week'),
+  biweekly('Elke twee weken'),
+  monthly('Elke maand');
+
+  const Repeat(this.label);
+  final String label;
+
+  /// The first [count] dates from [start], at the same time of day. Monthly
+  /// keeps the weekday: the second Tuesday stays the second Tuesday, the
+  /// fifth becomes the last.
+  List<DateTime> dates(DateTime start, int count) {
+    DateTime day(int y, int m, int d) =>
+        DateTime(y, m, d, start.hour, start.minute);
+    if (this == none) return [start];
+    if (this != monthly) {
+      final step = this == weekly ? 7 : 14;
+      return [
+        for (var i = 0; i < count; i++)
+          day(start.year, start.month, start.day + i * step)
+      ];
+    }
+    final nth = (start.day - 1) ~/ 7;
+    return [
+      for (var i = 0; i < count; i++)
+        () {
+          final first = DateTime(start.year, start.month + i);
+          final offset = (start.weekday - first.weekday) % 7;
+          final last = DateTime(first.year, first.month + 1, 0).day;
+          var d = 1 + offset + nth * 7;
+          if (d > last) d -= 7;
+          return day(first.year, first.month, d);
+        }()
+    ];
+  }
 }
 
 /// A person: a council member, alderman or clerk. [agent] is the Atomic
@@ -84,12 +160,34 @@ class Meeting extends View {
   DateTime get startsAt => time(OmProp.startsAt) ?? DateTime(2000);
   DateTime? get endsAt => time(OmProp.endsAt);
   String get location => text(OmProp.location);
+
+  /// A meeting with an agenda, or something else on the calendar.
+  CalendarKind get kind =>
+      CalendarKind.values.firstWhere((k) => k.name == text(OmProp.calendarKind),
+          orElse: () => CalendarKind.vergadering);
+
+  /// Whether members can sign up for it.
+  bool get signUp =>
+      switch (r.get(OmProp.signUp)) { BooleanValue b => b.value, _ => false };
+
+  /// Openbaar (default), besloten (the council) or geheim (only its
+  /// participants), as the clerk chose. Use `Council.secrecyOfMeeting` for
+  /// what applies.
+  Secrecy get secrecy => secrecyOf(this);
+
+  /// Who the clerk picked. Empty: the members of the gremium. Use
+  /// `Council.participants` for who takes part.
+  List<String> get participants => links(OmProp.participants);
   MeetingState get state => text(OmProp.meetingStatus) == 'geannuleerd'
       ? MeetingState.cancelled
       : time(AtomicNs.meetingEndedAt) != null
           ? MeetingState.ended
           : MeetingState.planned;
 }
+
+/// What is on the calendar: a meeting with its agenda, the announcement of a
+/// gathering, or another event.
+enum CalendarKind { vergadering, aankondiging, evenement }
 
 enum ItemKind { kop, hamerstuk, bespreekpunt }
 
@@ -111,11 +209,14 @@ class AgendaItem extends View {
       ItemKind.values.firstWhere((k) => k.name == text(OmProp.itemKind),
           orElse: () => ItemKind.bespreekpunt);
   String get decision => text(OmProp.decision);
+
+  /// The agenda items that were merged into this one and are gone.
+  List<String> get mergedFrom => links(OmProp.mergedFrom);
   Secrecy get secrecy => secrecyOf(this);
 }
 
-/// ODS `Informatieobjecttype`, plus [bijlage] for an attachment ODS gives no
-/// type of its own.
+/// ODS `Informatieobjecttype`, plus [initiatiefvoorstel] and [bijlage], which
+/// ODS gives no type of their own.
 enum DocKind {
   voorstel,
   besluitvormingsstuk,
@@ -124,8 +225,12 @@ enum DocKind {
   mededeling,
   motie,
   amendement,
+  initiatiefvoorstel,
   bijlage,
 }
+
+/// The largest file the app takes, in bytes.
+const maxFileSize = 64 * 1024 * 1024;
 
 /// A file picked to upload: its file name, type and bytes.
 class PickedFile {
@@ -200,8 +305,13 @@ class Doc extends View {
   int get pages => View._int(r.get(OmProp.pages)) ?? 0;
   Secrecy get secrecy => secrecyOf(this);
 
-  /// The agenda item: the parent, or for a confidential document the item it
-  /// is linked to.
+  /// The clerk keeps it back: only they read it, also on a published agenda.
+  bool get heldBack =>
+      switch (r.get(OmProp.heldBack)) { BooleanValue b => b.value, _ => false };
+
+  /// What it is a document of: the parent, or for one in a drive of its own
+  /// (besloten, geheim, held back) what it is linked to. An agenda item, or
+  /// the meeting itself when it is not on the agenda.
   String? get agendaItem => link(OmProp.agendaItem) ?? parent;
 }
 
@@ -384,6 +494,10 @@ enum Choice { voor, tegen, onthouden }
 class Vote extends View {
   Vote(super.r);
   String? get about => link(OmProp.about);
+
+  /// The agenda item or meeting it was held in, when that is not the
+  /// document's own.
+  String? get agendaItem => link(OmProp.agendaItem);
   DateTime? get openedAt => time(OmProp.openedAt);
   DateTime? get closedAt => time(OmProp.closedAt);
   DateTime? get cancelledAt => time(OmProp.cancelledAt);
@@ -442,14 +556,42 @@ enum Channel {
 
   /// The drive of a geheim gremium: its members. The only shared channel on
   /// what that gremium discusses.
-  commissie;
+  commissie,
+
+  /// A drive of people picked by name: a [NoteGroup].
+  groep;
 
   String get label => switch (this) {
         fractie => 'Fractie',
         prive => 'Privé',
         raad => 'Raad',
         commissie => 'Commissie',
+        groep => 'Gekozen personen',
       };
+}
+
+/// Who reads what I write: a [channel], and for [Channel.groep] which one.
+class Audience {
+  const Audience(this.channel) : group = null;
+  const Audience.group(String this.group) : channel = Channel.groep;
+
+  static const prive = Audience(Channel.prive);
+  static const fractie = Audience(Channel.fractie);
+
+  final Channel channel;
+
+  /// The drive of the [NoteGroup].
+  final String? group;
+
+  @override
+  bool operator ==(Object other) =>
+      other is Audience && other.channel == channel && other.group == group;
+
+  @override
+  int get hashCode => Object.hash(channel, group);
+
+  @override
+  String toString() => 'Audience(${channel.name}${group ?? ''})';
 }
 
 /// A comment (reactie) on anything: a meeting, agenda item, document or vote.
@@ -464,7 +606,7 @@ class Remark {
     required this.mine,
     required this.text,
     required this.at,
-    required this.channel,
+    required this.to,
     this.replyTo,
     this.editedAt,
     this.mentions = const [],
@@ -486,7 +628,8 @@ class Remark {
   /// Markdown with mention markup ([Comment.mention]).
   final String text;
   final DateTime at;
-  final Channel channel;
+  final Audience to;
+  Channel get channel => to.channel;
   final String? replyTo;
   final DateTime? editedAt;
 
@@ -503,12 +646,16 @@ class Remark {
 
 /// One author's annotations on one page of a document: an Atomic Canvas.
 class Annotations extends View {
-  Annotations(super.r, {required this.shared});
+  Annotations(super.r, {required this.to});
 
-  /// In the caucus drive (my fractie sees it), not in my own drive.
-  final bool shared;
+  /// Who sees them: only me, or whoever reads the drive they are in.
+  final Audience to;
+  bool get shared => to != Audience.prive;
   String? get about => link(OmProp.about);
   String? get author => link(OmProp.author);
+
+  /// The version of the document's file it was drawn on.
+  String? get file => link(OmProp.file);
   int get page => View._int(r.get(OmProp.page)) ?? 1;
   List<CanvasStroke> get strokes =>
       CanvasStroke.listFromJson(r.getJson(CanvasNs.strokeData));
@@ -532,4 +679,70 @@ class Draft extends View {
 
   /// Filed with the council: a Stuk under its agenda item.
   bool get filed => r.isA(OmClass.document);
+}
+
+/// A themadossier (see [OmClass.dossier]).
+class Dossier extends View {
+  Dossier(super.r);
+  String get searchTerms => text(OmProp.searchTerms);
+}
+
+/// One part of a [Dossier]: a link to something of the council ([about]), or
+/// an event with its own name, [date] and perhaps a [url].
+class DossierEntry extends View {
+  DossierEntry(super.r);
+  String? get about => link(OmProp.about);
+  DateTime? get date => time(OmProp.eventDate);
+  String get url => text(OmProp.documentUrl);
+}
+
+/// How far something the council is waiting for has come.
+enum FollowUpStatus { open, loopt, afgedaan }
+
+/// What the council is waiting for: a toezegging, a motion that was carried,
+/// or the answer to written questions. Each has a status, a term and someone who carries it out.
+class FollowUp extends View {
+  FollowUp(super.r);
+  bool get isMotion => r.isA(OmClass.document);
+  bool get isQuestion => r.isA(OmClass.question);
+  FollowUpStatus get status => FollowUpStatus.values.firstWhere(
+      (s) => s.name == text(OmProp.followUpStatus),
+      orElse: () => FollowUpStatus.open);
+  bool get settled => status == FollowUpStatus.afgedaan;
+  DateTime? get due => time(OmProp.dueDate);
+  String? get responsible => link(OmProp.responsible);
+  String get note => text(OmProp.followUpNote);
+  DateTime? get settledAt => time(OmProp.settledAt);
+
+  /// Not settled after its last day ended.
+  bool overdue(DateTime now) {
+    final d = due;
+    return !settled &&
+        d != null &&
+        d.isBefore(DateTime(now.year, now.month, now.day));
+  }
+}
+
+/// Written questions to the college. How they stand and the answer are in
+/// [FollowUp].
+class Question extends FollowUp {
+  Question(super.r);
+  DateTime? get submittedAt => time(OmProp.submittedAt);
+}
+
+/// What the council does with a planned subject.
+enum PlanKind { besluit, bespreking, informatie }
+
+/// A subject on the long-term agenda, planned for a [month].
+class PlanTopic extends View {
+  PlanTopic(super.r);
+  DateTime? get month => time(OmProp.plannedFor);
+  PlanKind get kind =>
+      PlanKind.values.firstWhere((k) => k.name == text(OmProp.planKind),
+          orElse: () => PlanKind.bespreking);
+  String? get gremium => link(OmProp.gremium);
+  String? get responsible => link(OmProp.responsible);
+
+  /// The agenda item it became, once it was put on an agenda.
+  String? get agendaItem => link(OmProp.agendaItem);
 }

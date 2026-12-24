@@ -74,7 +74,7 @@ void main() {
     expect(c.channelsFor(m.subject), [Channel.commissie, Channel.prive]);
     // Even when Fractie is asked for.
     await c.postRemark(m.subject, 'Wie heeft de taxatie gezien?',
-        channel: Channel.fractie);
+        to: Audience(Channel.fractie));
     final r = c.remarks(m.subject).single;
     expect(r.channel, Channel.commissie);
     expect(backend.comments.last.drive, g.drive);

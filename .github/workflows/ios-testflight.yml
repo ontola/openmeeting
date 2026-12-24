@@ -14,7 +14,7 @@ on:
       atomic_server_ref:
         description: Atomic Server branch, tag or commit to build alongside OpenMeeting
         required: true
-        default: claude/project-thread-j14ke2
+        default: develop
         type: string
 
 permissions:
@@ -51,7 +51,7 @@ jobs:
         id: atomic
         with:
           repository: ontola/atomic-server
-          ref: ${{ inputs.atomic_server_ref || 'claude/project-thread-j14ke2' }}
+          ref: ${{ inputs.atomic_server_ref || 'develop' }}
           path: atomic-server
           persist-credentials: false
 
@@ -118,11 +118,12 @@ jobs:
 
       - name: Install Apple signing dependency
         if: steps.build.outputs.testflight == 'true'
+        working-directory: openmeeting
         run: |
           python3 -m venv "$RUNNER_TEMP/signing-venv"
-          "$RUNNER_TEMP/signing-venv/bin/pip" install --quiet --only-binary=:all: 'cryptography>=43'
+          "$RUNNER_TEMP/signing-venv/bin/pip" install --quiet --only-binary=:all: -r ios/testflight-requirements.txt
 
-      - name: Prepare temporary Apple signing
+      - name: Prepare Apple signing
         id: signing
         if: steps.build.outputs.testflight == 'true'
         working-directory: openmeeting
@@ -178,7 +179,7 @@ jobs:
             --apiKey "$APP_STORE_CONNECT_KEY_ID" --apiIssuer "$APP_STORE_CONNECT_ISSUER_ID"
           echo "Uploaded to internal TestFlight. Check Apple processing and the internal tester group in App Store Connect." >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Revoke temporary Apple signing and remove its files
+      - name: Delete the temporary profile and signing files
         if: always() && steps.build.outputs.testflight == 'true' && steps.signing.outcome != 'skipped'
         working-directory: openmeeting
         env:

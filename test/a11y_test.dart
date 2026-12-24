@@ -107,7 +107,7 @@ void main() {
     await pumpApp(tester, const Size(1280, 800));
     final screen = Offset.zero & const Size(1280, 800);
     final seen = <String>[];
-    for (var i = 0; i < 8; i++) {
+    for (var i = 0; i < 9; i++) {
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pumpAndSettle(const Duration(milliseconds: 100));
       seen.add(focused());
@@ -121,13 +121,15 @@ void main() {
     }
     expect(seen.take(4).toList(),
         ['Vergaderingen', 'Zoeken', 'Documenten', contains('Voor jou')]);
-    // Then Feedback geven at the foot of the rail, and the header of the
-    // meetings, before the list.
-    expect(seen.sublist(6, 8), ['Alles', 'Lijst']);
+    // The next meeting and Feedback geven in the side bar, then the header
+    // of the meetings, before the list.
+    expect(seen[4], contains(c.nextMeeting(DateTime.now())!.name));
+    expect(seen[5], 'Feedback geven');
+    expect(seen.sublist(7, 9), ['Alles', 'Lijst']);
 
     // Back to Zoeken; Enter opens it with focus in the search field.
     await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
-    for (var i = 0; i < 6; i++) {
+    for (var i = 0; i < 7; i++) {
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     }
     await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
@@ -141,6 +143,20 @@ void main() {
                 (w) => w is EditableText && w.focusNode.hasPrimaryFocus),
             matching: find.byType(TextField)),
         findsOneWidget);
+    // The field shows focus with its own border, not a second ring.
+    expect(find.byKey(FocusRing.ring), findsNothing);
+    expect(
+        tester
+            .widget<InputDecorator>(find.ancestor(
+                of: find.byWidgetPredicate(
+                    (w) => w is EditableText && w.focusNode.hasPrimaryFocus),
+                matching: find.byType(InputDecorator)))
+            .isFocused,
+        isTrue);
+    // A button inside the field does get the ring.
+    await tester.enterText(find.byType(TextField), 'raad');
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle(const Duration(milliseconds: 100));
     expect(find.byKey(FocusRing.ring), findsOneWidget);
   });
 

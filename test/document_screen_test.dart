@@ -118,5 +118,13 @@ void main() {
     expect(find.byType(FileCard), findsOneWidget);
     expect(find.text('Planning.docx'), findsOneWidget);
     expect(find.textContaining('Word-document'), findsOneWidget);
+    expect(find.text('Geen tekst beschikbaar.'), findsNothing);
+    // A broken file says so.
+    await tester.tap(find.text('Lezen'));
+    await tester.pumpAndSettle();
+    await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 500)));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('kan de app niet lezen'), findsOneWidget);
   });
 }

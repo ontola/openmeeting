@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:atomic_sync/atomic_sync.dart';
 import 'package:atomic_sync_flutter/atomic_sync_flutter.dart';
@@ -9,14 +10,21 @@ import 'package:path_provider/path_provider.dart';
 
 import 'account.dart';
 import 'data/council.dart';
+import 'data/file_text.dart';
 import 'data/join.dart';
 import 'data/meldingen.dart';
-import 'data/rights.dart';
+import 'data/migration_source.dart';
 import 'data/ns.dart';
 import 'data/obv.dart';
+import 'data/ocr.dart';
+import 'data/ods_feed.dart';
+import 'data/recent_docs.dart';
+import 'data/recent_searches.dart';
 import 'data/seed.dart';
 import 'push.dart';
 import 'ui/app.dart';
+import 'ui/calendar_view.dart';
+import 'ui/migration_screen.dart' show MigrationAccess;
 import 'ui/role.dart';
 import 'ui/theme.dart';
 
@@ -66,6 +74,7 @@ Future<Object?> fetchObv(String path) async {
         await Future<void>.delayed(Duration(seconds: wait.clamp(1, 30)));
         continue;
       }
+      if (res.statusCode == 404) throw ObvMissing(path);
       if (res.statusCode != 200) {
         throw HttpException('openbesluitvorming.nl gaf ${res.statusCode}',
             uri: req.uri);
@@ -74,6 +83,37 @@ Future<Object?> fetchObv(String path) async {
     }
   } finally {
     client.close();
+  }
+}
+
+/// A file from openbesluitvorming.nl or a supplier, for a migration.
+Future<({Uint8List bytes, String type})> fetchFile(Uri url) async {
+  final client = HttpClient()..connectionTimeout = const Duration(seconds: 15);
+  try {
+    for (var attempt = 0;; attempt++) {
+      final req = await client.getUrl(url).timeout(const Duration(seconds: 20));
+      final res = await req.close().timeout(const Duration(seconds: 90));
+      final out = BytesBuilder(copy: false);
+      await for (final part in res.timeout(const Duration(seconds: 60))) {
+        out.add(part);
+      }
+      final code = res.statusCode;
+      if ((code == 429 || code >= 500) && attempt < 3) {
+        final wait = int.tryParse(res.headers.value('retry-after') ?? '') ??
+            2 << attempt;
+        await Future<void>.delayed(Duration(seconds: wait.clamp(1, 30)));
+        continue;
+      }
+      if (code != 200) {
+        throw NoFile('${url.host} geeft het bestand niet ($code)');
+      }
+      return (
+        bytes: out.takeBytes(),
+        type: '${res.headers.contentType?.mimeType}'
+      );
+    }
+  } finally {
+    client.close(force: true);
   }
 }
 
@@ -327,8 +367,10 @@ class _NodeAppState extends State<NodeApp> {
       me.set(OmProp.agent, LinkValue(agent));
       await me.save();
     }
-    final council =
-        Council(_store, saved.drives, writing: NodeWriting(widget.node));
+    final council = Council(_store, saved.drives,
+        writing: NodeWriting(widget.node),
+        readText: readFileText,
+        readsScans: canRecognizeText);
     await council.load();
     // Notifications live in the Inbox of my own drive, which the server
     // writes into (and reads my choices from).
@@ -346,12 +388,80 @@ class _NodeAppState extends State<NodeApp> {
       return;
     }
     if (saved.server != null) {
+      council.followDrive = _followOne;
       for (final d in council.myDrives) {
         await _followOne(d);
       }
     }
-    viewAsClerk.value = council.myAccess == MemberAccess.griffie;
+    _loadHistory(agent);
+    _loadCalendar(agent);
+    viewAsClerk.value = council.isClerk;
+    council.server = saved.server;
+    if (saved.server != null && council.isClerk) {
+      council.publication =
+          PublicationKeeper(Publication(council, ping: pingOpenBesluitvorming));
+    }
     _set(_Phase.ready, council: council);
+    // On a server the documents are the clerk's to write to.
+    if (saved.source != null && (saved.server == null || council.isClerk)) {
+      unawaited(council.loadImportedText(_loader.text));
+    }
+  }
+
+  /// The searches of [agent] and the documents they opened, in files of this
+  /// device: another account on it has its own.
+  void _loadHistory(String agent) {
+    final (searches, saveSearches) = _keptList('searches', agent);
+    recentSearches.value =
+        RecentSearches(initial: searches, save: saveSearches);
+    final (docs, saveDocs) = _keptList('recent-docs', agent);
+    recentDocs.value = RecentDocs(initial: docs, save: saveDocs);
+  }
+
+  /// The list [what] of [agent] as it was, and how to keep a new one.
+  (List<String>, void Function(List<String>)) _keptList(
+      String what, String agent) {
+    final name = agent.replaceAll(RegExp(r'[^A-Za-z0-9]+'), '_');
+    final file = File('${widget.dir.path}/$what-$name.json');
+    var before = const <String>[];
+    try {
+      if (file.existsSync()) {
+        before = (jsonDecode(file.readAsStringSync()) as List).cast<String>();
+      }
+    } catch (e) {
+      debugPrint('[openmeeting] $what: $e');
+    }
+    return (
+      before,
+      (list) {
+        try {
+          file.writeAsStringSync(jsonEncode(list));
+        } catch (e) {
+          debugPrint('[openmeeting] $what: $e');
+        }
+      }
+    );
+  }
+
+  /// How [agent] looked at the calendar last, as with the searches.
+  void _loadCalendar(String agent) {
+    final name = agent.replaceAll(RegExp(r'[^A-Za-z0-9]+'), '_');
+    final file = File('${widget.dir.path}/calendar-$name.txt');
+    CalendarMode? before;
+    try {
+      if (file.existsSync()) {
+        before = CalendarMode.values.asNameMap()[file.readAsStringSync()];
+      }
+    } catch (e) {
+      debugPrint('[openmeeting] calendar: $e');
+    }
+    calendarMode.value = CalendarChoice(before, (mode) {
+      try {
+        file.writeAsStringSync(mode?.name ?? '');
+      } catch (e) {
+        debugPrint('[openmeeting] calendar: $e');
+      }
+    });
   }
 
   /// Puts this device's push endpoint in my Inbox, now and when the
@@ -504,6 +614,7 @@ class _NodeAppState extends State<NodeApp> {
     final moved = _Saved(saved.drives, saved.source, server: origin);
     await _remember(agent, moved);
     await _follow(moved);
+    _council?.followDrive = _followOne;
     for (final d in _council?.myDrives ?? const <String>[]) {
       await _followOne(d);
     }
@@ -582,6 +693,7 @@ class _NodeAppState extends State<NodeApp> {
                   : '${saved.source!.label}, van openbesluitvorming.nl',
           invite: saved.server == null ? null : _invite,
           putOnServer: saved.server == null ? _putOnServer : null,
+          migration: MigrationAccess(_loader, fetchFile),
           onSwitch: () => _set(_Phase.choose),
           onReload: saved.source == null
               ? null

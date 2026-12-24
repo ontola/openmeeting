@@ -11,6 +11,7 @@
 /// |-------------------------------|-------------------------------|--------------|
 /// | gemeente (openbaar)           | everyone with a role          | griffie      |
 /// | besloten                      | griffie, raadsleden, college  | griffie      |
+/// | concept (not published yet)   | griffie                       | griffie      |
 /// | geheim, one per set of readers| griffie + those readers       | griffie      |
 /// | geheim gremium                | griffie + its members         | griffie      |
 /// | fractie                       | its members                   | its members  |
@@ -25,46 +26,69 @@ library;
 
 import 'models.dart';
 
-/// What someone is in the council, for rights. Kept on the member card
-/// ([OmProp.access]); without it, guessed from the role text.
+/// What someone is in the council, for rights. A person can be several: a
+/// council member who stands in for the clerk is both, and their rights add
+/// up. Kept on the member card ([OmProp.access]); without it, guessed from the
+/// role text. Nobody without one has any rights.
 enum MemberAccess {
   /// The clerk: manages meetings, agendas, documents, secrecy and votes.
-  griffie,
+  griffie('Griffie'),
 
   /// A council member: reads besloten, votes.
-  raadslid,
+  raadslid('Raadslid'),
 
   /// Burgemeester and wethouders: read besloten, do not vote.
-  college,
+  college('College'),
 
   /// A fractie member who is not in the council (fractieassistent,
   /// burgerlid): reads what is openbaar and their own fractie drive.
-  fractie,
+  fractie('Fractielid');
 
-  /// No rights (a former member, a card without a person).
-  geen,
+  const MemberAccess(this.label);
+  final String label;
 }
 
-/// [m]'s access: the stored one, else from the role on the card.
-MemberAccess accessFromRole(String role, {String stored = ''}) {
-  for (final a in MemberAccess.values) {
-    if (a.name == stored) return a;
-  }
+/// On a card whose person has no rights (any more), whatever its role says.
+const noAccess = 'geen';
+
+/// [roles] as kept on a card.
+String storedAccess(Set<MemberAccess> roles) => roles.isEmpty
+    ? noAccess
+    : [
+        for (final a in MemberAccess.values)
+          if (roles.contains(a)) a.name
+      ].join(' ');
+
+/// The roles on a card: the [stored] ones, else from the [role] text.
+Set<MemberAccess> accessFromRole(String role, {String stored = ''}) {
+  final names = stored.split(' ');
+  final kept = {
+    for (final a in MemberAccess.values)
+      if (names.contains(a.name)) a
+  };
+  if (kept.isNotEmpty || names.contains(noAccess)) return kept;
   final r = role.toLowerCase();
-  if (r.contains('griff')) return MemberAccess.griffie;
+  if (r.contains('griff')) return {MemberAccess.griffie};
   if (r.contains('burgemeester') || r.contains('wethouder')) {
-    return MemberAccess.college;
+    return {MemberAccess.college};
   }
   if (r.contains('raadslid') || r.contains('fractievoorzitter')) {
-    return MemberAccess.raadslid;
+    return {MemberAccess.raadslid};
   }
   if (r.contains('fractie') ||
       r.contains('burgerlid') ||
       r.contains('commissielid')) {
-    return MemberAccess.fractie;
+    return {MemberAccess.fractie};
   }
-  return MemberAccess.geen;
+  return {};
 }
+
+/// The roles that read what is besloten.
+const readsBesloten = {
+  MemberAccess.griffie,
+  MemberAccess.raadslid,
+  MemberAccess.college,
+};
 
 /// The agent of a member card, or null when no person signs as it yet.
 String? agentOf(Member m) {
@@ -92,6 +116,7 @@ class RightsInput {
     required this.council,
     required this.members,
     this.besloten,
+    this.concept,
     this.geheim = const {},
     this.secretGremia = const [],
     this.fracties = const {},
@@ -101,11 +126,14 @@ class RightsInput {
   /// The gemeente drive.
   final String council;
 
-  /// Every member card, with its [MemberAccess].
-  final Map<Member, MemberAccess> members;
+  /// Every member card, with its roles.
+  final Map<Member, Set<MemberAccess>> members;
 
   /// The besloten drive, if there is one yet.
   final String? besloten;
+
+  /// The drive with meetings that are not published, if there is one yet.
+  final String? concept;
 
   /// The geheim drives and the agents who read each (besides the clerks).
   final Map<String, Set<String>> geheim;
@@ -122,27 +150,23 @@ class RightsInput {
 
 /// The lists every drive and open vote of a council should carry.
 List<Grant> plan(RightsInput i) {
-  Set<String> agents(bool Function(Member m, MemberAccess a) where) => {
+  Set<String> agents(bool Function(Member m, Set<MemberAccess> a) where) => {
         for (final e in i.members.entries)
           if (where(e.key, e.value) && agentOf(e.key) != null) agentOf(e.key)!,
       };
-  final clerks = agents((_, a) => a == MemberAccess.griffie);
+  final clerks = agents((_, a) => a.contains(MemberAccess.griffie));
   final byCard = {
     for (final m in i.members.keys)
-      if (agentOf(m) != null && i.members[m] != MemberAccess.geen)
+      if (agentOf(m) != null && i.members[m]!.isNotEmpty)
         m.subject: agentOf(m)!,
   };
 
   return [
-    Grant(i.council,
-        read: agents((_, a) => a != MemberAccess.geen), write: clerks),
+    Grant(i.council, read: agents((_, a) => a.isNotEmpty), write: clerks),
     if (i.besloten != null)
       Grant(i.besloten!,
-          read: agents((_, a) =>
-              a == MemberAccess.griffie ||
-              a == MemberAccess.raadslid ||
-              a == MemberAccess.college),
-          write: clerks),
+          read: agents((_, a) => a.any(readsBesloten.contains)), write: clerks),
+    if (i.concept != null) Grant(i.concept!, read: clerks, write: clerks),
     for (final e in i.geheim.entries)
       Grant(e.key, read: {...clerks, ...e.value}, write: clerks),
     for (final g in i.secretGremia)
@@ -156,8 +180,7 @@ List<Grant> plan(RightsInput i) {
             write: clerks),
     for (final e in i.fracties.entries)
       () {
-        final members =
-            agents((m, a) => a != MemberAccess.geen && m.party == e.value);
+        final members = agents((m, a) => a.isNotEmpty && m.party == e.value);
         return Grant(e.key, read: members, write: members);
       }(),
     for (final e in i.openVotes.entries)

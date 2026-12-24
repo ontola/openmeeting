@@ -32,7 +32,7 @@ gh workflow run android-play.yml -R ontola/openmeeting --ref main \
   -f ref=main -f atomic_server_ref="$atomic_ref"
 ```
 
-De standaard voor `atomic_server_ref` is `claude/project-thread-j14ke2`: `develop` met de nog niet opgenomen pull requests waar de app op leunt (onder meer `packages/atomic_embed`), en met de pakketnamen van `develop` (`atomic_sync`, `atomic_sync_flutter`, `atomic_sync_ui`). De workflows geven ondertekengegevens alleen vrij bij een handmatige run van de actuele `main` met de gecontroleerde Atomic-commit. De commit in de controle is nog die van de oude branch met de oude pakketnamen, dus een ondertekende build vraagt eerst een beoordeelde SHA van de nieuwe branch in beide workflows. Zet het standaardveld op `develop` zodra die pull requests daar zijn opgenomen en verifieer de nieuwe broncombinatie.
+De standaard voor `atomic_server_ref` is `develop`, met de pakketnamen `atomic_sync`, `atomic_sync_flutter`, `atomic_sync_ui` en `atomic_embed`. De workflows geven ondertekengegevens alleen vrij bij een handmatige run van de actuele `main` met de gecontroleerde Atomic-commit. De commit in de controle is nog die van de oude branch met de oude pakketnamen, dus een ondertekende build vraagt eerst een beoordeelde SHA van `develop` in beide workflows.
 
 | Resultaat in de samenvatting van de run | Vervolg |
 | --- | --- |
@@ -64,7 +64,7 @@ build_number=$(( $(date +%s) / 60 ))
 flutter build ios --release --no-codesign --build-number="$build_number"
 ```
 
-Voor een handmatige TestFlight-upload open je `ios/Runner.xcworkspace` in deze worktree. Kies bij Runner het Ontola-team en het generieke iOS-toestel, controleer versie en buildnummer en kies **Product → Archive**. Selecteer in Organizer **Distribute App → TestFlight Internal Only**. De CI-route gebruikt daarvoor [het tijdelijke certificaat en profiel](../ios/testflight.py) en [de exportstappen](../.github/workflows/ios-testflight.yml). Laat de teamkeuze lokaal. Een bestaande testinstallatie kan via de interne groep worden bijgewerkt.
+Voor een handmatige TestFlight-upload open je `ios/Runner.xcworkspace` in deze worktree. Kies bij Runner het Ontola-team en het generieke iOS-toestel, controleer versie en buildnummer en kies **Product → Archive**. Selecteer in Organizer **Distribute App → TestFlight Internal Only**. De CI-route gebruikt daarvoor [het vaste certificaat en een tijdelijk profiel](../ios/testflight.py) en [de exportstappen](../.github/workflows/ios-testflight.yml). Laat de teamkeuze lokaal. Een bestaande testinstallatie kan via de interne groep worden bijgewerkt.
 
 Voor Android zet je in de genegeerde `android/key.properties` de vier velden `storeFile` (absoluut pad naar de OpenMeeting-keystore), `storePassword`, `keyAlias` en `keyPassword`. Beperk de leesrechten tot je eigen account. Met dezelfde editor-assets en pakketten als hierboven:
 

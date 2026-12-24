@@ -36,6 +36,15 @@
     "https://atomicdata.dev/properties/shortname": "color"
   },
   {
+    "@id": "https://openmeeting.nl/ns/properties/standardAgenda",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/string",
+    "https://atomicdata.dev/properties/description": "JSON: de agendapunten waarmee een nieuwe vergadering van dit gremium begint.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "standard-agenda"
+  },
+  {
     "@id": "https://openmeeting.nl/ns/properties/agent",
     "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/atomicURL",
     "https://atomicdata.dev/properties/description": "De Atomic Agent die als deze persoon tekent.",
@@ -254,7 +263,8 @@
       "https://openmeeting.nl/ns/properties/members"
     ],
     "https://atomicdata.dev/properties/recommends": [
-      "https://openmeeting.nl/ns/properties/color"
+      "https://openmeeting.nl/ns/properties/color",
+      "https://openmeeting.nl/ns/properties/standardAgenda"
     ],
     "https://atomicdata.dev/properties/shortname": "gremium"
   },
@@ -270,7 +280,8 @@
     "https://atomicdata.dev/properties/recommends": [
       "https://openmeeting.nl/ns/properties/agent",
       "https://openmeeting.nl/ns/properties/party",
-      "https://openmeeting.nl/ns/properties/role"
+      "https://openmeeting.nl/ns/properties/role",
+      "https://openmeeting.nl/ns/properties/photo"
     ],
     "https://atomicdata.dev/properties/shortname": "raadslid"
   },
@@ -286,13 +297,17 @@
     ],
     "https://atomicdata.dev/properties/recommends": [
       "https://openmeeting.nl/ns/properties/itemKind",
-      "https://openmeeting.nl/ns/properties/decision"
+      "https://openmeeting.nl/ns/properties/decision",
+      "https://openmeeting.nl/ns/properties/mergedFrom",
+      "https://openmeeting.nl/ns/properties/linkedDocuments",
+      "https://openmeeting.nl/ns/properties/caseUrl",
+      "https://openmeeting.nl/ns/properties/caseNumber"
     ],
     "https://atomicdata.dev/properties/shortname": "agendapunt"
   },
   {
     "@id": "https://openmeeting.nl/ns/classes/Stuk",
-    "https://atomicdata.dev/properties/description": "Een vergaderstuk bij een agendapunt (ODS InformatieObject, ORI Document).",
+    "https://atomicdata.dev/properties/description": "Een vergaderstuk bij een agendapunt of een vergadering (ODS InformatieObject, ORI Document).",
     "https://atomicdata.dev/properties/isA": [
       "https://atomicdata.dev/classes/Class"
     ],
@@ -302,7 +317,16 @@
     "https://atomicdata.dev/properties/recommends": [
       "https://openmeeting.nl/ns/properties/documentUrl",
       "https://openmeeting.nl/ns/properties/docKind",
-      "https://openmeeting.nl/ns/properties/pages"
+      "https://openmeeting.nl/ns/properties/pages",
+      "https://openmeeting.nl/ns/properties/submitters",
+      "https://openmeeting.nl/ns/properties/followUpStatus",
+      "https://openmeeting.nl/ns/properties/dueDate",
+      "https://openmeeting.nl/ns/properties/responsible",
+      "https://openmeeting.nl/ns/properties/followUpNote",
+      "https://openmeeting.nl/ns/properties/settledAt",
+      "https://openmeeting.nl/ns/properties/caseDocument",
+      "https://openmeeting.nl/ns/properties/caseDocumentVersion",
+      "https://openmeeting.nl/ns/properties/caseFile"
     ],
     "https://atomicdata.dev/properties/shortname": "stuk"
   },
@@ -366,7 +390,7 @@
   {
     "@id": "https://openmeeting.nl/ns/properties/agendaItem",
     "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/atomicURL",
-    "https://atomicdata.dev/properties/description": "Het agendapunt van een vertrouwelijk stuk.",
+    "https://atomicdata.dev/properties/description": "Waar een stuk in een eigen drive (vertrouwelijk of nog niet gepubliceerd) bij hoort: het agendapunt, of de vergadering zelf.",
     "https://atomicdata.dev/properties/isA": [
       "https://atomicdata.dev/classes/Property"
     ],
@@ -427,6 +451,78 @@
     "https://atomicdata.dev/properties/shortname": "notes-drive"
   },
   {
+    "@id": "https://openmeeting.nl/ns/properties/groupDrives",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/resourceArray",
+    "https://atomicdata.dev/properties/description": "Op mijn koppeling: de drives waarin ik aantekeningen deel met personen die ik koos.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "group-drives"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/savedDocs",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/resourceArray",
+    "https://atomicdata.dev/properties/description": "Bewaarde stukken, op mijn eigen drive of die van de fractie.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "saved-docs"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/welcomeText",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/string",
+    "https://atomicdata.dev/properties/description": "Op de raadsdrive: de welkomsttekst van de griffie.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "welcome-text"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/learningUrl",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/string",
+    "https://atomicdata.dev/properties/description": "Op de raadsdrive: de link naar de leeromgeving.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "learning-url"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/logo",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/atomicURL",
+    "https://atomicdata.dev/properties/description": "Op de raadsdrive: het logo van de gemeente, een File.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "logo"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/brandColor",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/string",
+    "https://atomicdata.dev/properties/description": "Op de raadsdrive: de hoofdkleur van de gemeente, als #RRGGBB.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "brand-color"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/photo",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/atomicURL",
+    "https://atomicdata.dev/properties/description": "Op een ledenkaart: een File met de foto.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "photo"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/downloads",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/string",
+    "https://atomicdata.dev/properties/description": "Op de raadsdrive: uit als leden stukken niet als bestand mogen opslaan.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "downloads"
+  },
+  {
     "@id": "https://openmeeting.nl/ns/properties/templatesFolder",
     "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/atomicURL",
     "https://atomicdata.dev/properties/description": "Op de raadsdrive: de map met sjablonen die de griffie beheert, voor moties, amendementen en andere documenten van fracties.",
@@ -434,5 +530,489 @@
       "https://atomicdata.dev/classes/Property"
     ],
     "https://atomicdata.dev/properties/shortname": "templates-folder"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/publishedAt",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/timestamp",
+    "https://atomicdata.dev/properties/description": "Wanneer de griffie de agenda publiceerde.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "published-at"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/calendarKind",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/string",
+    "https://atomicdata.dev/properties/description": "Wat het op de kalender is: aankondiging of evenement. Zonder waarde een vergadering.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "calendar-kind"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/signUp",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/boolean",
+    "https://atomicdata.dev/properties/description": "Of leden zich kunnen aanmelden.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "sign-up"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/attends",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/resourceArray",
+    "https://atomicdata.dev/properties/description": "Waarvoor een lid zich heeft aangemeld.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "attends"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/participants",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/resourceArray",
+    "https://atomicdata.dev/properties/description": "De deelnemers van een vergadering, als dat niet de leden van het gremium zijn.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "participants"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/mergedFrom",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/resourceArray",
+    "https://atomicdata.dev/properties/description": "De agendapunten die in dit agendapunt zijn samengevoegd.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "merged-from"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/linkedDocuments",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/resourceArray",
+    "https://atomicdata.dev/properties/description": "Stukken van een andere agenda die ook op deze agenda staan, zonder kopie.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "linked-documents"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/heldBack",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/boolean",
+    "https://atomicdata.dev/properties/description": "Een stuk dat de griffie nog niet publiceert, ook als de agenda al gepubliceerd is.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "held-back"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/secrecySince",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/timestamp",
+    "https://atomicdata.dev/properties/description": "Sinds wanneer geheimhouding rust op dit onderdeel.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "secrecy-since"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/secrecyGround",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/string",
+    "https://atomicdata.dev/properties/description": "De grondslag van de geheimhouding.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "secrecy-ground"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/secrecyReason",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/string",
+    "https://atomicdata.dev/properties/description": "De motivering van de geheimhouding.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "secrecy-reason"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/secrecyBy",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/string",
+    "https://atomicdata.dev/properties/description": "Het orgaan dat de geheimhouding oplegde.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "secrecy-by"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/secrecyUntil",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/timestamp",
+    "https://atomicdata.dev/properties/description": "De verwachte einddatum van de geheimhouding.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "secrecy-until"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/secrecyEndsWhen",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/string",
+    "https://atomicdata.dev/properties/description": "Wat er moet gebeuren voordat de geheimhouding eindigt.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "secrecy-ends-when"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/secrecyLiftedAt",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/timestamp",
+    "https://atomicdata.dev/properties/description": "Wanneer de geheimhouding is opgeheven.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "secrecy-lifted-at"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/classes/Geheimhouding",
+    "https://atomicdata.dev/properties/description": "Waarom een vergadering, agendapunt of stuk geheim is, voor het geheimhoudingsregister van de griffie.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Class"
+    ],
+    "https://atomicdata.dev/properties/requires": [
+      "https://openmeeting.nl/ns/properties/about"
+    ],
+    "https://atomicdata.dev/properties/recommends": [
+      "https://openmeeting.nl/ns/properties/secrecySince",
+      "https://openmeeting.nl/ns/properties/secrecyGround",
+      "https://openmeeting.nl/ns/properties/secrecyReason",
+      "https://openmeeting.nl/ns/properties/secrecyBy",
+      "https://openmeeting.nl/ns/properties/secrecyUntil",
+      "https://openmeeting.nl/ns/properties/secrecyEndsWhen",
+      "https://openmeeting.nl/ns/properties/secrecyLiftedAt"
+    ],
+    "https://atomicdata.dev/properties/shortname": "geheimhouding"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/aboutName",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/string",
+    "https://atomicdata.dev/properties/description": "Hoe het onderwerp van een logregel toen heette.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "about-name"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/classes/Logregel",
+    "https://atomicdata.dev/properties/description": "Iets wat de griffie heeft gedaan, voor het logboek.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Class"
+    ],
+    "https://atomicdata.dev/properties/requires": [
+      "https://atomicdata.dev/properties/name",
+      "https://openmeeting.nl/ns/properties/author",
+      "https://openmeeting.nl/ns/properties/postedAt"
+    ],
+    "https://atomicdata.dev/properties/recommends": [
+      "https://openmeeting.nl/ns/properties/about",
+      "https://openmeeting.nl/ns/properties/aboutName",
+      "https://atomicdata.dev/properties/description"
+    ],
+    "https://atomicdata.dev/properties/shortname": "logregel"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/conceptDrive",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/atomicURL",
+    "https://atomicdata.dev/properties/description": "Op de gemeente-drive: de drive met vergaderingen die nog niet gepubliceerd zijn, alleen leesbaar voor de griffie.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "concept-drive"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/publicationFeed",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/atomicURL",
+    "https://atomicdata.dev/properties/description": "Op de gemeente-drive: de feed waarin de griffie publiceert wat openbaar is, in een eigen drive die iedereen mag lezen.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "publication-feed"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/feedKey",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/string",
+    "https://atomicdata.dev/properties/description": "Op een feed-item: welk item het publiceert, als soort en id.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "feed-key"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/publishedFile",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/atomicURL",
+    "https://atomicdata.dev/properties/description": "Op een feed-item van een stuk: de kopie van het bestand in de publicatiedrive.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "published-file"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/publishedFrom",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/atomicURL",
+    "https://atomicdata.dev/properties/description": "Op een feed-item van een stuk: het bestand waarvan de kopie is gemaakt.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "published-from"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/classes/Dossier",
+    "https://atomicdata.dev/properties/description": "Een themadossier: alles over een onderwerp, over vergaderingen en jaren heen. Een Dossier onder een Dossier is een subthema.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Class"
+    ],
+    "https://atomicdata.dev/properties/requires": [
+      "https://atomicdata.dev/properties/name"
+    ],
+    "https://atomicdata.dev/properties/recommends": [
+      "https://atomicdata.dev/properties/description",
+      "https://openmeeting.nl/ns/properties/searchTerms"
+    ],
+    "https://atomicdata.dev/properties/shortname": "dossier"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/classes/Dossieronderdeel",
+    "https://atomicdata.dev/properties/description": "Een onderdeel van een dossier: een verwijzing (about) naar een vergadering, agendapunt of stuk, of een eigen gebeurtenis met naam en datum.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Class"
+    ],
+    "https://atomicdata.dev/properties/recommends": [
+      "https://openmeeting.nl/ns/properties/about",
+      "https://atomicdata.dev/properties/name",
+      "https://atomicdata.dev/properties/description",
+      "https://openmeeting.nl/ns/properties/eventDate",
+      "https://openmeeting.nl/ns/properties/documentUrl"
+    ],
+    "https://atomicdata.dev/properties/shortname": "dossieronderdeel"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/previousFile",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/atomicURL",
+    "https://atomicdata.dev/properties/description": "De vorige versie van dit bestand bij hetzelfde stuk.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "previous-file"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/replacedAt",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/timestamp",
+    "https://atomicdata.dev/properties/description": "Wanneer dit bestand de vorige versie verving.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "replaced-at"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/plannedDossier",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/atomicURL",
+    "https://atomicdata.dev/properties/description": "Het dossier waar een concept in komt zodra de griffie het publiceert.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "planned-dossier"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/searchTerms",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/string",
+    "https://atomicdata.dev/properties/description": "Zoekwoorden waarmee de app nieuwe onderdelen voor een dossier voorstelt.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "search-terms"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/eventDate",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/timestamp",
+    "https://atomicdata.dev/properties/description": "Wanneer een gebeurtenis in een dossier plaatsvond.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "event-date"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/classes/Toezegging",
+    "https://atomicdata.dev/properties/description": "Iets wat het college aan de raad toezegt, onder het agendapunt waar het gezegd is.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Class"
+    ],
+    "https://atomicdata.dev/properties/requires": [
+      "https://atomicdata.dev/properties/name"
+    ],
+    "https://atomicdata.dev/properties/recommends": [
+      "https://openmeeting.nl/ns/properties/followUpStatus",
+      "https://openmeeting.nl/ns/properties/dueDate",
+      "https://openmeeting.nl/ns/properties/responsible",
+      "https://openmeeting.nl/ns/properties/followUpNote",
+      "https://openmeeting.nl/ns/properties/settledAt"
+    ],
+    "https://atomicdata.dev/properties/shortname": "toezegging"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/followUpStatus",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/string",
+    "https://atomicdata.dev/properties/description": "Afhandeling van een toezegging of aangenomen motie: open, loopt of afgedaan.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "follow-up-status"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/dueDate",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/timestamp",
+    "https://atomicdata.dev/properties/description": "De dag waarop het uiterlijk is afgedaan.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "due-date"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/responsible",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/atomicURL",
+    "https://atomicdata.dev/properties/description": "Wie het uitvoert, meestal de portefeuillehouder.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "responsible"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/followUpNote",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/string",
+    "https://atomicdata.dev/properties/description": "De voortgang, of de wijze van afdoening.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "follow-up-note"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/settledAt",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/timestamp",
+    "https://atomicdata.dev/properties/description": "Wanneer het is afgedaan.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "settled-at"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/submitters",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/resourceArray",
+    "https://atomicdata.dev/properties/description": "De indieners van een motie of amendement.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "submitters"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/classes/SchriftelijkeVraag",
+    "https://atomicdata.dev/properties/description": "Schriftelijke vragen van raadsleden aan het college. De brief en het antwoord staan er als Stuk onder.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Class"
+    ],
+    "https://atomicdata.dev/properties/requires": [
+      "https://atomicdata.dev/properties/name"
+    ],
+    "https://atomicdata.dev/properties/recommends": [
+      "https://openmeeting.nl/ns/properties/submittedAt",
+      "https://openmeeting.nl/ns/properties/submitters",
+      "https://openmeeting.nl/ns/properties/followUpStatus",
+      "https://openmeeting.nl/ns/properties/dueDate",
+      "https://openmeeting.nl/ns/properties/responsible",
+      "https://openmeeting.nl/ns/properties/followUpNote",
+      "https://openmeeting.nl/ns/properties/settledAt"
+    ],
+    "https://atomicdata.dev/properties/shortname": "schriftelijke-vraag"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/classes/PlanningOnderwerp",
+    "https://atomicdata.dev/properties/description": "Een onderwerp op de langetermijnagenda dat nog niet op een agenda staat.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Class"
+    ],
+    "https://atomicdata.dev/properties/requires": [
+      "https://atomicdata.dev/properties/name",
+      "https://openmeeting.nl/ns/properties/plannedFor"
+    ],
+    "https://atomicdata.dev/properties/recommends": [
+      "https://openmeeting.nl/ns/properties/planKind",
+      "https://openmeeting.nl/ns/properties/gremium",
+      "https://openmeeting.nl/ns/properties/responsible",
+      "https://openmeeting.nl/ns/properties/agendaItem"
+    ],
+    "https://atomicdata.dev/properties/shortname": "planning-onderwerp"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/submittedAt",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/timestamp",
+    "https://atomicdata.dev/properties/description": "Wanneer schriftelijke vragen zijn ingediend.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "submitted-at"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/plannedFor",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/timestamp",
+    "https://atomicdata.dev/properties/description": "De maand waarvoor een onderwerp gepland is, als eerste dag.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "planned-for"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/planKind",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/string",
+    "https://atomicdata.dev/properties/description": "Wat de raad ermee doet: besluit, bespreking of informatie.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "plan-kind"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/caseUrl",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/string",
+    "https://atomicdata.dev/properties/description": "De zaak waar het agendapunt bij hoort: de URL in de Zaken API.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "case-url"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/caseNumber",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/string",
+    "https://atomicdata.dev/properties/description": "Het zaaknummer (identificatie) van die zaak.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "case-number"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/caseDocument",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/string",
+    "https://atomicdata.dev/properties/description": "Hetzelfde stuk in het zaaksysteem: de URL in de Documenten API.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "case-document"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/caseDocumentVersion",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/integer",
+    "https://atomicdata.dev/properties/description": "De versie in het zaaksysteem waar dit stuk gelijk aan is of was.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "case-document-version"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/caseFile",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/atomicURL",
+    "https://atomicdata.dev/properties/description": "Het bestand dat gelijk is aan die versie. Heeft het stuk een ander bestand, dan is het hier gewijzigd.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "case-file"
   }
 ]

@@ -1,5 +1,119 @@
 # OpenMeeting
 
+**Open source raadsinformatie voor de tablet van elk raadslid.** Vergaderingen,
+agenda's, stukken en stemmingen op één plek, ook zonder netwerk. Voor griffies
+die af willen van lock-in en voor raadsleden die hun stukken willen lezen,
+annoteren en bespreken met de fractie. De data staat in open standaarden (ORI
+en ODS), en een gemeente kan beginnen naast het raadsinformatiesysteem dat ze
+nu heeft.
+
+Website: **[openmeeting.eu](https://openmeeting.eu)** · Demo aanvragen: [info@ontola.io](mailto:info@ontola.io?subject=Demo%20OpenMeeting)
+
+![Een raadsvoorstel als PDF op de tablet, met een gemarkeerd beslispunt, een onderstreept bedrag en een notitie op die plek. Rechts de reacties van de fractie.](website/img/tablet-pdf.webp)
+
+![Een commissievergadering op de tablet: links de agenda, rechts het gekozen agendapunt met de stukken.](website/img/tablet-vergadering.webp)
+
+## Wat het doet
+
+- **Agenda en stukken** per vergadering, met bijlagen, ook offline.
+- **Aantekeningen in de PDF**: markeren, onderstrepen, schrijven met de pen en
+  een notitie op een plek in het stuk, voor uzelf, de fractie of personen die u
+  kiest. Opslaan als PDF met de aantekeningen die u kiest, ook om af te drukken,
+  en een overzicht van alles waar u iets bij schreef.
+  Komt er een nieuwe versie van het stuk, dan gaan aantekeningen mee waar de
+  tekst gelijk is gebleven. De rest blijft op de vorige versie staan.
+- **Bewaard**: stukken en agendapunten markeren, voor uzelf en voor de fractie.
+- **Word, Excel en PowerPoint** lezen in de app, zonder de opmaak van het
+  origineel.
+- **Stemmen** op voorstellen en moties, elke stem digitaal ondertekend.
+- **Fractieoverleg** bij elk stuk, alleen zichtbaar voor de eigen fractie.
+- **Agenda voorbereiden** (griffie): een vergadering begint als concept dat
+  alleen de griffie ziet. Meerdere stukken tegelijk toevoegen, agendapunten
+  verslepen en samenvoegen, deelnemers kiezen, zien wat nog ontbreekt en dan
+  publiceren. Met vergaderreeksen, een standaardagenda per gremium en punten
+  overnemen uit een andere vergadering. Een stuk kan op meer agenda's staan,
+  zonder kopie. Een vergadering is openbaar, besloten of geheim; geheim is
+  alleen te zien voor de deelnemers en de griffie.
+  Een los stuk kan ook concept blijven, of zonder agendapunt bij de vergadering
+  staan.
+- **Besluitenlijst**: na afloop per agendapunt het besluit, met de uitslag van
+  de stemmingen.
+- **Zoeken** door vergaderingen, agendapunten, stukken en opmerkingen, ook in
+  de tekst van geüploade PDF-, Word-, Excel- en PowerPoint-bestanden. Je vindt alleen wat je mag
+  lezen. Van scans en foto's herkent het toestel van de griffie zelf de tekst (Android,
+  iOS en macOS); het beeld gaat daarvoor nergens heen.
+  De tekst van geïmporteerde stukken wordt na het laden op de achtergrond opgehaald.
+- **Wie is wie**: raadsleden en fracties met hun stemgedrag en wat ze
+  indienden.
+- **Geheimhouding** (griffie): een register van alles wat geheim is, met
+  grondslag, motivering en termijn. Een termijn die voorbij is, valt op; opheffen
+  blijft een besluit.
+- **Beheer** (griffie): leden, fracties en gremia toevoegen, wijzigen, blokkeren
+  en verwijderen, en per persoon zien wat er is vastgelegd.
+- **Huisstijl** (griffie): het logo en de hoofdkleur van de gemeente, en foto's bij
+  de profielen. Een te lichte kleur maakt de app leesbaar.
+- **Logboek** (griffie): wie wat heeft gewijzigd en wanneer, doorzoekbaar en op
+  te slaan als bestand.
+- **Archiefpakket** (griffie): de gehouden vergaderingen van een jaar met hun
+  openbare stukken, en bij elk stuk de metadata in MDTO.
+- **Zaaksysteem** (griffie): stukken ophalen uit een zaak en terugzetten, met
+  vergadering, agendapunt en besluit, via de ZGW-API's. Geprobeerd met Open Zaak;
+  zie [docs/ZAAKSYSTEEM.md](docs/ZAAKSYSTEEM.md).
+- **Publieke pagina** voor inwoners: de openbare vergaderingen, agenda's en
+  stukken op een eenvoudige site in de huisstijl van de gemeente, zonder
+  inloggen. Zie [publiek/README.md](publiek/README.md).
+- **Export**: alles wat openbaar is als tabellen (CSV), JSON of XML.
+- **Kalender**: ook aankondigingen en evenementen, met aan- en afmelden. Een
+  bijeenkomst zet je met een agendabestand in je eigen agenda.
+- **Stukken**: alle stukken per soort, gremium en periode. Elk overzicht gaat mee
+  naar Excel, Word of CSV, alleen met wat openbaar is.
+- **Themadossiers**: de griffie bundelt een onderwerp over vergaderingen heen in
+  één tijdlijn, met besluiten, stukken, stemmingen en het fragment in de opname.
+- **Moties, toezeggingen en schriftelijke vragen** volgen tot ze zijn afgedaan:
+  wie het uitvoert, de termijn, de voortgang en hoe het is afgedaan. Met een
+  overzicht van alles wat is ingediend, op datum of indiener.
+- **Langetermijnagenda** met geplande onderwerpen, komende vergaderingen en
+  termijnen. De overzichten zijn op te slaan voor Excel (alleen wat openbaar is).
+- **Elke gemeente openen**: de app laadt de echte vergaderingen van ruim 330
+  gemeenten, provincies en waterschappen via
+  [openbesluitvorming.nl](https://openbesluitvorming.nl).
+
+## Proberen
+
+OpenMeeting is in **bèta**. De app staat nog niet publiek in de App Store of
+Google Play, alleen in interne testkanalen (TestFlight en Play intern). Wilt u
+hem proberen voor uw raad, vraag dan een demo aan via
+[info@ontola.io](mailto:info@ontola.io?subject=Demo%20OpenMeeting). Zelf
+bouwen kan met de stappen onder [Ontwikkelen](#ontwikkelen).
+
+## Alternatieven
+
+De meeste gemeenten gebruiken een van deze systemen:
+
+- **[iBabs](https://www.ibabs.com)** en **[NotuBiz](https://www.notubiz.nl)**
+  (met de app NotuBox): de twee grote leveranciers, compleet met webcast,
+  publieksportaal en jarenlange ervaring bij gemeenten. Geschikt als u één
+  leverancier voor alles zoekt.
+- **[Parlaeus](https://www.parlaeus.nl)**: raadsinformatie met een app om
+  stukken online en offline te lezen en te annoteren.
+
+OpenMeeting verschilt doordat de broncode open is (EUPL-1.2), de data in open
+standaarden staat en altijd exporteerbaar is, en u kunt beginnen met één
+fractie of commissie naast uw huidige systeem. Webcast en een volledig
+griffieproces zijn nog niet af; zie [Nog niet af](#nog-niet-af).
+
+## Feedback
+
+In de app staat **Feedback geven** bovenaan bij Vergaderingen (telefoon) en in
+de zijbalk (tablet): een vrij bericht en optioneel een e-mailadres, en het
+formulier toont wat meegaat (scherm, appversie, platform). Bugs en ideeën
+kunnen ook in de [GitHub-issues](https://github.com/ontola/openmeeting/issues).
+Beveiligingsproblemen of iets vertrouwelijks graag niet in een issue, maar naar
+[info@ontola.io](mailto:info@ontola.io). Wat de app verwerkt staat op
+[openmeeting.eu/privacy.html](https://openmeeting.eu/privacy.html).
+
+## Ontwikkelen
+
 Een raadsinformatie-app voor raadsleden, als dunne Flutter-schil om
 [Atomic Server](https://github.com/ontola/atomic-server). Alle data
 (vergaderingen, agenda's, stukken, stemmen en fractie-opmerkingen)
@@ -7,22 +121,18 @@ zijn Atomic-resources; sync, rechten, offline en ondertekende commits komen
 van Atomic.
 
 - Mapping met OpenBesluitvorming en ODS Open Raadsinformatie: [docs/ORI-MAPPING.md](docs/ORI-MAPPING.md)
+- Historie overzetten uit een ander systeem, en het pakket voor leveranciers: [docs/MIGRATIE.md](docs/MIGRATIE.md)
 - Toegankelijkheid (WCAG 2.2 AA): [docs/TOEGANKELIJKHEID.md](docs/TOEGANKELIJKHEID.md)
 - Ontologie (klassen en eigenschappen): [ontology/openmeeting.json](ontology/openmeeting.json)
 
-## Draaien
+### Draaien
 
 De app verwacht atomic-server naast deze map (`../atomic-server`), voor de
 packages `atomic_sync`, `atomic_sync_flutter`, `atomic_sync_ui` en
 `atomic_embed`.
 
-Let op: `atomic_embed` (de documenteditor en het gesprek in een web view),
-reacties, lijsten met undo en het LiveKit-token via het account staan nog niet
-op `develop` van atomic-server, maar op de branch
-`claude/project-thread-j14ke2` (develop met
-[#2438](https://github.com/ontola/atomic-server/pull/2438) en
-[#2626](https://github.com/ontola/atomic-server/pull/2626) erin). Check die
-branch uit in `../atomic-server` tot hij op `develop` staat.
+Check in `../atomic-server` de branch `develop` uit; daar staat alles wat de
+app nodig heeft.
 
 ```sh
 flutter run -d <telefoon>                                      # lokale Atomic-node
@@ -42,7 +152,7 @@ gaan via de gedeelde Atomic-accountknop (`AtomicAccountButton` uit
 de tablet. De eerste keer per agent komt de demogemeente in echte drives op
 het toestel. Op het web draait de demo in het geheugen (`lib/boot_demo.dart`).
 
-## Een gemeente op een server
+### Een gemeente op een server
 
 De server van een gemeente is een atomic.place Cloud Server. Zo komt een
 gemeente erop:
@@ -65,7 +175,7 @@ Een ander accountportaal (een testomgeving) kies je met
 keychain; andere onderdelen van de app halen haar op met `omAccountClient()`
 uit `lib/account.dart`.
 
-## Gemeente kiezen
+### Gemeente kiezen
 
 Bij de eerste start (en later via het gemeente-icoon bij Vergaderingen) kies je
 **Demogemeente Eemdal (offline)** of een van de ruim 330 gemeenten, provincies
@@ -85,19 +195,7 @@ De demo is de fictieve Gemeente Eemdal, gezien door raadslid Sanne de Vries.
 Bij een stuk staat in de demo **Openen (griffie)** en **Sluiten (griffie)**:
 daarmee speel je de griffie die een stemming opent en sluit.
 
-## Wat de app doet (bewust minimaal)
-
-1. **Vergaderingen** met agendapunten en stukken.
-2. **Stemmen** op stukken: voor, tegen of onthouden, elke stem een ondertekende
-   commit; wijzigen kan tot de stemming sluit.
-3. **Zoeken** in vergaderingen, agendapunten, stukken en opmerkingen.
-4. **Opmerkingen** bij stukken, alleen voor de eigen fractie (in de
-   fractie-drive).
-
-Moties opstellen, de zaal-modus, spreekverzoeken, toezeggingen en eigen notities
-zijn latere stappen.
-
-## Opbouw
+### Opbouw
 
 - `lib/data/` werkt alleen op `atomic_sync` en is zonder Rust te testen met
   `InMemoryBackend`.
@@ -111,36 +209,33 @@ zijn latere stappen.
 - `lib/ui/`: de schermen. Vergaderingen, Vergadering (op tablet met het
   agendapunt ernaast), Agendapunt, Stuk (met stemming en opmerkingen), Zoeken.
 
-## Twee drives
+### Drives
 
 | Drive | Wie leest | Wat erin staat | Kleur in de app |
 |---|---|---|---|
 | Gemeente | raadsleden | gremia, vergaderingen, agenda, stukken, stemmingen | papier |
+| Concept | alleen de griffie | vergaderingen die nog niet gepubliceerd zijn | geel |
 | Fractie | alleen de fractie | opmerkingen bij stukken | groen, slotje |
 
-## Fouten en feedback
+### Fouten en feedback naar Sentry
 
-- **Feedback geven** staat bovenaan bij Vergaderingen (telefoon) en onderaan
-  de zijbalk (tablet). Een vrij bericht en optioneel een e-mailadres; het
-  formulier toont wat meegaat (scherm, appversie, platform). Het gaat als
-  Sentry-feedback naar het project `ontola/openmeeting`.
-- **Fouten** gaan met de Sentry-SDK naar hetzelfde project: foutmelding,
-  stacktrace, release, toestel en OS. Geen URL's, tikken, logregels,
-  schermafbeeldingen of gebruiker (`lib/reporting.dart`).
-- Alleen builds met `--dart-define=SENTRY_DSN=...` rapporteren; de
-  TestFlight- en Play-workflows zetten die, met `SENTRY_ENVIRONMENT`
-  `testflight` of `play-internal`. Een debugbuild is altijd `development`.
-- Openbare fouten en ideeën: [GitHub-issues](https://github.com/ontola/openmeeting/issues).
-  Vertrouwelijke of beveiligingsmeldingen: info@ontola.io.
-- Wat de app verwerkt staat op [de privacypagina](website/privacy.html)
-  en in [de conceptantwoorden voor de winkels](docs/store/privacy-nl.md).
+Feedback en onverwerkte fouten gaan naar het Sentry-project
+`ontola/openmeeting` (`lib/reporting.dart`). Bij een fout: foutmelding,
+stacktrace, release, toestel en OS; geen URL's, tikken, logregels,
+schermafbeeldingen of gebruiker. Alleen builds met
+`--dart-define=SENTRY_DSN=...` rapporteren; de TestFlight- en Play-workflows
+zetten die, met `SENTRY_ENVIRONMENT` `testflight` of `play-internal`. Een
+debugbuild is altijd `development`.
 
-## Nog niet af
+### Nog niet af
 
 - **Ontologie op de server.** `ontology/openmeeting.json` moet als defaults of
   plugin in Atomic Server geladen worden voordat de lokale node met
   OpenMeeting-eigenschappen naar een server synct.
-- PDF-weergave, meldingen, griffie-rol met eigen rechten.
+- Webcast. De [publieke pagina](publiek/README.md) voor inwoners toont nog geen
+  besluiten, stemuitslagen en opnames.
+- Wie pas na het geheim maken van een vergadering of stuk een account koppelt,
+  ziet het niet vanzelf; de griffie stelt de deelnemers dan opnieuw in.
 
 ## Licentie
 

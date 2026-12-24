@@ -1,14 +1,20 @@
+import 'dart:async';
+
 import 'package:atomic_sync/atomic_sync.dart';
 import 'package:flutter/material.dart';
 
 import '../data/council.dart';
 import '../data/models.dart';
 import '../data/ns.dart';
+import '../data/recent_searches.dart';
 import 'agenda_item_screen.dart';
 import 'document_screen.dart';
 import 'common.dart';
 import 'doc_thumb.dart';
+import 'dossiers.dart';
+import 'planning.dart';
 import 'recording.dart';
+import 'follow_ups.dart';
 import 'meeting_screen.dart';
 import 'remarks.dart';
 import 'theme.dart';
@@ -32,9 +38,25 @@ class _SearchScreenState extends State<SearchScreen> {
 
   @override
   void dispose() {
+    _remember?.cancel();
     _q.dispose();
     super.dispose();
   }
+
+  /// A search counts once you stop typing.
+  Timer? _remember;
+
+  void _typed() {
+    setState(() {});
+    _remember?.cancel();
+    final history = recentSearches.value;
+    _remember = Timer(const Duration(seconds: 2), () => history.add(_q.text));
+  }
+
+  void _again(String query) => setState(() {
+        _q.text = query;
+        recentSearches.value.add(query);
+      });
 
   SearchFilter get _filter => SearchFilter(
         from: _period?.start,
@@ -54,9 +76,10 @@ class _SearchScreenState extends State<SearchScreen> {
     final hits = c.search(_q.text, filter);
     final remarks = c.searchRemarks(_q.text, filter);
     final spoken = c.searchSpoken(_q.text, filter);
+    final moments = c.searchMoments(_q.text, filter);
     final searching = _q.text.trim().isNotEmpty || filter.isActive;
     final narrow = MediaQuery.sizeOf(context).width < 600;
-    final typeMenu = _MenuChip<SearchType?>(
+    final typeMenu = MenuChip<SearchType?>(
       icon: Icons.filter_list,
       label: _types.firstWhere((t) => t.$1 == _type).$2,
       active: _type != null,
@@ -67,7 +90,7 @@ class _SearchScreenState extends State<SearchScreen> {
       }),
     );
     final filters = <Widget>[
-      _MenuChip<String?>(
+      MenuChip<String?>(
         icon: Icons.groups_outlined,
         label: c.gremium(_gremium)?.name ?? 'Elk gremium',
         active: _gremium != null,
@@ -77,7 +100,7 @@ class _SearchScreenState extends State<SearchScreen> {
         ],
         onPick: (g) => setState(() => _gremium = g),
       ),
-      _MenuChip<DocKind?>(
+      MenuChip<DocKind?>(
         icon: Icons.description_outlined,
         label: _kind == null ? 'Elke soort stuk' : docKindLabel(_kind!),
         active: _kind != null,
@@ -87,16 +110,9 @@ class _SearchScreenState extends State<SearchScreen> {
         ],
         onPick: (k) => setState(() => _kind = k),
       ),
-      InputChip(
-        avatar: const Icon(Icons.date_range, size: 18),
-        label: Text(_period == null
-            ? 'Elke periode'
-            : '${fmtShortDay(_period!.start)} tot ${fmtShortDay(_period!.end)}'),
-        selected: _period != null,
-        showCheckmark: false,
-        onPressed: _pickPeriod,
-        onDeleted:
-            _period == null ? null : () => setState(() => _period = null),
+      PeriodChip(
+        period: _period,
+        onPick: (p) => setState(() => _period = p),
       ),
     ];
     return SafeArea(
@@ -107,24 +123,27 @@ class _SearchScreenState extends State<SearchScreen> {
               child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text('Zoeken',
-                        style: Theme.of(context).textTheme.headlineMedium),
+                    Heading(Text('Zoeken',
+                        style: Theme.of(context).textTheme.headlineMedium)),
                     const SizedBox(height: 12),
-                    TextField(
-                      focusNode: searchFocus,
-                      controller: _q,
-                      onChanged: (_) => setState(() {}),
-                      decoration: InputDecoration(
-                        prefixIcon: const Icon(Icons.search),
-                        hintText: 'Zoek in vergaderingen, stukken en reacties',
-                        suffixIcon: _q.text.isEmpty
-                            ? null
-                            : IconButton(
-                                tooltip: 'Wissen',
-                                icon: const Icon(Icons.close),
-                                onPressed: () => setState(_q.clear)),
-                      ),
-                    ),
+                    Named('Zoek in vergaderingen, stukken en reacties',
+                        child: TextField(
+                          focusNode: searchFocus,
+                          controller: _q,
+                          onChanged: (_) => _typed(),
+                          onSubmitted: recentSearches.value.add,
+                          decoration: InputDecoration(
+                            prefixIcon: const Icon(Icons.search),
+                            hintText:
+                                'Zoek in vergaderingen, stukken en reacties',
+                            suffixIcon: _q.text.isEmpty
+                                ? null
+                                : IconButton(
+                                    tooltip: 'Wissen',
+                                    icon: const Icon(Icons.close),
+                                    onPressed: () => setState(_q.clear)),
+                          ),
+                        )),
                     const SizedBox(height: 6),
                     Text(
                         'Alle woorden moeten voorkomen. OR voor een van beide, -woord om uit te sluiten, "aanhalingstekens" voor een zin.',
@@ -159,26 +178,50 @@ class _SearchScreenState extends State<SearchScreen> {
                       Wrap(spacing: 8, runSpacing: 8, children: filters),
                     ],
                     const SizedBox(height: 12),
+                    if (!searching) ...[
+                      _Recent(onPick: _again),
+                      const DossierList(),
+                      const OverviewsCard(),
+                    ],
+                    if (searching && c.textsToLoad > 0)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+                        child: Text(
+                            c.textsToLoad == 1
+                                ? 'De tekst van 1 stuk wordt nog opgehaald.'
+                                : 'De tekst van ${c.textsToLoad} stukken wordt '
+                                    'nog opgehaald.',
+                            style: TextStyle(color: om.muted, fontSize: 12)),
+                      ),
                     if (searching &&
                         hits.isEmpty &&
                         remarks.isEmpty &&
+                        moments.isEmpty &&
                         spoken.isEmpty)
                       Padding(
                         padding: const EdgeInsets.all(24),
                         child: Center(
-                            child: Text('Niets gevonden.',
-                                style: TextStyle(color: om.muted))),
+                            child: Semantics(
+                                liveRegion: true,
+                                child: Text('Niets gevonden.',
+                                    style: TextStyle(color: om.muted)))),
                       ),
                     if (hits.isNotEmpty) ...[
                       Padding(
                         padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
-                        child: Text(
-                            '${hits.length}${hits.length == 100 ? '+' : ''} resultaten, nieuwste eerst',
-                            style: TextStyle(color: om.muted, fontSize: 12)),
+                        // Said out loud while you type (WCAG 4.1.3).
+                        child: Semantics(
+                          container: true,
+                          liveRegion: true,
+                          child: Text(
+                              '${hits.length}${hits.length == 100 ? '+' : ''} ${hits.length == 1 ? 'resultaat' : 'resultaten, nieuwste eerst'}',
+                              style: TextStyle(color: om.muted, fontSize: 12)),
+                        ),
                       ),
                       Card(
-                          child: Column(
-                              children: [for (final r in hits) _Hit(r: r)])),
+                          child: Column(children: [
+                        for (final r in hits) _Hit(r: r, query: _q.text)
+                      ])),
                     ],
                     if (remarks.isNotEmpty) ...[
                       SectionTitle('Reacties (${remarks.length})',
@@ -186,6 +229,14 @@ class _SearchScreenState extends State<SearchScreen> {
                       Card(
                           child: Column(children: [
                         for (final r in remarks) RemarkTile(remark: r)
+                      ])),
+                    ],
+                    if (moments.isNotEmpty) ...[
+                      SectionTitle('In opnames (${moments.length})',
+                          icon: Icons.play_circle_outline),
+                      Card(
+                          child: Column(children: [
+                        for (final m in moments) MomentTile(moment: m)
                       ])),
                     ],
                     if (spoken.isNotEmpty) ...[
@@ -209,61 +260,63 @@ class _SearchScreenState extends State<SearchScreen> {
     (SearchType.vergadering, 'Vergaderingen'),
     (SearchType.agendapunt, 'Agendapunten'),
     (SearchType.stuk, 'Stukken'),
+    (SearchType.dossier, 'Dossiers'),
+    (SearchType.toezegging, 'Toezeggingen'),
+    (SearchType.vraag, 'Schriftelijke vragen'),
+    (SearchType.planning, 'Planning'),
     (SearchType.opmerking, 'Reacties'),
     (SearchType.gesproken, 'Gesproken'),
   ];
-
-  Future<void> _pickPeriod() async {
-    final now = DateTime.now();
-    final picked = await showDateRangePicker(
-      context: context,
-      firstDate: DateTime(2000),
-      lastDate: DateTime(now.year + 2),
-      initialDateRange: _period,
-      helpText: 'Periode',
-    );
-    if (picked != null) setState(() => _period = picked);
-  }
 }
 
-class _MenuChip<T> extends StatelessWidget {
-  const _MenuChip({
-    required this.icon,
-    required this.label,
-    required this.active,
-    required this.options,
-    required this.onPick,
-  });
-  final IconData icon;
-  final String label;
-  final bool active;
-  final List<(T, String)> options;
-  final void Function(T) onPick;
+/// What was searched before on this device, to search again.
+class _Recent extends StatelessWidget {
+  const _Recent({required this.onPick});
+  final void Function(String query) onPick;
 
   @override
-  Widget build(BuildContext context) => MenuAnchor(
-        menuChildren: [
-          for (final (v, l) in options)
-            MenuItemButton(onPressed: () => onPick(v), child: Text(l)),
-        ],
-        builder: (context, controller, _) => FilterChip(
-          avatar: Icon(icon, size: 18),
-          label: Text(label),
-          selected: active,
-          showCheckmark: false,
-          onSelected: (_) =>
-              controller.isOpen ? controller.close() : controller.open(),
+  Widget build(BuildContext context) => ValueListenableBuilder(
+        valueListenable: recentSearches,
+        builder: (context, history, _) => ValueListenableBuilder(
+          valueListenable: history,
+          builder: (context, searches, _) => searches.isEmpty
+              ? const SizedBox.shrink()
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                      const SectionTitle('Eerder gezocht', icon: Icons.history),
+                      Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            for (final s in searches)
+                              ActionChip(
+                                  label: Text(s), onPressed: () => onPick(s)),
+                            TextButton(
+                                onPressed: history.clear,
+                                child: const Text('Wissen')),
+                          ]),
+                      const SizedBox(height: 8),
+                    ]),
         ),
       );
 }
 
 class _Hit extends StatelessWidget {
-  const _Hit({required this.r});
+  const _Hit({required this.r, required this.query});
   final Resource r;
+  final String query;
   @override
   Widget build(BuildContext context) {
     final c = context.council;
     final name = r.getString(Props.name) ?? '';
+    if (r.isA(OmClass.dossier)) return DossierTile(dossier: Dossier(r));
+    if (c.followUp(r.subject) case final f? when !f.isMotion) {
+      return FollowUpTile(followUp: f);
+    }
+    if (c.planTopic(r.subject) case final t?) return PlanTopicTile(topic: t);
+    final match = r.isA(OmClass.document) ? c.fileMatch(Doc(r), query) : null;
     final (icon, kind, open) = switch (r) {
       _ when r.isA(AtomicNs.meeting) => (
           Icons.event_outlined,
@@ -279,11 +332,11 @@ class _Hit extends StatelessWidget {
           Icons.description_outlined,
           [
             docKindLabel(Doc(r).kind),
-            if (c.item(Doc(r).agendaItem) case final i?)
-              if (c.meetingOf(i) case final m?)
-                '${m.name} ${fmtShortDay(m.startsAt)}',
+            if (c.meetingOfDoc(Doc(r)) case final m?)
+              '${m.name} ${fmtShortDay(m.startsAt)}',
           ].join(' · '),
-          () => Navigator.of(context).push(DocumentScreen.route(r.subject))
+          () => Navigator.of(context)
+              .push(DocumentScreen.route(r.subject, page: match?.page ?? 1))
         ),
       _ => (
           Icons.description_outlined,
@@ -295,20 +348,30 @@ class _Hit extends StatelessWidget {
       leading: r.isA(OmClass.document)
           ? DocThumb(doc: Doc(r), width: 40)
           : SizedBox(width: 40, child: Icon(icon)),
-      title: Text(name, maxLines: 2, overflow: TextOverflow.ellipsis),
-      subtitle: Row(children: [
-        Flexible(
-            child: Text(kind, maxLines: 1, overflow: TextOverflow.ellipsis)),
+      title: Text(name,
+          maxLines: context.lines(2), overflow: TextOverflow.ellipsis),
+      subtitle: Wrap(spacing: 6, runSpacing: 4, children: [
+        Text(kind, maxLines: context.lines(1), overflow: TextOverflow.ellipsis),
         if (r.isA(OmClass.document) &&
-            c.secrecyOfDoc(Doc(r)) != Secrecy.openbaar) ...[
-          const SizedBox(width: 6),
+            c.secrecyOfDoc(Doc(r)) != Secrecy.openbaar)
           SecrecyTag(c.secrecyOfDoc(Doc(r))),
-        ],
         if (r.isA(OmClass.agendaItem) &&
-            AgendaItem(r).secrecy != Secrecy.openbaar) ...[
-          const SizedBox(width: 6),
+            AgendaItem(r).secrecy != Secrecy.openbaar)
           SecrecyTag(AgendaItem(r).secrecy),
-        ],
+        if (match != null)
+          Text.rich(
+            TextSpan(children: [
+              if (match.page != null) TextSpan(text: 'Blz. ${match.page}: '),
+              TextSpan(text: match.before),
+              TextSpan(
+                  text: match.found,
+                  style: TextStyle(
+                      fontWeight: FontWeight.w800, color: context.om.ink)),
+              TextSpan(text: match.after),
+            ]),
+            maxLines: context.lines(3),
+            overflow: TextOverflow.ellipsis,
+          ),
       ]),
       onTap: open,
     );

@@ -5,6 +5,7 @@ import 'package:atomic_sync/atomic_sync.dart';
 import 'package:atomic_sync/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openmeeting/data/council.dart';
+import 'package:openmeeting/data/file_text.dart';
 import 'package:openmeeting/data/models.dart';
 import 'package:openmeeting/data/obv.dart';
 import 'package:openmeeting/data/ori.dart';
@@ -87,5 +88,82 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 50));
     expect(backend.resources.length, before);
     c.dispose();
+  });
+
+  group('the text of imported documents', () {
+    late Council c;
+    late List<Doc> docs;
+    setUp(() async {
+      final loader = ObvLoader(fetch);
+      final houten =
+          (await loader.sources()).firstWhere((s) => s.key == 'houten');
+      final load = await loader.load(store, houten,
+          me: 'Joep', now: DateTime(2026, 10, 30));
+      c = Council(store, load.drives);
+      await c.load();
+      docs = c.allDocs.where(c.lacksText).toList();
+      expect(docs, isNotEmpty);
+    });
+    tearDown(() => c.dispose());
+
+    test('is fetched for all, once, and searched', () async {
+      final asked = <String>[];
+      final target = Ori.idOf(docs.last);
+      // Far past the part that is shown on the screen.
+      final long = '# Kop\n\n${'woord ' * 2000}\n\nHet **zeldzame** woord '
+          '[kiekendief](https://example.nl/x).';
+      Future<String> load(String id) async {
+        asked.add(id);
+        return id == target ? long : '';
+      }
+
+      expect(c.search('kiekendief'), isEmpty);
+      await c.loadImportedText(load, pause: Duration.zero);
+      expect(asked.toSet(), {for (final d in docs) Ori.idOf(d)});
+      expect(asked.length, asked.toSet().length);
+      expect(c.textsToLoad, 0);
+      final hits = c.search('kiekendief');
+      expect(hits, isNotEmpty);
+      final hit = c.doc(hits.first.subject)!;
+      expect(Ori.idOf(hit), target);
+      expect(hit.description.length, lessThan(4100));
+      final m = c.fileMatch(hit, 'kiekendief')!;
+      expect('${m.before}${m.found}${m.after}',
+          endsWith('Het zeldzame woord kiekendief.'));
+
+      // Kept, also where the source had none.
+      asked.clear();
+      final again = Council(store, c.drives);
+      addTearDown(again.dispose);
+      await again.load();
+      await again.loadImportedText(load, pause: Duration.zero);
+      expect(asked, isEmpty);
+      expect(again.search('kiekendief'), isNotEmpty);
+      expect(c.clerkLog, isEmpty);
+    });
+
+    test('stops offline, and goes on the next time', () async {
+      var asked = 0;
+      await c.loadImportedText((_) async {
+        asked++;
+        throw StateError('offline');
+      }, pause: Duration.zero);
+      expect(asked, 3);
+      expect(docs.every((d) => c.lacksText(c.doc(d.subject)!)), isTrue);
+      await c.loadImportedText((_) async => 'tekst', pause: Duration.zero);
+      expect(c.allDocs.where(c.lacksText), isEmpty);
+    });
+
+    test('is searched without the marks of Markdown', () {
+      expect(
+          plainMarkdown('## Kop\n_Schuin_ en **vet**, a_b.\n\n'
+              '| Wie | Wat |\n|---|---|\n| Raad<br>Griffie | 1 |\n- punt'),
+          'Kop\nSchuin en vet, a_b.\n\nWie Wat\n\nRaad Griffie 1\npunt');
+    });
+
+    test('is empty when the source does not have the document', () async {
+      final loader = ObvLoader((path) async => throw ObvMissing(path));
+      expect(await loader.text('document:weg'), '');
+    });
   });
 }

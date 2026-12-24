@@ -304,6 +304,21 @@ class _Seeder {
         '64 technische vragen van vijf fracties, met de antwoorden van het college.');
     await item(gr, '5', 'Sluiting', ItemKindName.kop, n++);
 
+    // An event members can sign up for.
+    await make(meetings, [
+      AtomicNs.meeting
+    ], {
+      Props.name: 'Werkbezoek Zonnepark De Hooge Weide',
+      OmProp.calendarKind: CalendarKind.evenement.name,
+      OmProp.gremium: LinkValue(raad),
+      OmProp.startsAt: day(3, 14),
+      OmProp.endsAt: day(3, 16, 30),
+      OmProp.location: 'Verzamelen bij het gemeentehuis',
+      Props.description: 'Rondleiding over het terrein met de initiatiefnemer '
+          'en omwonenden. Trek stevige schoenen aan.',
+      OmProp.signUp: true,
+    });
+
     // Commissie Samenleving, last week, ended.
     final cs = await meeting(meetings, samenleving, 'Commissie Samenleving',
         day(-6, 19, 30), day(-6, 22), 'Raadzaal, gemeentehuis Eemdal',
@@ -397,6 +412,141 @@ class _Seeder {
         Props.sortOrder: i++,
       });
     }
+
+    // What the council waits for: the carried motion and toezeggingen.
+    final motie = await store.getResource(speelMotie);
+    motie.set(OmProp.submitters, [m['sanne']!, m['ayse']!]);
+    motie.set(OmProp.followUpStatus, FollowUpStatus.loopt.name);
+    motie.set(OmProp.responsible, LinkValue(m['koen']!));
+    motie.set(OmProp.dueDate, day(40, 0));
+    motie.set(OmProp.followUpNote,
+        'Het onderhoud is opgenomen in de ontwerpbegroting.');
+    await motie.save();
+    Future<void> toezegging(String item, String name, String who, DateTime due,
+            {FollowUpStatus status = FollowUpStatus.open,
+            String note = '',
+            DateTime? settled}) =>
+        make(item, [
+          OmClass.commitment
+        ], {
+          Props.name: name,
+          OmProp.followUpStatus: status.name,
+          OmProp.responsible: LinkValue(m[who]!),
+          OmProp.dueDate: due,
+          if (note.isNotEmpty) OmProp.followUpNote: note,
+          if (settled != null) OmProp.settledAt: settled,
+        });
+    await toezegging(
+        speel,
+        'De raad krijgt een overzicht van het onderhoud aan alle speeltuinen',
+        'koen',
+        day(-2, 0));
+    await toezegging(
+        jeugd,
+        'De raad ontvangt de cijfers over de wachttijden per aanbieder',
+        'koen',
+        day(24, 0));
+    await toezegging(
+        bieb,
+        'De bezoekcijfers van de bibliotheek komen als bijlage bij het verslag',
+        'koen',
+        day(-3, 0),
+        status: FollowUpStatus.afgedaan,
+        note: 'Verstuurd met de raadsinformatiebrief.',
+        settled: day(-4, 0));
+
+    // Written questions, and what is planned for the coming years.
+    final vragen = await folder(council, 'Schriftelijke vragen');
+    Future<String> vraag(String name, String text, List<String> by, DateTime at,
+            DateTime due,
+            {String answer = '', DateTime? settled}) =>
+        make(vragen, [
+          OmClass.question
+        ], {
+          Props.name: name,
+          Props.description: text,
+          OmProp.submittedAt: at,
+          OmProp.submitters: [for (final k in by) m[k]!],
+          OmProp.responsible: LinkValue(m['koen']!),
+          OmProp.dueDate: due,
+          OmProp.followUpStatus: settled == null
+              ? FollowUpStatus.open.name
+              : FollowUpStatus.afgedaan.name,
+          if (answer.isNotEmpty) OmProp.followUpNote: answer,
+          if (settled != null) OmProp.settledAt: settled,
+        });
+    await vraag(
+        'Verkeersveiligheid rond de basisschool',
+        '1. Kent het college de klachten over de Schoolstraat?\n'
+            '2. Wat doet het college om het halen en brengen veiliger te maken?',
+        ['bram'],
+        day(-10, 0),
+        day(20, 0));
+    await vraag(
+        'Wachtlijst volkstuinen',
+        '1. Hoeveel inwoners staan op de wachtlijst?\n'
+            '2. Ziet het college ruimte voor nieuwe tuinen?',
+        ['noor', 'marieke'],
+        day(-48, 0),
+        day(-18, 0),
+        answer: 'Er staan 64 inwoners op de wachtlijst. Bij de omgevingsvisie '
+            'zoekt het college ruimte voor 30 tuinen.',
+        settled: day(-21, 0));
+    final planning = await folder(council, 'Langetermijnagenda');
+    Future<String> gepland(String name, int months, PlanKind kind,
+            String gremium, String who) =>
+        make(planning, [
+          OmClass.planned
+        ], {
+          Props.name: name,
+          OmProp.plannedFor: DateTime(now.year, now.month + months),
+          OmProp.planKind: kind.name,
+          OmProp.gremium: LinkValue(gremium),
+          OmProp.responsible: LinkValue(m[who]!),
+        });
+    await gepland('Kadernota', 5, PlanKind.besluit, raad, 'lotte');
+    await gepland('Evaluatie inkoop jeugdzorg', 14, PlanKind.informatie,
+        samenleving, 'koen');
+    final warmte = await gepland(
+        'Warmteprogramma Eemdal', 3, PlanKind.bespreking, ruimte, 'koen');
+
+    // Themadossiers: one subject followed across meetings.
+    final dossiers = await folder(council, 'Dossiers');
+    Future<String> themadossier(String parent, String name, String description,
+            {String terms = ''}) =>
+        make(parent, [
+          OmClass.dossier
+        ], {
+          Props.name: name,
+          Props.description: description,
+          if (terms.isNotEmpty) OmProp.searchTerms: terms,
+        });
+    Future<void> part(String dossier, String about) =>
+        make(dossier, [OmClass.dossierEntry], {OmProp.about: LinkValue(about)});
+    final groen = await themadossier(dossiers, 'Groen en spelen in Eemdorp',
+        'Hoe de raad beslist over groen, speelplekken en ruimte om buiten te zijn in Eemdorp.',
+        terms: 'speeltuin OR volkstuinen OR groen');
+    await part(groen, speel);
+    await part(groen, visie);
+    await make(groen, [
+      OmClass.dossierEntry
+    ], {
+      Props.name: 'Inloopavond met bewoners',
+      Props.description:
+          'Zestig bewoners spraken in buurthuis De Schakel over de toekomst van de speeltuin.',
+      OmProp.eventDate: day(-34, 19, 30),
+    });
+    final zonnepark = await themadossier(dossiers, 'Energietransitie',
+        'Opwek van zon en wind, het warmtenet en energie besparen in Eemdal.',
+        terms: 'zonnepark OR warmtenet OR windmolen');
+    final hoogeWeide = await themadossier(zonnepark, 'Zonnepark De Hooge Weide',
+        'Het zonnepark van 14 hectare ten noorden van Eemdorp.');
+    await part(hoogeWeide, zon);
+    await part(zonnepark, warmte);
+    final jeugdzorg = await themadossier(
+        dossiers, 'Jeugdzorg', 'Inkoop, budget en kwaliteit van de jeugdzorg.');
+    await part(jeugdzorg, jeugd);
+    await part(jeugdzorg, begroting);
 
     // Comments in the caucus drive.
     await comment(zonVoorstel, 'thijs', now.subtract(const Duration(hours: 26)),

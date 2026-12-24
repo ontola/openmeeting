@@ -10,13 +10,18 @@ import '../data/council.dart';
 import '../data/meldingen.dart';
 import 'call/call.dart';
 import 'common.dart';
+import 'document_screen.dart';
 import 'drafts_screen.dart';
 import 'feedback.dart';
 import 'focus_ring.dart';
 import 'role.dart';
 import 'remarks.dart';
 import 'search_screen.dart';
+import 'meeting_screen.dart';
+import 'picture.dart';
+import 'side_bar.dart';
 import 'theme.dart';
+import 'migration_screen.dart' show MigrationAccess;
 import 'week_screen.dart';
 
 class OpenMeetingApp extends StatelessWidget {
@@ -30,7 +35,8 @@ class OpenMeetingApp extends StatelessWidget {
       this.onReload,
       this.loadText,
       this.invite,
-      this.putOnServer});
+      this.putOnServer,
+      this.migration});
 
   final Council council;
 
@@ -60,6 +66,10 @@ class OpenMeetingApp extends StatelessWidget {
   /// the council is on a server already, and on the web demo.
   final Future<String?> Function()? putOnServer;
 
+  /// Reaches the web and the disk for a migration out of another system; none
+  /// on the web demo.
+  final MigrationAccess? migration;
+
   @override
   Widget build(BuildContext context) {
     return CouncilScope(
@@ -73,27 +83,83 @@ class OpenMeetingApp extends StatelessWidget {
         loadText: loadText,
         invite: invite,
         putOnServer: putOnServer,
+        migration: migration,
         child: RoleScope(
-          child: MaterialApp(
-            title: 'OpenMeeting',
-            debugShowCheckedModeBanner: false,
-            theme: omTheme(Brightness.light),
-            darkTheme: omTheme(Brightness.dark),
-            locale: const Locale('nl'),
-            supportedLocales: const [Locale('nl')],
-            localizationsDelegates: GlobalMaterialLocalizations.delegates,
-            builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
-              value: systemBars(Theme.of(context).brightness),
-              child: CallScope(
-                  writing: council.writing,
-                  child: FocusRing(color: context.om.seal, child: child!)),
-            ),
-            home: const HomeShell(),
-          ),
+          child: _Branded(
+              council: council,
+              builder: (light, dark) => MaterialApp(
+                    title: 'OpenMeeting',
+                    debugShowCheckedModeBanner: false,
+                    theme: light,
+                    darkTheme: dark,
+                    locale: const Locale('nl'),
+                    supportedLocales: const [Locale('nl')],
+                    localizationsDelegates:
+                        GlobalMaterialLocalizations.delegates,
+                    builder: (context, child) =>
+                        AnnotatedRegion<SystemUiOverlayStyle>(
+                      value: systemBars(Theme.of(context).brightness),
+                      child: CallScope(
+                          writing: council.writing,
+                          child:
+                              FocusRing(color: context.om.seal, child: child!)),
+                    ),
+                    home: const HomeShell(),
+                  )),
         ),
       ),
     );
   }
+}
+
+/// Builds with the themes in the council's colour, again when that changes.
+class _Branded extends StatefulWidget {
+  const _Branded({required this.council, required this.builder});
+  final Council council;
+  final Widget Function(ThemeData light, ThemeData dark) builder;
+
+  @override
+  State<_Branded> createState() => _BrandedState();
+}
+
+class _BrandedState extends State<_Branded> {
+  int? _brand;
+  late ThemeData _light, _dark;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.council.addListener(_look);
+    _make();
+  }
+
+  @override
+  void didUpdateWidget(_Branded old) {
+    super.didUpdateWidget(old);
+    if (old.council == widget.council) return;
+    old.council.removeListener(_look);
+    widget.council.addListener(_look);
+    _make();
+  }
+
+  @override
+  void dispose() {
+    widget.council.removeListener(_look);
+    super.dispose();
+  }
+
+  void _look() {
+    if (widget.council.brandColor != _brand) setState(_make);
+  }
+
+  void _make() {
+    _brand = widget.council.brandColor;
+    _light = omTheme(Brightness.light, brand: _brand);
+    _dark = omTheme(Brightness.dark, brand: _brand);
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(_light, _dark);
 }
 
 /// Makes an invite link for [claim] on the council's server, or null when
@@ -112,6 +178,7 @@ class AppConfig extends InheritedWidget {
       this.loadText,
       this.invite,
       this.putOnServer,
+      this.migration,
       required super.child});
   final bool demo;
   final Widget? account;
@@ -121,6 +188,7 @@ class AppConfig extends InheritedWidget {
   final Future<String> Function(String oriId)? loadText;
   final InviteMaker? invite;
   final Future<String?> Function()? putOnServer;
+  final MigrationAccess? migration;
 
   static AppConfig of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<AppConfig>()!;
@@ -255,13 +323,43 @@ class _HomeShellState extends State<HomeShell> {
     }
   }
 
+  /// Opens [page] of [subject] from the side bar, on top of the current tab.
+  /// One opened from there before makes place, so going back leads to where
+  /// you were and not through every shortcut.
+  void _shortcut(String subject, Widget page) {
+    final nav = _navs[_tab].currentState;
+    if (nav == null) return;
+    late RouteSettings top;
+    nav.popUntil((r) {
+      top = r.settings;
+      return true;
+    });
+    if (top.name == 'shortcut' && top.arguments == subject) return;
+    final route = MaterialPageRoute<void>(
+        settings: RouteSettings(name: 'shortcut', arguments: subject),
+        builder: (_) => page);
+    top.name == 'shortcut'
+        ? unawaited(nav.pushReplacement(route))
+        : unawaited(nav.push(route));
+  }
+
+  void _openMeeting(String meeting) {
+    if (_tab != 0) _select(0);
+    _shortcut(meeting, MeetingScreen(meeting: meeting));
+  }
+
+  void _openDoc(String doc) =>
+      _shortcut(doc, RememberOpened(doc: doc, child: DocumentScreen(doc: doc)));
+
   @override
   Widget build(BuildContext context) {
     final council = context.council;
     if (!council.loaded) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
-    final wide = MediaQuery.sizeOf(context).width >= 900;
+    final width = MediaQuery.sizeOf(context).width;
+    final wide = width >= 900;
+    final account = AppConfig.of(context).account;
     final week = DateTime.now().subtract(const Duration(days: 7));
     final tabs = _tabs(council.forMe.where((r) => r.at.isAfter(week)).length +
         (council.meldingen?.unread ?? 0));
@@ -324,40 +422,48 @@ class _HomeShellState extends State<HomeShell> {
                     policy: ReadingOrderTraversalPolicy(),
                     child: Focus(
                       focusNode: _rail,
-                      child: NavigationRail(
-                        selectedIndex: _tab,
-                        onDestinationSelected: _select,
-                        labelType: NavigationRailLabelType.all,
-                        backgroundColor: context.om.card,
-                        trailing: Expanded(
-                          child: Align(
-                            alignment: Alignment.bottomCenter,
-                            child: Padding(
-                              padding: const EdgeInsets.only(bottom: 16),
-                              child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    FeedbackButton(screen: tabs[_tab].label),
-                                    if (AppConfig.of(context).account
-                                        case final account?) ...[
-                                      const SizedBox(height: 8),
-                                      account,
-                                    ],
-                                  ]),
+                      child: width >= SideBar.minWindow
+                          ? SideBar(
+                              tabs: tabs,
+                              selected: _tab,
+                              onSelect: _select,
+                              onMeeting: _openMeeting,
+                              onDoc: _openDoc,
+                              account: account)
+                          : NavigationRail(
+                              selectedIndex: _tab,
+                              onDestinationSelected: _select,
+                              labelType: NavigationRailLabelType.all,
+                              backgroundColor: context.om.card,
+                              trailing: Expanded(
+                                child: Align(
+                                  alignment: Alignment.bottomCenter,
+                                  child: Padding(
+                                    padding: const EdgeInsets.only(bottom: 16),
+                                    child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          FeedbackButton(
+                                              screen: tabs[_tab].label),
+                                          if (account != null) ...[
+                                            const SizedBox(height: 8),
+                                            account,
+                                          ],
+                                        ]),
+                                  ),
+                                ),
+                              ),
+                              leading: const Padding(
+                                  padding: EdgeInsets.symmetric(vertical: 16),
+                                  child: CouncilMark()),
+                              destinations: [
+                                for (final t in tabs)
+                                  NavigationRailDestination(
+                                      icon: t.icon,
+                                      selectedIcon: t.selectedIcon,
+                                      label: Text(t.label)),
+                              ],
                             ),
-                          ),
-                        ),
-                        leading: const Padding(
-                            padding: EdgeInsets.symmetric(vertical: 16),
-                            child: OmMark()),
-                        destinations: [
-                          for (final t in tabs)
-                            NavigationRailDestination(
-                                icon: t.icon,
-                                selectedIcon: t.selectedIcon,
-                                label: Text(t.label)),
-                        ],
-                      ),
                     ),
                   ),
                 ),

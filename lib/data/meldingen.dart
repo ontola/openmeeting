@@ -226,6 +226,7 @@ String? changeLabel(InboxItem item) {
   if (p.contains(OmProp.file) || p.contains(OmProp.documentUrl)) {
     return 'Nieuwe versie';
   }
+  if (p.contains(OmProp.linkedDocuments)) return 'Ander stuk erbij';
   if (p.contains(OmProp.decision)) return 'Besluit';
   if (p.contains(OmProp.voteOutcome)) return 'Uitslag';
   return 'Gewijzigd';
@@ -237,10 +238,7 @@ String? changeLabel(InboxItem item) {
 Future<void> seedNotifications(Store store, Meldingen m, Council c) async {
   final inbox = await Inbox.open(store, m.homeDrive);
   final meetings = c.myMeetings;
-  final docs = [
-    for (final x in meetings)
-      for (final i in c.agenda(x.subject)) ...c.docs(i.subject)
-  ];
+  final docs = [for (final x in meetings) ...c.meetingDocs(x.subject)];
   if (meetings.isEmpty || docs.isEmpty) return;
   final clerk = c.members.where((x) => x.role.contains('griff')).firstOrNull ??
       c.members.first;

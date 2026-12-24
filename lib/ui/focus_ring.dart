@@ -78,12 +78,32 @@ class _FocusRingState extends State<FocusRing>
         box.attached &&
         box.hasSize &&
         stack is RenderBox &&
-        // A whole page or the app itself holding focus is no control.
-        box.size.width < stack.size.width * 0.9) {
+        // A whole page or the app itself holding focus is no control, also
+        // beside the side bar. A row in a list on a phone is, though it is as
+        // wide as the screen.
+        focus is! FocusScopeNode &&
+        (box.size.width < stack.size.width * 0.9 ||
+            box.size.height < stack.size.height * 0.5) &&
+        !_ownBorder(focus!.context!)) {
       final topLeft = box.localToGlobal(Offset.zero, ancestor: stack);
-      rect = (topLeft & box.size).inflate(3);
+      // Inside the window, also around something against its edge.
+      rect = (topLeft & box.size)
+          .inflate(3)
+          .intersect((Offset.zero & stack.size).deflate(1));
+      if (rect.width <= 0 || rect.height <= 0) rect = null;
     }
     if (rect != _rect && mounted) setState(() => _rect = rect);
+  }
+
+  /// A text field draws its own focused border; a second ring inside it
+  /// only looks doubled. Only the text itself: a button inside the field,
+  /// such as Wissen, still gets the ring.
+  static bool _ownBorder(BuildContext focused) {
+    if (focused.findAncestorWidgetOfExactType<EditableText>() == null) {
+      return false;
+    }
+    final field = focused.findAncestorWidgetOfExactType<InputDecorator>();
+    return field != null && field.decoration.border != InputBorder.none;
   }
 
   @override
