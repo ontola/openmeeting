@@ -21,6 +21,18 @@ abstract final class AtomicNs {
   /// The plain text in a `File`, for searching; the pages of a PDF are apart
   /// by a form feed. Empty when the file was read and has no text.
   static const textContent = 'https://atomicdata.dev/properties/textContent';
+
+  /// A publication feed: atomic-server numbers the records of its entries
+  /// and serves them at `/sync-feed/{id}` (snapshot and feed by cursor).
+  static const feed = 'https://atomicdata.dev/classes/Feed';
+  static const feedEntry = 'https://atomicdata.dev/classes/FeedEntry';
+
+  /// On a feed entry: its current record (JSON).
+  static const feedRecord = 'https://atomicdata.dev/properties/feedRecord';
+
+  /// On a feed: JSON the server adds to its service document.
+  static const feedDescription =
+      'https://atomicdata.dev/properties/feedDescription';
 }
 
 /// Atomic Canvas (`atomicdata.dev/ontology/canvas`): the drawings of the data
@@ -185,6 +197,19 @@ abstract final class OmProp {
   /// On the council drive: the drive with the meetings the clerks prepare,
   /// read by the clerks only. Publishing moves a meeting out of it.
   static const conceptDrive = '${_p}conceptDrive';
+
+  /// On the council drive: the feed (an Atomic `Feed`) in which the clerk
+  /// publishes what is openbaar for inwoners and OpenBesluitvorming, in its
+  /// own drive that everyone may read.
+  static const publicationFeed = '${_p}publicationFeed';
+
+  /// On a feed entry: which item it publishes (`<resourceType>|<id>`).
+  static const feedKey = '${_p}feedKey';
+
+  /// On a feed entry of a document: the copy of its file in the publication
+  /// drive, and the file it was copied from.
+  static const publishedFile = '${_p}publishedFile';
+  static const publishedFrom = '${_p}publishedFrom';
 
   /// On the council drive: the drives for geheim documents, one per set of
   /// readers (each read by those readers and the clerks). Opaque ids; who
