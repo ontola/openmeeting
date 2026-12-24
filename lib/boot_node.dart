@@ -384,8 +384,7 @@ class _NodeAppState extends State<NodeApp> {
           .then((_) => _linkPush(m))
           .catchError((Object e) => debugPrint('[openmeeting] meldingen: $e')));
       if (saved.server case final server?) {
-        final calendar =
-            OwnCalendar(council, home, origin: server, agent: agent);
+        final calendar = OwnCalendar(council, home, origin: server);
         council.ownCalendar = calendar;
         unawaited(calendar.load().catchError(
             (Object e) => debugPrint('[openmeeting] eigen agenda: $e')));

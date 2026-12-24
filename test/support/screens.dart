@@ -57,13 +57,6 @@ import 'package:openmeeting/ui/submissions.dart';
 
 import 'a11y.dart';
 
-/// A made-up agent (a key of 32 times 7) and what its private drive is made
-/// with, see `CalendarFeed.worksIn`.
-const _calendarAgent =
-    'atomic:agent:BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc';
-const _calendarCertificate =
-    'AQAHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwAAAAAAAAAAX2I5eYDcNKaF5e5X-grAWAAAAAA';
-
 const _step = Duration(milliseconds: 100);
 
 /// A small council to migrate: a raad with a document without a file, and a
@@ -430,31 +423,14 @@ void screenTests({required bool fits}) {
     'Eigen agenda': (t) async {
       // Made in there too: its futures wait for the clock they start under.
       final own = (await t.runAsync(() async {
-        final home = await c.store.getResource(c.meldingen!.homeDrive);
-        home.set('https://atomicdata.dev/properties/genesis',
-            const StringValue(_calendarCertificate));
-        await home.save();
-        final own = OwnCalendar(c, home.subject,
-            origin: 'https://raad.example',
-            agent: _calendarAgent,
-            fetch: (_) async => true);
+        final own = OwnCalendar(c, c.meldingen!.homeDrive,
+            origin: 'https://raad.example', fetch: (_) async => true);
         await own.turn(true);
         return own;
       }))!;
       addTearDown(own.dispose);
       await push(t, OwnCalendarScreen.route(own));
       expect(find.text('Link kopiëren'), findsOneWidget);
-    },
-    'Eigen agenda met een ouder account': (t) async {
-      final own = (await t.runAsync(() async {
-        final own = OwnCalendar(c, c.meldingen!.homeDrive,
-            origin: 'https://raad.example', agent: _calendarAgent);
-        await own.load();
-        return own;
-      }))!;
-      addTearDown(own.dispose);
-      await push(t, OwnCalendarScreen.route(own));
-      expect(find.text('Dit kan nog niet met jouw account'), findsOneWidget);
     },
     'Attendering sturen': (t) async {
       showAttenderen(top(t), about: voted.subject, title: voted.name).ignore();
