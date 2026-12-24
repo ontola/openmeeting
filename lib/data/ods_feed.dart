@@ -143,8 +143,7 @@ abstract final class Ods {
         if (file != null) 'bestandsurl': file,
         if (file != null && info != null && info.mimetype.isNotEmpty)
           'formaat': info.mimetype,
-        if (file != null && info != null && info.size > 0)
-          'omvang': info.size,
+        if (file != null && info != null && info.size > 0) 'omvang': info.size,
         'wooinformatiecategorie': vergaderstuk,
         if (submitted != null) 'datumingediend': _date(submitted),
         'informatieobjecttype': d.kind.name,
@@ -195,6 +194,10 @@ class SyncResult {
   bool get changed => written + withdrawn > 0;
 }
 
+/// What the clerk writes for the public page (`publiek/`): a text above the
+/// meetings and the address for questions.
+typedef PublicPage = ({String text, String contact});
+
 /// The council's publication feed: setting it up, and keeping it in line
 /// with what is openbaar. Only the clerk writes it.
 class Publication {
@@ -234,6 +237,86 @@ class Publication {
     return '${server.replaceAll(RegExp(r'/+$'), '')}/sync-feed/$id';
   }
 
+  /// The key in the feed's description that the public page (`publiek/`)
+  /// reads: `kleur`, `logo`, `tekst` and `contact`. Not part of ODS; other
+  /// readers skip it.
+  static const pageKey = 'publiekspagina';
+
+  static Map<String, Object?> _descriptionOf(Resource? feed) =>
+      switch (feed?.getJson(AtomicNs.feedDescription)) {
+        final Map m => {for (final e in m.entries) '${e.key}': e.value},
+        _ => {},
+      };
+
+  static Map<String, Object?> _pageOf(Map<String, Object?> description) =>
+      switch (description[pageKey]) {
+        final Map m => {for (final e in m.entries) '${e.key}': e.value},
+        _ => {},
+      };
+
+  /// What the clerk wrote for the public page.
+  Future<PublicPage> page() async {
+    final page = _pageOf(_descriptionOf(await _feed()));
+    return (
+      text: '${page['tekst'] ?? ''}',
+      contact: '${page['contact'] ?? ''}',
+    );
+  }
+
+  /// Changes what the clerk wrote for the public page; an empty field goes.
+  Future<void> setPage(PublicPage value) async {
+    final contact = value.contact.trim();
+    if (contact.isNotEmpty &&
+        !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(contact)) {
+      throw ArgumentError('Vul een e-mailadres in, zoals griffie@gemeente.nl.');
+    }
+    final feed = await _feed();
+    if (feed == null) throw StateError('Start eerst met publiceren.');
+    await _putPage(
+        feed, {'tekst': value.text.trim(), 'contact': value.contact.trim()});
+  }
+
+  /// Merges [change] into the page's part of the description, and saves only
+  /// when something differs. An empty or null value takes its key away.
+  Future<void> _putPage(Resource feed, Map<String, String?> change) async {
+    final description = _descriptionOf(feed);
+    final page = _pageOf(description);
+    for (final MapEntry(:key, :value) in change.entries) {
+      (value ?? '').isEmpty ? page.remove(key) : page[key] = value;
+    }
+    if (Ods.same(page, _pageOf(description))) return;
+    page.isEmpty ? description.remove(pageKey) : description[pageKey] = page;
+    feed.setJson(AtomicNs.feedDescription, description);
+    await feed.save();
+  }
+
+  /// Takes the council's colour and logo along to the public page. The logo
+  /// is copied into the feed's drive, as the files of documents are.
+  Future<void> _syncLook(Resource feed) async {
+    final color = c.brandColor;
+    final logo = c.logo;
+    if (feed.getLink(OmProp.publishedFrom) != logo) {
+      // Not on this device yet: the page keeps the logo it had.
+      final copied = logo == null ? null : await _copyFile(feed, logo);
+      if (logo == null || copied != null) {
+        await _dropCopy(feed);
+        if (copied != null) {
+          feed.set(OmProp.publishedFrom, LinkValue(logo!));
+          feed.set(OmProp.publishedFile, LinkValue(copied.$1));
+        }
+        await feed.save();
+      }
+    }
+    final copy = feed.getLink(OmProp.publishedFile);
+    final url = copy == null
+        ? null
+        : (await store.getResourceOrNull(copy))?.getString(Props.downloadUrl);
+    await _putPage(feed, {
+      'kleur': color == null ? null : showBrandColor(color),
+      'logo': url == null ? null : _public(url),
+    });
+  }
+
   /// Starts publishing under [organisatiecode] (TOOI, such as `gm0342`), or
   /// changes the code. Makes the drive and the feed the first time.
   Future<Resource> start(String organisatiecode) async {
@@ -262,7 +345,9 @@ class Publication {
       council.set(OmProp.publicationFeed, LinkValue(feed.subject));
       await council.save();
     }
+    final page = _descriptionOf(feed)[pageKey];
     feed.setJson(AtomicNs.feedDescription, {
+      if (page != null) pageKey: page,
       'rol': 'bronhouder',
       'organisaties': [
         {'organisatiecode': code, 'naam': name}
@@ -281,6 +366,7 @@ class Publication {
     final feed = await _feed();
     final code = await organisatiecode();
     if (feed == null || code == null) return const SyncResult();
+    await _syncLook(feed);
 
     final entries = <String, Resource>{};
     for (final s in await feed.childSubjects(limit: 1000000)) {
