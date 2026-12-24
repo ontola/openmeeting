@@ -85,6 +85,16 @@ class _OwnCalendarScreenState extends State<OwnCalendarScreen> {
       body: ListenableBuilder(
         listenable: cal,
         builder: (context, _) {
+          if (!cal.possible) {
+            return const Readable(
+              child: ListTile(
+                leading: Icon(Icons.info_outline),
+                title: Text('Dit kan nog niet met jouw account'),
+                subtitle: Text(
+                    'Je account is van een ouder type en heeft geen eigen ruimte waar je agenda veilig in kan staan. Je kunt een vergadering wel los in je agenda zetten, en meldingen blijven werken.'),
+              ),
+            );
+          }
           final link = cal.link;
           final webcal = link?.replaceFirst(RegExp('^https?:'), 'webcal:');
           return Readable(

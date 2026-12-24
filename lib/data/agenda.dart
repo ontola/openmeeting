@@ -126,7 +126,7 @@ extension AgendaWork on Council {
       }
     }
     final under = {
-      for (final s in [...await store.backend.childSubjects(from)]) s,
+      for (final s in [...await _childrenOf(from)]) s,
       for (final r in _all.values)
         if (r.getLink(Props.parent) == from) r.subject,
     };

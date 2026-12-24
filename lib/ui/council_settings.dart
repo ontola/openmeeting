@@ -4,7 +4,9 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../data/council.dart';
 import '../data/models.dart';
+import 'app.dart';
 import 'common.dart';
+import 'migration_screen.dart';
 import 'picture.dart';
 import 'theme.dart';
 import 'zaak.dart';
@@ -223,6 +225,20 @@ class _CouncilSettingsScreenState extends State<CouncilSettingsScreen> {
                         trailing: const Icon(Icons.chevron_right),
                         onTap: () => Navigator.of(context)
                             .push(ZaaksysteemScreen.route()),
+                      ),
+                    ),
+                  ],
+                  if (AppConfig.of(context).migration != null) ...[
+                    const SectionTitle('Historie'),
+                    Card(
+                      clipBehavior: Clip.antiAlias,
+                      child: ListTile(
+                        title: const Text('Overzetten uit een ander systeem'),
+                        subtitle: const Text(
+                            'Vergaderingen, stukken en stemmingen van vroeger'),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () =>
+                            Navigator.of(context).push(MigrationScreen.route()),
                       ),
                     ),
                   ],

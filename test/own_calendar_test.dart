@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:atomic_sync/atomic_sync.dart';
 import 'package:atomic_sync/testing.dart';
 import 'package:flutter/material.dart';
@@ -10,6 +12,12 @@ import 'package:openmeeting/data/own_calendar.dart';
 import 'package:openmeeting/data/seed.dart';
 import 'package:openmeeting/ui/own_calendar_screen.dart';
 import 'package:openmeeting/ui/theme.dart';
+
+final _me = 'atomic:agent:${base64Url.encode(List.filled(32, 7))}';
+
+/// What the private drive of [_me] is made with (`CalendarFeed.worksIn`).
+const _certificate =
+    'AQAHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwAAAAAAAAAAX2I5eYDcNKaF5e5X-grAWAAAAAA';
 
 void main() {
   late InMemoryBackend backend;
@@ -25,11 +33,15 @@ void main() {
     store = Store(backend: backend);
     final drives = await seedDemo(store, now: DateTime(2026, 10, 30, 15));
     backend.agent = drives.me;
-    home = (await store.createDrive('Sanne')).subject;
+    final mine = await store.createDrive('Sanne');
+    mine.set('https://atomicdata.dev/properties/genesis',
+        const StringValue(_certificate));
+    await mine.save();
+    home = mine.subject;
     c = Council(store, drives);
     await c.load();
     own = c.ownCalendar = OwnCalendar(c, home,
-        origin: 'https://raad.example', fetch: (_) async => there);
+        origin: 'https://raad.example', agent: _me, fetch: (_) async => there);
     await own.load();
   });
 
@@ -47,7 +59,8 @@ void main() {
     await own.turn(true);
     expect(own.link, startsWith('https://raad.example/calendar/'));
     // Another device of mine finds the same link.
-    final other = OwnCalendar(c, home, origin: 'https://raad.example');
+    final other =
+        OwnCalendar(c, home, origin: 'https://raad.example', agent: _me);
     await other.load();
     expect(other.link, own.link);
     other.dispose();
@@ -87,6 +100,23 @@ void main() {
     expect((await feed()).getLinks(CalendarNs.feedPrivateSources),
         contains(drive));
     expect(own.link, before);
+  });
+
+  testWidgets('an older account is told, and gets no link', (tester) async {
+    final old = await tester.runAsync(() async {
+      final drive = await store.createDrive('Oud');
+      final own = OwnCalendar(c, drive.subject,
+          origin: 'https://raad.example', agent: _me);
+      await own.load();
+      return own;
+    });
+    addTearDown(old!.dispose);
+    await tester.pumpWidget(MaterialApp(
+        theme: omTheme(Brightness.light),
+        home: OwnCalendarScreen(calendar: old)));
+    await tester.pumpAndSettle();
+    expect(find.text('Dit kan nog niet met jouw account'), findsOneWidget);
+    expect(find.byType(Switch), findsNothing);
   });
 
   testWidgets('on, copy the link, and say when it does not work',

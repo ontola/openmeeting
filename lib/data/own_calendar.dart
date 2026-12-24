@@ -18,7 +18,9 @@ enum CalendarLink { checking, works, fails }
 /// `icsBytes`: the app cannot guard another calendar.
 class OwnCalendar extends ChangeNotifier {
   OwnCalendar(this.council, this.homeDrive,
-      {required this.origin, Future<bool> Function(Uri)? fetch})
+      {required this.origin,
+      required this.agent,
+      Future<bool> Function(Uri)? fetch})
       : _fetch = fetch ?? _exists;
 
   final Council council;
@@ -28,6 +30,9 @@ class OwnCalendar extends ChangeNotifier {
 
   /// The server the council is on.
   final String origin;
+
+  /// Who is signed in.
+  final String agent;
   final Future<bool> Function(Uri) _fetch;
 
   static const _name = 'OpenMeeting';
@@ -36,6 +41,11 @@ class OwnCalendar extends ChangeNotifier {
   CalendarLink _state = CalendarLink.checking;
   Future<void> _last = Future.value();
   bool _disposed = false;
+
+  /// Whether the server can make a calendar from [homeDrive]: an account
+  /// from before the private drive had a fixed id has another one.
+  bool get possible => _possible;
+  bool _possible = true;
 
   bool get on => _feed != null;
   CalendarLink get state => _state;
@@ -46,6 +56,7 @@ class OwnCalendar extends ChangeNotifier {
   /// Finds the feed made earlier, on this device or another, and brings it
   /// up to date.
   Future<void> load() => _inTurn(() async {
+        if (!await _look()) return;
         _feed = await CalendarFeed.find(council.store, homeDrive, key: _name);
         if (on) _feed = await _save();
       });
@@ -58,12 +69,16 @@ class OwnCalendar extends ChangeNotifier {
 
   Future<void> turn(bool on) => _inTurn(() async {
         if (on) {
-          _feed = await _save();
+          // My drive may not have been here yet when this was loaded.
+          if (await _look()) _feed = await _save();
         } else {
           await _feed?.remove();
           _feed = null;
         }
       });
+
+  Future<bool> _look() async => _possible =
+      await CalendarFeed.worksIn(council.store, homeDrive, agent) ?? true;
 
   /// Ends the old link; calendars that use it have to subscribe again.
   Future<void> renew() => _inTurn(() async => _feed?.renew());

@@ -723,6 +723,42 @@
     "https://atomicdata.dev/properties/shortname": "concept-drive"
   },
   {
+    "@id": "https://openmeeting.nl/ns/properties/publicationFeed",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/atomicURL",
+    "https://atomicdata.dev/properties/description": "Op de gemeente-drive: de feed waarin de griffie publiceert wat openbaar is, in een eigen drive die iedereen mag lezen.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "publication-feed"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/feedKey",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/string",
+    "https://atomicdata.dev/properties/description": "Op een feed-item: welk item het publiceert, als soort en id.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "feed-key"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/publishedFile",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/atomicURL",
+    "https://atomicdata.dev/properties/description": "Op een feed-item van een stuk: de kopie van het bestand in de publicatiedrive.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "published-file"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/publishedFrom",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/atomicURL",
+    "https://atomicdata.dev/properties/description": "Op een feed-item van een stuk: het bestand waarvan de kopie is gemaakt.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "published-from"
+  },
+  {
     "@id": "https://openmeeting.nl/ns/classes/Dossier",
     "https://atomicdata.dev/properties/description": "Een themadossier: alles over een onderwerp, over vergaderingen en jaren heen. Een Dossier onder een Dossier is een subthema.",
     "https://atomicdata.dev/properties/isA": [
