@@ -175,6 +175,64 @@ void main() {
     });
   });
 
+  group('scans', () {
+    test('every page without text is read from its picture', () async {
+      final seen = <int>[];
+      final t = await readFileText(fixture('scan.pdf'), ocr: (picture) async {
+        // The width in a PNG's header: A4 at 200 dots per inch.
+        seen.add(ByteData.sublistView(picture).getUint32(16));
+        return seen.length == 1 ? 'Raadsvoorstel rio-\nlering' : 'de polder';
+      });
+      expect(t, 'Raadsvoorstel riolering\fde polder');
+      expect(seen, hasLength(2));
+      expect(seen.first, closeTo(1654, 2));
+      // A PDF with text is not looked at.
+      await readFileText(fixture('warmte.pdf'),
+          ocr: (_) async => fail('not a scan'));
+      expect(
+          await readFileText(text('x', 'foto.png'),
+              ocr: (_) async => 'Raadhuis'),
+          'Raadhuis');
+    });
+
+    test('nothing seen, nothing to look with, and a failure differ', () async {
+      final scan = fixture('scan.pdf');
+      expect(await readFileText(scan, ocr: (_) async => ''), noTextSeen);
+      expect(await readFileText(scan, ocr: (_) async => null), '');
+      expect(readFileText(scan, ocr: (_) async => throw StateError('ocr')),
+          throwsStateError);
+    });
+
+    test('added where scans are not read, found once the clerk\'s app can',
+        () async {
+      final d = await add(jeugd(), fixture('scan.pdf'));
+      expect(found('riolering'), isEmpty);
+      c.dispose();
+      var reads = 0;
+      c = Council(store, drives,
+          readsScans: () async => true,
+          readText: (f) {
+            reads++;
+            return readFileText(f,
+                ocr: (_) async => reads == 1 ? 'over de riolering' : '');
+          });
+      await c.load();
+      await c.readMissingText();
+      expect(found('riolering'), [d]);
+      expect(c.fileMatch(c.doc(d)!, 'riolering')!.page, 1);
+      final blank = await add(jeugd(), fixture('scan.pdf'));
+      String? kept() =>
+          c.fileOf(c.doc(blank)!)?.r.getString(AtomicNs.textContent);
+      for (var i = 0; i < 100 && kept() == null; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+      expect(kept(), noTextSeen);
+      reads = 0;
+      await c.readMissingText();
+      expect(reads, 0, reason: 'a scan without words is looked at once');
+    });
+  });
+
   group('rights', () {
     /// The drives the text of [doc]'s file is in, on every File under it.
     Set<String?> drivesOf(String doc) => {

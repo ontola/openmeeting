@@ -14,6 +14,7 @@ import 'data/join.dart';
 import 'data/meldingen.dart';
 import 'data/ns.dart';
 import 'data/obv.dart';
+import 'data/ocr.dart';
 import 'data/recent_docs.dart';
 import 'data/recent_searches.dart';
 import 'data/seed.dart';
@@ -332,7 +333,9 @@ class _NodeAppState extends State<NodeApp> {
       await me.save();
     }
     final council = Council(_store, saved.drives,
-        writing: NodeWriting(widget.node), readText: readFileText);
+        writing: NodeWriting(widget.node),
+        readText: readFileText,
+        readsScans: canRecognizeText);
     await council.load();
     // Notifications live in the Inbox of my own drive, which the server
     // writes into (and reads my choices from).

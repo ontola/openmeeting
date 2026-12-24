@@ -33,7 +33,7 @@ extension FileSearch on Council {
     // An imported document has no file here, and keeps the text itself.
     final from = doc.file ?? doc.subject;
     final raw = resource(from)?.getString(AtomicNs.textContent);
-    if (raw == null || raw.isEmpty) return null;
+    if (raw == null || raw.trim().isEmpty) return null;
     final known = _texts[from];
     if (known != null && known.raw == raw) return known;
     return _texts[from] = _FileText(raw);
@@ -87,6 +87,9 @@ extension FileSearch on Council {
       debugPrint('[council] no text from ${file.name}: $e');
     }
   }
+
+  static bool _canBeScan(FileInfo f) =>
+      f.isImage || f.mimetype == 'application/pdf';
 
   /// Whether the source of the imported [doc] was not asked for its text yet.
   bool lacksText(Doc doc) =>
@@ -157,13 +160,19 @@ extension FileSearch on Council {
   }
 
   /// Reads the documents' files that were added before their text was kept,
-  /// or by an app that does not. Only the clerk may write to them.
+  /// or by an app that does not, and the scans added on a device that cannot
+  /// read those. Only the clerk may write to them.
   Future<void> readMissingText() async {
     if (readText == null) return;
+    final scans = await readsScans?.call() ?? false;
     for (final d in [..._of(OmClass.document).map(Doc.new)]) {
       if (_disposed) return;
       final f = fileOf(d);
-      if (f == null || f.r.getString(AtomicNs.textContent) != null) continue;
+      if (f == null) continue;
+      final known = f.r.getString(AtomicNs.textContent);
+      if (known != null && (known.isNotEmpty || !scans || !_canBeScan(f))) {
+        continue;
+      }
       try {
         // Null while it is still on its way from another device.
         final bytes = await fileBytes(f.subject);

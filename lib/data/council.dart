@@ -61,7 +61,8 @@ class CouncilDrives {
 /// screens read from here synchronously and rebuild on [notifyListeners].
 /// Every write is one signed Atomic commit through [store].
 class Council extends ChangeNotifier {
-  Council(this.store, this.drives, {this.writing, this.readText});
+  Council(this.store, this.drives,
+      {this.writing, this.readText, this.readsScans});
 
   final Store store;
   final CouncilDrives drives;
@@ -73,6 +74,9 @@ class Council extends ChangeNotifier {
   /// Reads the text of an uploaded file, to search in; null where files are
   /// not read (most tests).
   final FileTextReader? readText;
+
+  /// Whether [readText] reads scans on this device.
+  final Future<bool> Function()? readsScans;
 
   /// How many imported documents still wait for their text, while
   /// [FileSearch.loadImportedText] runs.
