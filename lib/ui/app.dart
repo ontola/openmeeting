@@ -20,6 +20,7 @@ import 'meeting_screen.dart';
 import 'picture.dart';
 import 'side_bar.dart';
 import 'theme.dart';
+import 'migration_screen.dart' show MigrationAccess;
 import 'week_screen.dart';
 
 class OpenMeetingApp extends StatelessWidget {
@@ -34,7 +35,8 @@ class OpenMeetingApp extends StatelessWidget {
       this.loadText,
       this.invite,
       this.webApp,
-      this.putOnServer});
+      this.putOnServer,
+      this.migration});
 
   final Council council;
 
@@ -68,6 +70,10 @@ class OpenMeetingApp extends StatelessWidget {
   /// the council is on a server already, and on the web demo.
   final Future<String?> Function()? putOnServer;
 
+  /// Reaches the web and the disk for a migration out of another system; none
+  /// on the web demo.
+  final MigrationAccess? migration;
+
   @override
   Widget build(BuildContext context) {
     return CouncilScope(
@@ -82,6 +88,7 @@ class OpenMeetingApp extends StatelessWidget {
         invite: invite,
         webApp: webApp,
         putOnServer: putOnServer,
+        migration: migration,
         child: RoleScope(
           child: _Branded(
               council: council,
@@ -177,6 +184,7 @@ class AppConfig extends InheritedWidget {
       this.invite,
       this.webApp,
       this.putOnServer,
+      this.migration,
       required super.child});
   final bool demo;
   final Widget? account;
@@ -187,6 +195,7 @@ class AppConfig extends InheritedWidget {
   final InviteMaker? invite;
   final String? webApp;
   final Future<String?> Function()? putOnServer;
+  final MigrationAccess? migration;
 
   static AppConfig of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<AppConfig>()!;

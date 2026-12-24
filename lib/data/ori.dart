@@ -125,7 +125,6 @@ abstract final class Ori {
       ];
 
   /// Puts an ORI `Meeting` entity (with its agenda and document links) into
-  /// Puts an ORI `Meeting` entity (with its agenda and document links) into
   /// [folder] of the council drive, under [gremium]. Returns the meeting's
   /// subject. Without an [OriImporter] index this always makes new resources.
   static Future<String> importMeeting(Store store, String folder,
@@ -146,6 +145,18 @@ class OriImporter {
   final Store store;
   final Map<String, Resource> existing;
 
+  /// Resources (subjects) to leave as they are, because somebody changed them
+  /// here since.
+  Set<String> keep = const {};
+
+  /// The drive for a document that fewer people may read than its agenda item
+  /// (`apart` in the JSON: `besloten` or `geheim`). It is made there straight
+  /// away, so it is never readable for more people.
+  Future<String> Function(String level)? apartDrive;
+
+  /// Hears of every resource written.
+  void Function(Resource)? onWrite;
+
   /// Resources written (made or changed), for progress.
   int written = 0;
 
@@ -157,14 +168,18 @@ class OriImporter {
 
   /// The resource for [oriId] (found in [existing] by [key], the [oriId] when
   /// not given): the existing one with [props] set (moved under [parent] when
-  /// it moved), or a new one.
+  /// it moved, unless [move] is false), or a new one. A new one that is
+  /// [apart] goes in the drive for that level, with a link to [parent].
   Future<String> put(
       String parent, String cls, String oriId, Map<String, Object> props,
-      {String? key}) async {
+      {String? key, bool move = true, Object? apart}) async {
     final found = existing[key ?? oriId];
+    if (found != null && keep.contains(found.subject)) return found.subject;
     if (found != null) {
       var changed = false;
       for (final e in props.entries) {
+        // Changing who may read it takes a move too: that is the clerk's.
+        if (e.key == OmProp.secrecy) continue;
         if (found.get(e.key) != Value.of(e.value)) {
           found.set(e.key, e.value);
           changed = true;
@@ -174,7 +189,7 @@ class OriImporter {
       // links to its item: leave it there.
       final at =
           found.getLink(OmProp.agendaItem) ?? found.getLink(Props.parent);
-      if (at != parent) {
+      if (move && at != parent) {
         found.remove(OmProp.agendaItem);
         found.moveTo(parent);
         changed = true;
@@ -182,23 +197,36 @@ class OriImporter {
       if (changed) {
         await found.save();
         written++;
+        onWrite?.call(found);
       }
       return found.subject;
     }
-    final r = store.newResource(
-        parent: parent,
-        isA: [cls],
-        props: {...props, OmProp.oriIdentifier: oriId});
+    final drive = apart is String ? await apartDrive!(apart) : null;
+    final r = store.newResource(parent: drive ?? parent, isA: [
+      cls
+    ], props: {
+      ...props,
+      OmProp.oriIdentifier: oriId,
+      if (drive != null) OmProp.agendaItem: LinkValue(parent),
+    });
     await r.save();
     existing[key ?? oriId] = r;
     written++;
+    onWrite?.call(r);
     return r.subject;
   }
 
   static DateTime? _date(Object? v) =>
       v is String ? DateTime.tryParse(v.replaceFirst(' ', 'T')) : null;
 
-  /// A meeting with its agenda (and sub-items) and the documents per item.
+  static Map<String, Object> _secrecy(Map<String, Object?> json) => {
+        if (json['secrecy'] case final String s when s != 'openbaar')
+          OmProp.secrecy: s,
+      };
+
+  /// A meeting with its agenda (and sub-items) and the documents per item. One
+  /// that is here already stays in the drive it is in: the clerk may have made
+  /// it besloten.
   Future<String> meeting(
       String folder, String gremium, Map<String, Object?> json,
       {String? location}) async {
@@ -209,16 +237,46 @@ class OriImporter {
         (json['status'] == null &&
             start.isBefore(DateTime.now().subtract(const Duration(hours: 12))));
     final meeting = await put(
-        folder, AtomicNs.meeting, '${json['id'] ?? json['entityId']}', {
-      Props.name: (json['name'] ?? json['title']) as String? ?? 'Vergadering',
-      OmProp.gremium: LinkValue(gremium),
-      OmProp.startsAt: start,
-      if (end != null) OmProp.endsAt: end,
-      if ((json['location'] ?? location) case final String l)
-        OmProp.location: l,
-      if (json['status'] == 'geannuleerd') OmProp.meetingStatus: 'geannuleerd',
-      if (held) AtomicNs.meetingEndedAt: end ?? start,
-    });
+        folder,
+        AtomicNs.meeting,
+        '${json['id'] ?? json['entityId']}',
+        move: false,
+        {
+          ..._secrecy(json),
+          Props.name:
+              (json['name'] ?? json['title']) as String? ?? 'Vergadering',
+          OmProp.gremium: LinkValue(gremium),
+          OmProp.startsAt: start,
+          if (end != null) OmProp.endsAt: end,
+          if ((json['location'] ?? location) case final String l)
+            OmProp.location: l,
+          if (json['status'] == 'geannuleerd')
+            OmProp.meetingStatus: 'geannuleerd',
+          if (held) AtomicNs.meetingEndedAt: end ?? start,
+        });
+
+    Future<void> documents(String under, Object? list) async {
+      var order = 0;
+      for (final d
+          in (list as List? ?? const []).whereType<Map<String, Object?>>()) {
+        final kind = '${d['classification'] ?? ''}';
+        await put(
+            under,
+            OmClass.document,
+            '${d['id']}',
+            key: docKey(under, '${d['id']}'),
+            apart: d['apart'],
+            {
+              ..._secrecy(d),
+              Props.name: d['name'] as String? ?? 'Document',
+              if (d['original_url'] case final String u) OmProp.documentUrl: u,
+              OmProp.docKind: _kinds.contains(kind) ? kind : 'bijlage',
+              if (d['description'] case final String t when t.isNotEmpty)
+                Props.description: t,
+              Props.sortOrder: order++,
+            });
+      }
+    }
 
     var order = 0;
     Future<void> items(String parent, Object? list) async {
@@ -229,6 +287,7 @@ class OriImporter {
             '${raw['classification'] ?? ''}'.toLowerCase().contains('hamer');
         final sort = (raw['order'] as num?)?.toInt() ?? order++;
         final item = await put(parent, OmClass.agendaItem, '${raw['id']}', {
+          ..._secrecy(raw),
           Props.name: raw['title'] as String? ?? 'Agendapunt',
           OmProp.itemNumber: '${raw['number'] ?? sort}',
           OmProp.itemKind: heading
@@ -240,28 +299,13 @@ class OriImporter {
           if (raw['description'] case final String d when d.isNotEmpty)
             Props.description: d,
         });
-        var docOrder = 0;
-        for (final d in (raw['documents'] as List? ?? const [])
-            .whereType<Map<String, Object?>>()) {
-          final kind = '${d['classification'] ?? ''}';
-          await put(
-              item,
-              OmClass.document,
-              '${d['id']}',
-              key: docKey(item, '${d['id']}'),
-              {
-                Props.name: d['name'] as String? ?? 'Document',
-                if (d['original_url'] case final String u)
-                  OmProp.documentUrl: u,
-                OmProp.docKind: _kinds.contains(kind) ? kind : 'bijlage',
-                Props.sortOrder: docOrder++,
-              });
-        }
+        await documents(item, raw['documents']);
         await items(item, raw['agenda_items']);
       }
     }
 
     await items(meeting, json['agenda']);
+    await documents(meeting, json['documents']);
     return meeting;
   }
 
@@ -338,12 +382,19 @@ class OriImporter {
     final id = '${json['id']}';
     final amendment =
         '${json['motion_type'] ?? ''}'.toLowerCase().contains('amendement');
-    final doc = await put(item, OmClass.document, id, key: docKey(item, id), {
-      Props.name: json['name'] as String? ?? 'Motie',
-      OmProp.docKind: amendment ? 'amendement' : 'motie',
-      if (json['download_url'] case final String u) OmProp.documentUrl: u,
-      Props.sortOrder: 1000,
-    });
+    final doc = await put(
+        item,
+        OmClass.document,
+        id,
+        key: docKey(item, id),
+        apart: json['apart'],
+        {
+          ..._secrecy(json),
+          Props.name: json['name'] as String? ?? 'Motie',
+          OmProp.docKind: amendment ? 'amendement' : 'motie',
+          if (json['download_url'] case final String u) OmProp.documentUrl: u,
+          Props.sortOrder: 1000,
+        });
     final votes = (json['votes'] as List? ?? const [])
         .whereType<Map<String, Object?>>()
         .toList();

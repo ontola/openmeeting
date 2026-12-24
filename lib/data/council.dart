@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:ui' show Offset;
@@ -10,12 +11,15 @@ import 'package:intl/intl.dart';
 import 'annotations.dart';
 import 'file_text.dart';
 import 'meldingen.dart';
+import 'migration_source.dart';
 import 'models.dart';
 import 'ns.dart';
+import 'obv.dart' show ObvLoader, oriIndex;
 import 'ori.dart';
 import 'rights.dart';
 import 'templates.dart';
 import 'version_map.dart';
+import 'zgw.dart';
 
 part 'agenda.dart';
 part 'branding.dart';
@@ -26,6 +30,7 @@ part 'dossiers.dart';
 part 'follow_ups.dart';
 part 'file_search.dart';
 part 'linked_docs.dart';
+part 'migration.dart';
 part 'my_notes.dart';
 part 'note_groups.dart';
 part 'saved_docs.dart';
@@ -33,6 +38,7 @@ part 'people.dart';
 part 'planning.dart';
 part 'secrecy_register.dart';
 part 'voting_record.dart';
+part 'zaak_link.dart';
 
 /// Where a council's data lives: two drives with their own rights.
 class CouncilDrives {
@@ -52,6 +58,65 @@ class CouncilDrives {
 
   /// My member card (a [Member]) in the council drive.
   final String me;
+}
+
+/// The resources by subject, and by what they are under or about: with years
+/// of history, going through all of them for each agenda item is too slow.
+class _Held extends MapBase<String, Resource> {
+  final _map = <String, Resource>{};
+  Map<String, List<Resource>>? _at, _about;
+
+  /// Something in a resource changed, perhaps its place.
+  void changed() => _at = _about = null;
+
+  /// What is on [place]: under it, or in a drive of its own with a link to it.
+  List<Resource> at(String place) =>
+      (_at ??= _index([OmProp.agendaItem, Props.parent]))[place] ?? const [];
+
+  List<Resource> about(String subject) =>
+      (_about ??= _index([OmProp.about]))[subject] ?? const [];
+
+  Map<String, List<Resource>> _index(List<String> props) {
+    final out = <String, List<Resource>>{};
+    for (final r in _map.values) {
+      for (final p in props) {
+        final to = r.getLink(p);
+        if (to == null) continue;
+        (out[to] ??= []).add(r);
+        break;
+      }
+    }
+    return out;
+  }
+
+  @override
+  Resource? operator [](Object? key) => _map[key];
+  @override
+  void operator []=(String key, Resource value) {
+    _map[key] = value;
+    changed();
+  }
+
+  @override
+  Resource? remove(Object? key) {
+    changed();
+    return _map.remove(key);
+  }
+
+  @override
+  void clear() {
+    changed();
+    _map.clear();
+  }
+
+  @override
+  Iterable<String> get keys => _map.keys;
+  @override
+  Iterable<Resource> get values => _map.values;
+  @override
+  int get length => _map.length;
+  @override
+  bool containsKey(Object? key) => _map.containsKey(key);
 }
 
 /// Everything a member can see, kept in memory and live: the resources of the
@@ -85,7 +150,7 @@ class Council extends ChangeNotifier {
   /// The text of each file as it was last searched.
   final _texts = <String, _FileText>{};
 
-  final Map<String, Resource> _all = {};
+  final _Held _all = _Held();
 
   /// The drive for besloten and geheim documents, made on first use.
   String? _confidential;
@@ -168,9 +233,14 @@ class Council extends ChangeNotifier {
     }
   }
 
+  /// Everything directly under [parent]: a folder of meetings or the besloten
+  /// drive holds more than the thousand a store gives by default.
+  Future<List<String>> _childrenOf(String parent) =>
+      store.backend.childSubjects(parent, limit: 1000000);
+
   Future<void> _walk(String parent, int depth) async {
     if (depth > 6) return;
-    for (final subject in await store.backend.childSubjects(parent)) {
+    for (final subject in await _childrenOf(parent)) {
       final r = await store.getResourceOrNull(subject);
       if (r == null) continue;
       _all[subject] = r;
@@ -351,9 +421,24 @@ class Council extends ChangeNotifier {
     return null;
   }
 
+  /// While a [Migration] writes thousands of resources, the screens hear of
+  /// it once in a while.
+  bool _quiet = false;
+  Timer? _later;
+
   void _notify() {
     if (_disposed) return;
     _merged = null;
+    _all.changed();
+    if (_quiet) {
+      _later ??= Timer(const Duration(seconds: 2), () {
+        _later = null;
+        if (_disposed) return;
+        _adoptCallRecordings();
+        notifyListeners();
+      });
+      return;
+    }
     _adoptCallRecordings();
     notifyListeners();
   }
@@ -411,6 +496,7 @@ class Council extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _remarksTimer?.cancel();
+    _later?.cancel();
     meldingen?.dispose();
     super.dispose();
   }
@@ -507,8 +593,10 @@ class Council extends ChangeNotifier {
   List<AgendaItem> agenda(String meeting) {
     List<AgendaItem> under(String parent, int depth) {
       if (depth > 3) return const [];
-      final items = _sorted(_of(OmClass.agendaItem)
-          .where((r) => r.getLink(Props.parent) == parent)
+      final items = _sorted(_all
+          .at(parent)
+          .where((r) =>
+              r.isA(OmClass.agendaItem) && r.getLink(Props.parent) == parent)
           .map(AgendaItem.new));
       return [
         for (final i in items) ...[i, ...under(i.subject, depth + 1)]
@@ -544,8 +632,9 @@ class Council extends ChangeNotifier {
   List<Doc> docs(String item, {bool withHeld = false, bool linked = true}) {
     final all = withHeld || isConcept(item);
     return [
-      ..._sorted(_of(OmClass.document)
-          .where((r) => _placeOf(r) == item)
+      ..._sorted(_all
+          .at(item)
+          .where((r) => r.isA(OmClass.document) && _placeOf(r) == item)
           .map(Doc.new)
           .where((d) => all || !d.heldBack)),
       if (linked) ..._linkedDocs(item),
@@ -657,8 +746,10 @@ class Council extends ChangeNotifier {
   /// the one with the clerk's markers first.
   List<Recording> recordings(String meeting) {
     final out = <String, Recording>{};
-    for (final r in _of(OmClass.recording)) {
-      if (r.getLink(Props.parent) != meeting) continue;
+    for (final r in _all.at(meeting)) {
+      if (!r.isA(OmClass.recording) || r.getLink(Props.parent) != meeting) {
+        continue;
+      }
       final rec = _recording(r);
       final key = rec.mediaUrl.isNotEmpty ? rec.mediaUrl : r.subject;
       final had = out[key];
@@ -774,15 +865,17 @@ class Council extends ChangeNotifier {
   }
 
   /// The votes on [doc], oldest first.
-  List<Vote> votes(String doc) => _of(OmClass.vote)
-      .where((r) => r.getLink(OmProp.about) == doc)
+  List<Vote> votes(String doc) => _all
+      .about(doc)
+      .where((r) => r.isA(OmClass.vote) && r.getLink(OmProp.about) == doc)
       .map(Vote.new)
       .toList()
     ..sort((a, b) =>
         (a.openedAt ?? DateTime(2000)).compareTo(b.openedAt ?? DateTime(2000)));
 
-  List<Ballot> ballots(String vote) => _of(OmClass.ballot)
-      .where((r) => r.getLink(Props.parent) == vote)
+  List<Ballot> ballots(String vote) => _all
+      .at(vote)
+      .where((r) => r.isA(OmClass.ballot) && r.getLink(Props.parent) == vote)
       .map(Ballot.new)
       .toList();
 
@@ -1755,7 +1848,7 @@ class Council extends ChangeNotifier {
     await _save(r);
     if (from == to) return;
     Future<void> stamp(String under) async {
-      for (final s in await store.backend.childSubjects(under)) {
+      for (final s in await _childrenOf(under)) {
         final child = _all[s] ?? await store.getResourceOrNull(s);
         if (child == null) continue;
         child.set(AtomicNs.drive, LinkValue(to));

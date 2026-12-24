@@ -1,11 +1,15 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../data/council.dart';
 import '../data/models.dart';
+import 'app.dart';
 import 'common.dart';
+import 'migration_screen.dart';
 import 'picture.dart';
 import 'theme.dart';
+import 'zaak.dart';
 
 /// The clerk's words to who opens the app, and where to learn more.
 class WelcomeScreen extends StatelessWidget {
@@ -210,6 +214,34 @@ class _CouncilSettingsScreenState extends State<CouncilSettingsScreen> {
                       onChanged: (on) => setState(() => _off = !on),
                     ),
                   ),
+                  if (!kIsWeb) ...[
+                    const SectionTitle('Koppelingen'),
+                    Card(
+                      clipBehavior: Clip.antiAlias,
+                      child: ListTile(
+                        title: const Text('Zaaksysteem'),
+                        subtitle: const Text(
+                            'Stukken ophalen uit een zaak en terugzetten'),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => Navigator.of(context)
+                            .push(ZaaksysteemScreen.route()),
+                      ),
+                    ),
+                  ],
+                  if (AppConfig.of(context).migration != null) ...[
+                    const SectionTitle('Historie'),
+                    Card(
+                      clipBehavior: Clip.antiAlias,
+                      child: ListTile(
+                        title: const Text('Overzetten uit een ander systeem'),
+                        subtitle: const Text(
+                            'Vergaderingen, stukken en stemmingen van vroeger'),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () =>
+                            Navigator.of(context).push(MigrationScreen.route()),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 20),
                   Align(
                     alignment: Alignment.centerRight,

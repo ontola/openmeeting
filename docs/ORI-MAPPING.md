@@ -68,7 +68,5 @@ dezelfde ids, 12 stemmen waarvan 9 voor).
 ## Nog open
 
 - Export van themadossiers, toezeggingen, schriftelijke vragen en indieners, zodra de velden daarvoor in ODS vaststaan.
-- Import van stemmen (export bestaat).
-- Upsert op `oriIdentifier`, zodat herhaald importeren niet dubbelt.
 - `Fractie` als eigen resource in plaats van tekst op het Raadslid.
 - TOOI-waardelijsten.
