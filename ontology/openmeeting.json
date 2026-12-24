@@ -299,7 +299,9 @@
       "https://openmeeting.nl/ns/properties/itemKind",
       "https://openmeeting.nl/ns/properties/decision",
       "https://openmeeting.nl/ns/properties/mergedFrom",
-      "https://openmeeting.nl/ns/properties/linkedDocuments"
+      "https://openmeeting.nl/ns/properties/linkedDocuments",
+      "https://openmeeting.nl/ns/properties/caseUrl",
+      "https://openmeeting.nl/ns/properties/caseNumber"
     ],
     "https://atomicdata.dev/properties/shortname": "agendapunt"
   },
@@ -321,7 +323,10 @@
       "https://openmeeting.nl/ns/properties/dueDate",
       "https://openmeeting.nl/ns/properties/responsible",
       "https://openmeeting.nl/ns/properties/followUpNote",
-      "https://openmeeting.nl/ns/properties/settledAt"
+      "https://openmeeting.nl/ns/properties/settledAt",
+      "https://openmeeting.nl/ns/properties/caseDocument",
+      "https://openmeeting.nl/ns/properties/caseDocumentVersion",
+      "https://openmeeting.nl/ns/properties/caseFile"
     ],
     "https://atomicdata.dev/properties/shortname": "stuk"
   },
@@ -928,5 +933,50 @@
       "https://atomicdata.dev/classes/Property"
     ],
     "https://atomicdata.dev/properties/shortname": "plan-kind"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/caseUrl",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/string",
+    "https://atomicdata.dev/properties/description": "De zaak waar het agendapunt bij hoort: de URL in de Zaken API.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "case-url"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/caseNumber",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/string",
+    "https://atomicdata.dev/properties/description": "Het zaaknummer (identificatie) van die zaak.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "case-number"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/caseDocument",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/string",
+    "https://atomicdata.dev/properties/description": "Hetzelfde stuk in het zaaksysteem: de URL in de Documenten API.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "case-document"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/caseDocumentVersion",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/integer",
+    "https://atomicdata.dev/properties/description": "De versie in het zaaksysteem waar dit stuk gelijk aan is of was.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "case-document-version"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/caseFile",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/atomicURL",
+    "https://atomicdata.dev/properties/description": "Het bestand dat gelijk is aan die versie. Heeft het stuk een ander bestand, dan is het hier gewijzigd.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "case-file"
   }
 ]

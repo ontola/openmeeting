@@ -16,6 +16,7 @@ import 'ori.dart';
 import 'rights.dart';
 import 'templates.dart';
 import 'version_map.dart';
+import 'zgw.dart';
 
 part 'agenda.dart';
 part 'branding.dart';
@@ -33,6 +34,7 @@ part 'people.dart';
 part 'planning.dart';
 part 'secrecy_register.dart';
 part 'voting_record.dart';
+part 'zaak_link.dart';
 
 /// Where a council's data lives: two drives with their own rights.
 class CouncilDrives {

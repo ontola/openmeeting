@@ -12,6 +12,10 @@ class CouncilScope extends InheritedNotifier<Council> {
       {super.key, required Council council, required super.child})
       : super(notifier: council);
 
+  /// Without rebuilding when it changes, for use outside build.
+  static Council read(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<CouncilScope>()!.notifier!;
+
   static Council of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<CouncilScope>()!.notifier!;
 }
