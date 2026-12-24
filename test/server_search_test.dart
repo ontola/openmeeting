@@ -46,16 +46,18 @@ void main() {
     backend.dispose();
   });
 
-  List<String> found(String q, [SearchFilter f = const SearchFilter()]) =>
-      [for (final r in c.search(q, f)) r.subject];
+  Future<List<String>> found(String q,
+          [SearchFilter f = const SearchFilter()]) async =>
+      [for (final r in await c.search(q, filter: f)) r.subject];
 
   test('what only the server has is found here afterwards', () async {
-    expect(found('zeegras'), isEmpty);
+    expect(await found('zeegras'), isEmpty);
     await c.searchServer('zeegras');
-    expect(found('zeegras'), ['did:ad:test:far']);
-    expect(found('zeegras -nota'), isEmpty);
+    expect(await found('zeegras'), ['did:ad:test:far']);
+    expect(await found('zeegras -nota'), isEmpty);
     expect(
-        found('zeegras', const SearchFilter(types: {SearchType.vergadering})),
+        await found(
+            'zeegras', const SearchFilter(types: {SearchType.vergadering})),
         isEmpty);
   });
 
@@ -64,18 +66,19 @@ void main() {
     backend.resources['did:ad:test:far'] =
         backend.server!.remove('did:ad:test:far')!;
     await c.searchServer('kwelders OR jip');
-    expect(found('kwelders'), ['did:ad:test:sub']);
+    expect(await found('kwelders'), ['did:ad:test:sub']);
     expect(c.resource('did:ad:test:far'), isNotNull);
   });
 
   test('without a connection the device is searched as before', () async {
     backend.server = null;
     await c.searchServer('zeegras');
-    expect(found('zeegras'), isEmpty);
-    expect(found('jeugdzorg'), isNotEmpty);
+    expect(await found('zeegras'), isEmpty);
+    expect(await found('jeugdzorg'), isNotEmpty);
   });
 
-  test('no request for a filter alone, a word to leave out or two letters', () {
+  test('no request for a filter alone, a word to leave out or two letters',
+      () async {
     expect(c.canAskServer(''), isFalse);
     expect(c.canAskServer('-nota'), isFalse);
     expect(c.canAskServer('jo'), isFalse);

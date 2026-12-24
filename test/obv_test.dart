@@ -117,12 +117,12 @@ void main() {
         return id == target ? long : '';
       }
 
-      expect(c.search('kiekendief'), isEmpty);
+      expect(await c.search('kiekendief'), isEmpty);
       await c.loadImportedText(load, pause: Duration.zero);
       expect(asked.toSet(), {for (final d in docs) Ori.idOf(d)});
       expect(asked.length, asked.toSet().length);
       expect(c.textsToLoad, 0);
-      final hits = c.search('kiekendief');
+      final hits = await c.search('kiekendief');
       expect(hits, isNotEmpty);
       final hit = c.doc(hits.first.subject)!;
       expect(Ori.idOf(hit), target);
@@ -138,7 +138,7 @@ void main() {
       await again.load();
       await again.loadImportedText(load, pause: Duration.zero);
       expect(asked, isEmpty);
-      expect(again.search('kiekendief'), isNotEmpty);
+      expect(await again.search('kiekendief'), isNotEmpty);
       expect(c.clerkLog, isEmpty);
     });
 
@@ -154,7 +154,7 @@ void main() {
       expect(c.allDocs.where(c.lacksText), isEmpty);
     });
 
-    test('is searched without the marks of Markdown', () {
+    test('is searched without the marks of Markdown', () async {
       expect(
           plainMarkdown('## Kop\n_Schuin_ en **vet**, a_b.\n\n'
               '| Wie | Wat |\n|---|---|\n| Raad<br>Griffie | 1 |\n- punt'),

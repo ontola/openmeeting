@@ -69,7 +69,7 @@ void main() {
       await c.updateFollowUp(s,
           status: FollowUpStatus.afgedaan, note: 'Er komen bakken bij.');
       expect(c.question(s)!.settled, isTrue);
-      expect(c.search('bakken').single.subject, s);
+      expect((await c.search('bakken')).single.subject, s);
       await c.deleteTree(s);
       expect(c.doc(d), isNull);
     });
@@ -85,7 +85,7 @@ void main() {
   });
 
   group('ingediend', () {
-    test('motions, amendments and questions, newest first', () {
+    test('motions, amendments and questions, newest first', () async {
       final all = c.submissions;
       expect(all.map((s) => s.view.name),
           containsAll([motie, verkeer, tuinen, startsWith('Amendement: ')]));
@@ -113,7 +113,8 @@ void main() {
   });
 
   group('langetermijnagenda', () {
-    test('meetings, plans and terms in order; nothing of a closed circle', () {
+    test('meetings, plans and terms in order; nothing of a closed circle',
+        () async {
       final lines = c.longTermAgenda(now);
       final names = agenda();
       expect(names, containsAllInOrder([warmte, 'Kadernota']));
@@ -130,7 +131,8 @@ void main() {
           'Energietransitie');
     });
 
-    test('an old promise that is open stays, an old meeting does not', () {
+    test('an old promise that is open stays, an old meeting does not',
+        () async {
       final later = DateTime(now.year + 1, now.month + 6);
       final names = [for (final l in c.longTermAgenda(later)) l.view.name];
       expect(names, contains(verkeer));
@@ -173,7 +175,7 @@ void main() {
     });
   });
 
-  test('csv: columns for Excel, no formulas', () {
+  test('csv: columns for Excel, no formulas', () async {
     final bytes = csvBytes([
       ['a', 'b;c', 'zeg "ja"'],
       ['=1+1', '', 'é'],

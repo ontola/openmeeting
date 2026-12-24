@@ -124,16 +124,18 @@ extension Dossiers on Council {
   List<Resource> dossierSuggestions(String subject, {int limit = 5}) {
     final d = dossier(subject);
     if (d == null) return const [];
-    final hits = search(
-        d.searchTerms.isEmpty ? d.name : d.searchTerms,
+    final q = SearchQuery.parse(d.searchTerms.isEmpty ? d.name : d.searchTerms);
+    if (q.anyOf.isEmpty) return const [];
+    // Not in files: a word somewhere in a long document says little about its
+    // subject.
+    final hits = _byDate(_matching(
+        q,
         const SearchFilter(types: {
           SearchType.agendapunt,
           SearchType.stuk,
           SearchType.vraag,
           SearchType.planning,
-        }),
-        // A word somewhere in a long document says little about its subject.
-        false);
+        })));
     final covered = {
       for (final e in _entries(subject)) e.about,
       for (final r in hits)
