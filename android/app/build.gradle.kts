@@ -31,6 +31,7 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        manifestPlaceholders["appLabel"] = "OpenMeeting"
     }
 
     signingConfigs {
@@ -52,6 +53,17 @@ android {
                     throw GradleException("A store build needs android/key.properties (see docs/RELEASE.md)")
                 else -> signingConfigs.getByName("debug")
             }
+        }
+        // Only a build signed with the upload key is io.ontola.openmeeting.
+        // Debug, profile and a release without key.properties are
+        // io.ontola.openmeeting.debug, labelled "(debug)", so they install next
+        // to the Play version instead of clashing with its signing key.
+        matching {
+            it.name == "debug" || it.name == "profile" ||
+                (it.name == "release" && uploadProperties == null)
+        }.configureEach {
+            applicationIdSuffix = ".debug"
+            manifestPlaceholders["appLabel"] = "OpenMeeting (debug)"
         }
     }
 }

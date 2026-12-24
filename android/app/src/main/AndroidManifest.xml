@@ -7,7 +7,7 @@
     <!-- Notifications (Android 13+ asks the member). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <application
-        android:label="OpenMeeting"
+        android:label="${appLabel}"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
