@@ -64,7 +64,7 @@ build_number=$(( $(date +%s) / 60 ))
 flutter build ios --release --no-codesign --build-number="$build_number"
 ```
 
-Voor een handmatige TestFlight-upload open je `ios/Runner.xcworkspace` in deze worktree. Kies bij Runner het Ontola-team en het generieke iOS-toestel, controleer versie en buildnummer en kies **Product → Archive**. Selecteer in Organizer **Distribute App → TestFlight Internal Only**. De CI-route gebruikt daarvoor [het tijdelijke certificaat en profiel](../ios/testflight.py) en [de exportstappen](../.github/workflows/ios-testflight.yml). Laat de teamkeuze lokaal. Een bestaande testinstallatie kan via de interne groep worden bijgewerkt.
+Voor een handmatige TestFlight-upload open je `ios/Runner.xcworkspace` in deze worktree. Kies bij Runner het Ontola-team en het generieke iOS-toestel, controleer versie en buildnummer en kies **Product → Archive**. Selecteer in Organizer **Distribute App → TestFlight Internal Only**. De CI-route gebruikt daarvoor [het vaste certificaat en een tijdelijk profiel](../ios/testflight.py) en [de exportstappen](../.github/workflows/ios-testflight.yml). Laat de teamkeuze lokaal. Een bestaande testinstallatie kan via de interne groep worden bijgewerkt.
 
 Voor Android zet je in de genegeerde `android/key.properties` de vier velden `storeFile` (absoluut pad naar de OpenMeeting-keystore), `storePassword`, `keyAlias` en `keyPassword`. Beperk de leesrechten tot je eigen account. Met dezelfde editor-assets en pakketten als hierboven:
 
