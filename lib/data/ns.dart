@@ -244,6 +244,21 @@ abstract final class OmProp {
   static const docKind = '${_p}docKind';
   static const pages = '${_p}pages';
 
+  // Zaaksysteem
+  /// On an agenda item: the case (zaak) it belongs to, by its URL in the Zaken
+  /// API and the number people know it by.
+  static const caseUrl = '${_p}caseUrl';
+  static const caseNumber = '${_p}caseNumber';
+
+  /// On a document: the same one in the case system, by its URL in the
+  /// Documenten API, and which version of it this is.
+  static const caseDocument = '${_p}caseDocument';
+  static const caseDocumentVersion = '${_p}caseDocumentVersion';
+
+  /// The File that is the same as that version. With another file the document
+  /// was changed here since.
+  static const caseFile = '${_p}caseFile';
+
   // Stemming, Stem
   static const about = '${_p}about';
   static const openedAt = '${_p}openedAt';

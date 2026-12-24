@@ -15,6 +15,7 @@ import 'role.dart';
 import 'secrecy_register.dart';
 import 'saved_docs.dart';
 import 'theme.dart';
+import 'zaak.dart';
 
 class AgendaItemScreen extends StatelessWidget {
   const AgendaItemScreen({super.key, required this.item});
@@ -160,6 +161,8 @@ class AgendaItemPane extends StatelessWidget {
                                   color: om.seal, fontWeight: FontWeight.w700)),
                           onTap: () => linkExistingDoc(context, i.subject),
                         ),
+                      if (context.clerk)
+                        ZaakTile(key: ValueKey(i.subject), item: i.subject),
                     ]),
                   ),
                   // The fractie cannot write on what it cannot see yet.

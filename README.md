@@ -56,6 +56,9 @@ Website: **[openmeeting.eu](https://openmeeting.eu)** · Demo aanvragen: [info@o
   te slaan als bestand.
 - **Archiefpakket** (griffie): de gehouden vergaderingen van een jaar met hun
   openbare stukken, en bij elk stuk de metadata in MDTO.
+- **Zaaksysteem** (griffie): stukken ophalen uit een zaak en terugzetten, met
+  vergadering, agendapunt en besluit, via de ZGW-API's. Geprobeerd met Open Zaak;
+  zie [docs/ZAAKSYSTEEM.md](docs/ZAAKSYSTEEM.md).
 - **Export**: alles wat openbaar is als tabellen (CSV), JSON of XML.
 - **Kalender**: ook aankondigingen en evenementen, met aan- en afmelden. Een
   bijeenkomst zet je met een agendabestand in je eigen agenda. Of abonneer je

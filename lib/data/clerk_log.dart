@@ -64,6 +64,7 @@ const _logProps = {
   OmProp.linkedDocuments: 'stukken van een andere agenda',
   OmProp.docKind: 'soort',
   OmProp.documentUrl: 'link',
+  OmProp.caseNumber: 'zaak',
   OmProp.voteResult: 'uitslag',
   OmProp.chapters: 'hoofdstukken',
   OmProp.speakers: 'sprekers',
