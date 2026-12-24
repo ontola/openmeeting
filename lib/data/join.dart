@@ -10,13 +10,18 @@
 ///
 /// The member never writes their own card, so they cannot give themselves a
 /// role. A claim only says which agent opened the link.
+///
+/// The same link opens the council in a browser, as
+/// `https://<web app>/#join?…`: behind the `#`, so the invite is not sent to
+/// the site that serves the app. Without an invite it only says where the
+/// council is, for a member whose agent has access already.
 library;
 
 /// What a join link carries, besides the invite itself.
 class JoinLink {
   const JoinLink({
     required this.server,
-    required this.invite,
+    this.invite,
     required this.council,
     required this.caucus,
     required this.member,
@@ -25,8 +30,9 @@ class JoinLink {
   /// The Atomic server the council lives on (`https://…`).
   final String server;
 
-  /// The invite link for the claim (`https://…/app/invite?token=…`).
-  final String invite;
+  /// The invite link for the claim (`https://…/app/invite?token=…`), null
+  /// for a link that only says where the council is.
+  final String? invite;
 
   /// The gemeente drive.
   final String council;
@@ -39,27 +45,40 @@ class JoinLink {
 
   static const scheme = 'openmeeting';
 
-  /// `openmeeting://join?server=…&invite=…&council=…&caucus=…&member=…`
-  String encode() => Uri(scheme: scheme, host: 'join', queryParameters: {
+  Map<String, String> get _query => {
         'server': server,
-        'invite': invite,
+        if (invite case final i?) 'invite': i,
         'council': council,
         'caucus': caucus,
         'member': member,
-      }).toString();
+      };
+
+  /// `openmeeting://join?server=…&invite=…&council=…&caucus=…&member=…`
+  String encode() =>
+      Uri(scheme: scheme, host: 'join', queryParameters: _query).toString();
+
+  /// The link that opens the council in the web app at [app].
+  String encodeWeb(String app) => Uri.parse(app)
+      .replace(fragment: 'join?${Uri(queryParameters: _query).query}')
+      .toString();
+
+  static final _start = RegExp(r'openmeeting://join\?|https?://\S*?#/?join\?');
 
   /// The link in [text] (pasted, perhaps with words around it), or null.
   static JoinLink? parse(String text) {
-    final at = text.indexOf('$scheme://join');
-    if (at < 0) return null;
-    final end = text.indexOf(RegExp(r'\s'), at);
-    final uri = Uri.tryParse(text.substring(at, end < 0 ? null : end));
-    if (uri == null) return null;
-    final q = uri.queryParameters;
+    final start = _start.firstMatch(text);
+    if (start == null) return null;
+    final end = text.indexOf(RegExp(r'\s'), start.end);
+    final Map<String, String> q;
+    try {
+      q = Uri.splitQueryString(
+          text.substring(start.end, end < 0 ? null : end));
+    } catch (_) {
+      return null;
+    }
     final server = q['server'], invite = q['invite'];
     final council = q['council'], caucus = q['caucus'], member = q['member'];
-    if ([server, invite, council, caucus, member]
-        .any((v) => v == null || v.isEmpty)) {
+    if ([server, council, caucus, member].any((v) => v == null || v.isEmpty)) {
       return null;
     }
     if (!server!.startsWith('https://') && !server.startsWith('http://')) {
@@ -67,7 +86,7 @@ class JoinLink {
     }
     return JoinLink(
         server: server,
-        invite: invite!,
+        invite: invite == null || invite.isEmpty ? null : invite,
         council: council!,
         caucus: caucus!,
         member: member!);

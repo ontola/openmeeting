@@ -33,6 +33,7 @@ class OpenMeetingApp extends StatelessWidget {
       this.onReload,
       this.loadText,
       this.invite,
+      this.webApp,
       this.putOnServer});
 
   final Council council;
@@ -58,6 +59,10 @@ class OpenMeetingApp extends StatelessWidget {
   /// the council is not on a server.
   final InviteMaker? invite;
 
+  /// Where the web app is, for an invite that opens in a browser; without it
+  /// the link opens the app on a device.
+  final String? webApp;
+
   /// Puts a council that is on this device only on the connected server;
   /// returns what to tell the clerk when that did not work out. None when
   /// the council is on a server already, and on the web demo.
@@ -75,6 +80,7 @@ class OpenMeetingApp extends StatelessWidget {
         onReload: onReload,
         loadText: loadText,
         invite: invite,
+        webApp: webApp,
         putOnServer: putOnServer,
         child: RoleScope(
           child: _Branded(
@@ -169,6 +175,7 @@ class AppConfig extends InheritedWidget {
       this.onReload,
       this.loadText,
       this.invite,
+      this.webApp,
       this.putOnServer,
       required super.child});
   final bool demo;
@@ -178,6 +185,7 @@ class AppConfig extends InheritedWidget {
   final VoidCallback? onReload;
   final Future<String> Function(String oriId)? loadText;
   final InviteMaker? invite;
+  final String? webApp;
   final Future<String?> Function()? putOnServer;
 
   static AppConfig of(BuildContext context) =>

@@ -88,21 +88,22 @@ class PeopleScreen extends StatelessWidget {
     final claim = await c.claimFor(m.subject);
     final made = await config.invite!(claim);
     if (made == null || !context.mounted) return;
-    final link = JoinLink(
-            server: made.server,
-            invite: made.invite,
-            council: c.drives.council,
-            caucus: caucus,
-            member: m.subject)
-        .encode();
+    final join = JoinLink(
+        server: made.server,
+        invite: made.invite,
+        council: c.drives.council,
+        caucus: caucus,
+        member: m.subject);
+    final web = config.webApp;
+    final link = web == null ? join.encode() : join.encodeWeb(web);
     await showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text('Uitnodiging voor ${m.name}'),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Text(
-              'Stuur deze link. Wie hem in OpenMeeting opent, wordt aan deze '
-              'kaart gekoppeld. De link werkt één keer en twee weken lang.'),
+          Text('Stuur deze link. Wie hem in OpenMeeting opent, wordt aan deze '
+              'kaart gekoppeld. De link werkt één keer en twee weken lang.'
+              '${web == null ? '' : ' Hij opent in de browser; in de app kun je hem plakken.'}'),
           const SizedBox(height: 12),
           SelectableText(link, style: const TextStyle(fontSize: 12)),
         ]),

@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'account.dart';
+import 'data/choice.dart';
 import 'data/council.dart';
 import 'data/file_text.dart';
 import 'data/join.dart';
@@ -22,6 +23,7 @@ import 'push.dart';
 import 'ui/app.dart';
 import 'ui/calendar_view.dart';
 import 'ui/role.dart';
+import 'ui/start.dart';
 import 'ui/theme.dart';
 
 /// A phone, tablet or desktop: OpenMeeting on a local Atomic node. Who is
@@ -82,28 +84,10 @@ Future<Object?> fetchObv(String path) async {
   }
 }
 
-/// Where an agent's council is: its drives and where the data came from.
-class _Saved {
-  const _Saved(this.drives, this.source, {this.server});
-  final CouncilDrives drives;
-
-  /// Where the agenda is loaded from: `null` for the demo Eemdal and for a
-  /// council joined with a link.
-  final ObvSource? source;
-
-  /// The Atomic server the council lives on: joined with a link from the
-  /// clerk, or put there by the clerk ([_NodeAppState._putOnServer]); `null`
-  /// for a council on this device only.
-  final String? server;
-}
+/// Where the web app (`boot_web.dart`) is hosted: invites then open there.
+const _webApp = String.fromEnvironment('OM_WEB_APP');
 
 enum _Phase { opening, waiting, choose, loading, party, ready, error }
-
-/// On the agent's own drive: which council OpenMeeting opens, as JSON
-/// `{council, caucus, me, source?, label?, type?, server?}`. It syncs with the drive,
-/// so a device signed in with the same secret opens the same council instead
-/// of asking again (and seeding a second one).
-const _choiceProp = 'https://openmeeting.nl/ns/properties/openmeetingChoice';
 
 /// The agent's own drive: the initial drive its secret names (the drive a
 /// new device gets), else its `personalDrive`.
@@ -139,7 +123,7 @@ class _NodeAppState extends State<NodeApp> {
   Timer? _poll;
   _Phase _phase = _Phase.opening;
   Council? _council;
-  _Saved? _saved;
+  CouncilChoice? _saved;
   ObvProgress _progress = const ObvProgress();
   String _error = '';
   List<String> _parties = const [];
@@ -185,40 +169,13 @@ class _NodeAppState extends State<NodeApp> {
     });
   }
 
-  static _Saved _savedFrom(Map j) => _Saved(
-      CouncilDrives(
-          council: j['council'] as String,
-          caucus: j['caucus'] as String,
-          me: j['me'] as String),
-      server: j['server'] as String?,
-      j['source'] == null
-          ? null
-          : ObvSource(
-              key: j['source'] as String,
-              label: j['label'] as String? ?? '',
-              type: j['type'] as String? ?? 'gemeente'));
-
-  Map<String, Object?> _json(String agent, _Saved saved) => {
-        'agent': agent,
-        'council': saved.drives.council,
-        'caucus': saved.drives.caucus,
-        'me': saved.drives.me,
-        if (saved.server case final s?) 'server': s,
-        if (saved.source case final s?) ...{
-          'source': s.key,
-          'label': s.label,
-          'type': s.type
-        },
-      };
-
   /// The choice kept on the agent's own drive, if that drive is here.
-  Future<(bool, _Saved?)> _synced(String agent) async {
+  Future<(bool, CouncilChoice?)> _synced(String agent) async {
     final home = await homeDriveOf(_store, widget.node.identity.secret, agent);
     if (home == null) return (false, null);
     final d = await _store.getResourceOrNull(home, fresh: true);
     if (d == null) return (false, null);
-    final j = d.getJson(_choiceProp);
-    return (true, j is Map && j['council'] is String ? _savedFrom(j) : null);
+    return (true, CouncilChoice.of(d));
   }
 
   /// Opens the council remembered for the signed-in agent: on this device,
@@ -231,10 +188,9 @@ class _NodeAppState extends State<NodeApp> {
     if (agent == null) return;
     try {
       final file = _file(agent);
-      _Saved? saved;
+      CouncilChoice? saved;
       if (file.existsSync()) {
-        saved = _savedFrom(
-            jsonDecode(file.readAsStringSync()) as Map<String, dynamic>);
+        saved = CouncilChoice.fromJson(jsonDecode(file.readAsStringSync()));
       }
       var homeHere = false;
       if (saved == null) {
@@ -298,20 +254,16 @@ class _NodeAppState extends State<NodeApp> {
 
   /// Keeps [saved] on this device and on the agent's own drive, so other
   /// devices with the same secret open the same council.
-  Future<void> _remember(String agent, _Saved saved) async {
+  Future<void> _remember(String agent, CouncilChoice saved) async {
     _saved = saved;
-    final json = _json(agent, saved);
-    _file(agent).writeAsStringSync(jsonEncode(json));
+    _file(agent).writeAsStringSync(jsonEncode(saved.toJson(agent)));
     try {
       final home =
           await homeDriveOf(_store, widget.node.identity.secret, agent);
       if (home == null) return;
       final d = await _store.getResourceOrNull(home);
       if (d == null) return;
-      final had = d.getJson(_choiceProp);
-      if (had is Map && jsonEncode(had) == jsonEncode(json)) return;
-      d.setJson(_choiceProp, json);
-      await d.save();
+      await saved.keepOn(d, agent);
     } catch (e) {
       debugPrint('[openmeeting] keeping the choice on the drive: $e');
     }
@@ -473,7 +425,7 @@ class _NodeAppState extends State<NodeApp> {
   /// Connects to [saved]'s server and follows the council's drives there.
   /// Before the clerk gave this agent access, the server refuses them; the
   /// wait loop asks again.
-  Future<void> _follow(_Saved saved) async {
+  Future<void> _follow(CouncilChoice saved) async {
     final server = saved.server!;
     final sync = widget.node.sync;
     if (!sync.status.connected || sync.status.origin != server) {
@@ -506,8 +458,10 @@ class _NodeAppState extends State<NodeApp> {
     _set(_Phase.opening);
     try {
       await widget.node.sync.connect(link.server);
-      await widget.node.sharing.acceptInvite(link.invite);
-      final saved = _Saved(
+      if (link.invite case final invite?) {
+        await widget.node.sharing.acceptInvite(invite);
+      }
+      final saved = CouncilChoice(
           CouncilDrives(
               council: link.council, caucus: link.caucus, me: link.member),
           null,
@@ -571,7 +525,7 @@ class _NodeAppState extends State<NodeApp> {
           'drives aan van het account dat eigenaar is. Log dan eerst in met dat '
           'account en laad de gemeente daarna opnieuw.';
     }
-    final moved = _Saved(saved.drives, saved.source, server: origin);
+    final moved = CouncilChoice(saved.drives, saved.source, server: origin);
     await _remember(agent, moved);
     await _follow(moved);
     _council?.followDrive = _followOne;
@@ -590,7 +544,7 @@ class _NodeAppState extends State<NodeApp> {
       try {
         _set(_Phase.opening);
         final drives = await seedDemo(_store);
-        await _remember(agent, _Saved(drives, null));
+        await _remember(agent, CouncilChoice(drives, null));
         await _show();
       } catch (e) {
         _fail(e);
@@ -600,7 +554,7 @@ class _NodeAppState extends State<NodeApp> {
     await _load(source, into: null);
   }
 
-  Future<void> _load(ObvSource source, {_Saved? into}) async {
+  Future<void> _load(ObvSource source, {CouncilChoice? into}) async {
     final agent = _agent;
     if (agent == null) return;
     _progress = const ObvProgress();
@@ -616,7 +570,7 @@ class _NodeAppState extends State<NodeApp> {
           if (mounted) setState(() => _progress = p);
         },
       );
-      await _remember(agent, _Saved(result.drives, source));
+      await _remember(agent, CouncilChoice(result.drives, source));
       await _show();
       if (into == null) {
         _parties = result.parties;
@@ -635,8 +589,8 @@ class _NodeAppState extends State<NodeApp> {
         accountProviderLabel: omAccountLabel,
         accountSession: omAccountSession);
     if (_agent == null) {
-      return _Plain(
-          child: _Message(text: 'Je bent uitgelogd', account: account));
+      return StartPage(
+          child: StartMessage(text: 'Je bent uitgelogd', account: account));
     }
     final council = _council;
     final saved = _saved;
@@ -652,6 +606,7 @@ class _NodeAppState extends State<NodeApp> {
                   ? 'Demogemeente, offline'
                   : '${saved.source!.label}, van openbesluitvorming.nl',
           invite: saved.server == null ? null : _invite,
+          webApp: _webApp.isEmpty ? null : _webApp,
           putOnServer: saved.server == null ? _putOnServer : null,
           onSwitch: () => _set(_Phase.choose),
           onReload: saved.source == null
@@ -660,7 +615,7 @@ class _NodeAppState extends State<NodeApp> {
           loadText: saved.source == null ? null : _loader.text,
         );
       case _Phase.choose:
-        return _Plain(
+        return StartPage(
           child: _Choose(
             loader: _loader,
             account: account,
@@ -670,8 +625,8 @@ class _NodeAppState extends State<NodeApp> {
           ),
         );
       case _Phase.waiting:
-        return _Plain(
-          child: _Message(
+        return StartPage(
+          child: StartMessage(
             text: _saved?.server != null
                 ? 'Je bent aangemeld bij ${Uri.parse(_saved!.server!).host}. Zodra de griffie je toegang geeft, verschijnt hier je gemeente.'
                 : 'Je gegevens komen van je andere apparaat. Zet OpenMeeting daar open, of verbind met de server.',
@@ -688,9 +643,9 @@ class _NodeAppState extends State<NodeApp> {
           ),
         );
       case _Phase.loading:
-        return _Plain(child: _Loading(progress: _progress));
+        return StartPage(child: _Loading(progress: _progress));
       case _Phase.party when council != null:
-        return _Plain(
+        return StartPage(
           child: _Party(
             parties: _parties,
             onChoose: (party) async {
@@ -700,8 +655,8 @@ class _NodeAppState extends State<NodeApp> {
           ),
         );
       case _Phase.error:
-        return _Plain(
-          child: _Message(
+        return StartPage(
+          child: StartMessage(
             text: 'Dat lukte niet. Controleer de verbinding.\n$_error',
             account: account,
             actions: [
@@ -712,47 +667,9 @@ class _NodeAppState extends State<NodeApp> {
           ),
         );
       default:
-        return const _Plain(child: Center(child: CircularProgressIndicator()));
+        return const StartPage(child: Center(child: CircularProgressIndicator()));
     }
   }
-}
-
-/// A bare app around the screens shown before a council is open.
-class _Plain extends StatelessWidget {
-  const _Plain({required this.child});
-  final Widget child;
-  @override
-  Widget build(BuildContext context) => MaterialApp(
-        title: 'OpenMeeting',
-        debugShowCheckedModeBanner: false,
-        theme: omTheme(Brightness.light),
-        darkTheme: omTheme(Brightness.dark),
-        home: Scaffold(body: SafeArea(child: child)),
-      );
-}
-
-class _Message extends StatelessWidget {
-  const _Message(
-      {required this.text, required this.account, this.actions = const []});
-  final String text;
-  final Widget account;
-  final List<Widget> actions;
-  @override
-  Widget build(BuildContext context) => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const OmMark(size: 64),
-            const SizedBox(height: 16),
-            Text(text,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 8),
-            account,
-            ...actions,
-          ]),
-        ),
-      );
 }
 
 /// Which municipality: the offline demo first, then everything
