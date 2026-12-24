@@ -31,7 +31,10 @@ import 'package:openmeeting/ui/dossiers.dart';
 import 'package:openmeeting/ui/drafts_screen.dart';
 import 'package:openmeeting/ui/follow_ups.dart';
 import 'package:openmeeting/ui/manage.dart';
+import 'package:openmeeting/data/migration_source.dart';
+import 'package:openmeeting/data/obv.dart';
 import 'package:openmeeting/ui/meeting_screen.dart';
+import 'package:openmeeting/ui/migration_screen.dart';
 import 'package:openmeeting/ui/meldingen_screen.dart';
 import 'package:openmeeting/ui/calendar_view.dart';
 import 'package:openmeeting/ui/documents_list.dart';
@@ -53,6 +56,42 @@ import 'package:openmeeting/ui/submissions.dart';
 import 'a11y.dart';
 
 const _step = Duration(milliseconds: 100);
+
+/// A small council to migrate: a raad with a document without a file, and a
+/// test meeting.
+final _migration = MigrationAccess(
+    ObvLoader((path) async => switch (path) {
+          _ when path.startsWith('/api/sources') => {
+              'sources': [
+                {
+                  'key': 'eem',
+                  'label': 'Eemdal',
+                  'organizationType': 'gemeente'
+                }
+              ]
+            },
+          _ when path.startsWith('/api/search') => {
+              'results': [
+                {'entityId': 'm1'},
+                {'entityId': 'm2'}
+              ]
+            },
+          _ => {
+              'entityId': path.split('/').last,
+              'title': path.endsWith('m1') ? 'Gemeenteraad' : 'Test uitzending',
+              'sortDate': '2019-03-07T19:30:00Z',
+              'agenda': [
+                {
+                  'id': 'i-${path.split('/').last}',
+                  'title': 'Opening',
+                  'documents': [
+                    {'id': 'd1', 'name': 'Verslag'}
+                  ]
+                }
+              ],
+            },
+        }),
+    (_) async => throw const NoFile('Geen bestand'));
 
 /// The screens, and per screen either the guidelines or whether it fits.
 /// Apart, because the contrast check wants the test font's solid letters and
@@ -130,6 +169,7 @@ void screenTests({required bool fits}) {
     addTearDown(tester.platformDispatcher.clearAllTestValues);
     await tester.pumpWidget(OpenMeetingApp(
         council: c,
+        migration: _migration,
         invite: (claim) async => (server: 'https://example.org', invite: 'x')));
     await tester.pumpAndSettle(_step);
   }
@@ -148,6 +188,19 @@ void screenTests({required bool fits}) {
     await tester.pumpAndSettle(_step);
     await tester.tap(f.first);
     await tester.pumpAndSettle(_step);
+  }
+
+  Future<void> migrate(WidgetTester t) async {
+    await push(t, MigrationScreen.route());
+    // The screen keeps the last migration, also of an earlier visit.
+    for (final back in ['Terug', 'Andere bron']) {
+      if (find.text(back).evaluate().isEmpty) continue;
+      await tap(t, find.text(back));
+    }
+    await t.ensureVisible(find.text('Zoek je gemeente'));
+    await t.enterText(find.byType(TextField).last, 'eem');
+    await t.pumpAndSettle(_step);
+    await tap(t, find.text('Eemdal'));
   }
 
   Recording recording() => c.meetings
@@ -303,6 +356,17 @@ void screenTests({required bool fits}) {
       await push(t, SavedDocsScreen.route());
     },
     'Instellingen': (t) => push(t, CouncilSettingsScreen.route()),
+    'Overzetten: bron': (t) async {
+      await push(t, MigrationScreen.route());
+      await t.enterText(find.byType(TextField).last, 'eem');
+      await t.pumpAndSettle(_step);
+    },
+    'Overzetten: keuze': (t) => migrate(t),
+    'Overzetten: controle': (t) async {
+      await migrate(t);
+      await tap(t, find.textContaining('overzetten').last);
+      expect(find.text('Overgezet, maar niet alles klopt.'), findsOneWidget);
+    },
     'Welkom': (t) async {
       await c.setBrandColor('#F2C200');
       await c.saveSettings(

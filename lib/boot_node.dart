@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:atomic_sync/atomic_sync.dart';
 import 'package:atomic_sync_flutter/atomic_sync_flutter.dart';
@@ -12,6 +13,7 @@ import 'data/council.dart';
 import 'data/file_text.dart';
 import 'data/join.dart';
 import 'data/meldingen.dart';
+import 'data/migration_source.dart';
 import 'data/ns.dart';
 import 'data/obv.dart';
 import 'data/ocr.dart';
@@ -21,6 +23,7 @@ import 'data/seed.dart';
 import 'push.dart';
 import 'ui/app.dart';
 import 'ui/calendar_view.dart';
+import 'ui/migration_screen.dart' show MigrationAccess;
 import 'ui/role.dart';
 import 'ui/theme.dart';
 
@@ -79,6 +82,37 @@ Future<Object?> fetchObv(String path) async {
     }
   } finally {
     client.close();
+  }
+}
+
+/// A file from openbesluitvorming.nl or a supplier, for a migration.
+Future<({Uint8List bytes, String type})> fetchFile(Uri url) async {
+  final client = HttpClient()..connectionTimeout = const Duration(seconds: 15);
+  try {
+    for (var attempt = 0;; attempt++) {
+      final req = await client.getUrl(url).timeout(const Duration(seconds: 20));
+      final res = await req.close().timeout(const Duration(seconds: 90));
+      final out = BytesBuilder(copy: false);
+      await for (final part in res.timeout(const Duration(seconds: 60))) {
+        out.add(part);
+      }
+      final code = res.statusCode;
+      if ((code == 429 || code >= 500) && attempt < 3) {
+        final wait = int.tryParse(res.headers.value('retry-after') ?? '') ??
+            2 << attempt;
+        await Future<void>.delayed(Duration(seconds: wait.clamp(1, 30)));
+        continue;
+      }
+      if (code != 200) {
+        throw NoFile('${url.host} geeft het bestand niet ($code)');
+      }
+      return (
+        bytes: out.takeBytes(),
+        type: '${res.headers.contentType?.mimeType}'
+      );
+    }
+  } finally {
+    client.close(force: true);
   }
 }
 
@@ -653,6 +687,7 @@ class _NodeAppState extends State<NodeApp> {
                   : '${saved.source!.label}, van openbesluitvorming.nl',
           invite: saved.server == null ? null : _invite,
           putOnServer: saved.server == null ? _putOnServer : null,
+          migration: MigrationAccess(_loader, fetchFile),
           onSwitch: () => _set(_Phase.choose),
           onReload: saved.source == null
               ? null

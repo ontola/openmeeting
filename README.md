@@ -114,6 +114,7 @@ zijn Atomic-resources; sync, rechten, offline en ondertekende commits komen
 van Atomic.
 
 - Mapping met OpenBesluitvorming en ODS Open Raadsinformatie: [docs/ORI-MAPPING.md](docs/ORI-MAPPING.md)
+- Historie overzetten uit een ander systeem, en het pakket voor leveranciers: [docs/MIGRATIE.md](docs/MIGRATIE.md)
 - Toegankelijkheid (WCAG 2.2 AA): [docs/TOEGANKELIJKHEID.md](docs/TOEGANKELIJKHEID.md)
 - Ontologie (klassen en eigenschappen): [ontology/openmeeting.json](ontology/openmeeting.json)
 

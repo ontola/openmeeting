@@ -1,6 +1,7 @@
 import 'package:atomic_sync/atomic_sync.dart';
 
 import 'council.dart';
+import 'migration_source.dart';
 import 'ns.dart';
 import 'ori.dart';
 
@@ -52,8 +53,8 @@ class ObvLoad {
 /// with agendas, documents and the motions decided with their votes. Uses
 /// the [Ori] mapping, so the ORI ids stay and loading again updates.
 ///
-/// The public API has no committees: a meeting's title (Gemeenteraad,
-/// Commissie Ruimte) is its gremium. Members are the people in the votes.
+/// The public API has no committees: a meeting's title or web address
+/// (Gemeenteraad, Commissie Ruimte) is its gremium, see [SourceName]. Members are the people in the votes.
 class ObvLoader {
   ObvLoader(this.fetch);
   final FetchJson fetch;
@@ -107,13 +108,9 @@ class ObvLoader {
     final from = today.subtract(const Duration(days: 28));
     final day = '${from.year}-${_two(from.month)}-${_two(from.day)}';
     final found = <Map<String, Object?>>[];
-    for (var offset = 0; offset < 300; offset += 100) {
-      final page = await fetch(
-              '/api/search?organization=${Uri.encodeQueryComponent(source.key)}'
-              '&entityType=Meeting&dateFrom=$day&sort=date_asc&limit=100&offset=$offset')
-          as Map<String, Object?>;
-      found.addAll((page['results'] as List).whereType<Map<String, Object?>>());
-      if (page['hasMore'] != true) break;
+    await for (final page in pages(source, from: day)) {
+      found.addAll(page);
+      if (found.length >= 300) break;
     }
 
     var state = ObvProgress(meetingsTotal: found.length);
@@ -125,15 +122,17 @@ class ObvLoader {
       final id = '${hit['entityId']}';
       final json = await fetch('/api/entities/${Uri.encodeComponent(id)}')
           as Map<String, Object?>;
-      final title = '${json['title'] ?? hit['title'] ?? 'Vergadering'}'.trim();
+      final named = SourceName.of({'title': hit['title'], ...json});
+      final title = named.gremium ?? named.name;
       final gremium = gremiumOf[title] ??=
           await ori.put(gremia, OmClass.gremium, own('gremium:$title'), {
         Props.name: title,
-        OmProp.gremiumKind: _kind(title),
-        OmProp.color: _palette[colour++ % _palette.length],
+        OmProp.gremiumKind: kindOf(title),
+        OmProp.color: palette[colour++ % palette.length],
         OmProp.members: [myCard],
       });
-      final meeting = await ori.meeting(meetings, gremium, json);
+      final meeting = await ori.meeting(
+          meetings, gremium, {...json, 'name': named.name, ...named.status});
       for (final rec in (json['recordings'] as List? ?? const [])
           .whereType<Map<String, Object?>>()) {
         await ori.recording(meeting, rec);
@@ -178,6 +177,22 @@ class ObvLoader {
     );
   }
 
+  /// The meetings of [source] from the day [from] on, oldest first, a page at
+  /// a time.
+  Stream<List<Map<String, Object?>>> pages(ObvSource source,
+      {String? from}) async* {
+    for (var offset = 0;; offset += 100) {
+      final page = await fetch(
+          '/api/search?organization=${Uri.encodeQueryComponent(source.key)}'
+          '&entityType=Meeting${from == null ? '' : '&dateFrom=$from'}'
+          '&sort=date_asc&limit=100&offset=$offset') as Map<String, Object?>;
+      final results =
+          (page['results'] as List).whereType<Map<String, Object?>>().toList();
+      yield results;
+      if (page['hasMore'] != true || results.isEmpty) return;
+    }
+  }
+
   /// The text of a document, from its ORI id, as Markdown; empty when the
   /// source has none.
   Future<String> text(String oriId) async {
@@ -196,13 +211,15 @@ class ObvLoader {
     return '${(agenda.last as Map)['id']}';
   }
 
-  static String _kind(String title) {
+  /// raad, commissie or fractie, from its name.
+  static String kindOf(String title) {
     final t = title.toLowerCase();
     if (t.contains('commissie')) return 'commissie';
     if (t.contains('fractie')) return 'fractie';
     if (t == 'gemeenteraad' ||
         t.contains('raadsvergadering') ||
         t == 'raad' ||
+        t.contains('gemeenteraad') ||
         t.contains('provinciale staten') ||
         t.contains('algemeen bestuur')) {
       return 'raad';
@@ -212,7 +229,7 @@ class ObvLoader {
 
   static String _two(int n) => n.toString().padLeft(2, '0');
 
-  static const _palette = [
+  static const palette = [
     'B23A26',
     '2F6F6A',
     '7A4E9C',
