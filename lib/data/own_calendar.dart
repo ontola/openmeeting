@@ -66,7 +66,14 @@ class OwnCalendar extends ChangeNotifier {
       });
 
   /// Ends the old link; calendars that use it have to subscribe again.
-  Future<void> renew() => _inTurn(() async => _feed?.renew());
+  Future<void> renew() => _inTurn(() async {
+        final before = link;
+        if (before == null) return;
+        // My own settings first. That already gives a new link when someone
+        // else had changed them.
+        _feed = await _save();
+        if (link == before) await _feed?.renew();
+      });
 
   /// Asks the server for the calendar until it is there: a feed made just
   /// now still has to reach it.

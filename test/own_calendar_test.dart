@@ -58,6 +58,18 @@ void main() {
     expect(await CalendarFeed.find(store, home), isNull);
   });
 
+  test('a new link puts my own settings back', () async {
+    await own.turn(true);
+    final before = own.link;
+    final f = await feed();
+    f.set(CalendarNs.feedPrivateSources, const ArrayValue([]));
+    await f.save();
+    await own.renew();
+    expect(own.link, isNot(before));
+    expect((await feed()).getLinks(CalendarNs.feedPrivateSources).toSet(),
+        c.closedDrives);
+  });
+
   test('only the council drive shows names', () async {
     await own.turn(true);
     final f = await feed();
