@@ -14,9 +14,12 @@ import 'data/choice.dart';
 import 'data/council.dart';
 import 'data/file_text.dart';
 import 'data/join.dart';
+import 'data/ns.dart';
 import 'data/meldingen.dart';
 import 'data/recent_docs.dart';
 import 'data/recent_searches.dart';
+import 'data/rights.dart';
+import 'data/seed.dart';
 import 'ui/app.dart';
 import 'ui/calendar_view.dart';
 import 'ui/role.dart';
@@ -41,6 +44,8 @@ Future<void> boot([List<String> args = const []]) async {
   // Read before the app's own navigation replaces it.
   final link = JoinLink.parse(Uri.base.toString());
   final node = await AtomicWeb.open(script: 'atomic/atomic_web.js');
+  // How the account's page names who asks to sign in.
+  node.peers.deviceName = 'OpenMeeting';
   runApp(WebApp(node: node, link: link));
 }
 
@@ -76,7 +81,7 @@ class _Kept {
   }
 }
 
-enum _Phase { busy, signIn, find, waiting, ready, error }
+enum _Phase { busy, signIn, find, empty, making, made, trying, waiting, ready, error }
 
 /// Signs in, finds the council of who signed in and shows it.
 class WebApp extends StatefulWidget {
@@ -99,6 +104,9 @@ class _WebAppState extends State<WebApp> {
   CouncilChoice? _choice;
   Council? _council;
   String _error = '';
+
+  /// The server without a council for me, where I can start a test one.
+  String? _emptyServer;
 
   WebNode get _node => widget.node;
 
@@ -129,7 +137,6 @@ class _WebAppState extends State<WebApp> {
     if (!mounted) return;
     setState(() {
       _phase = phase;
-      if (phase == _Phase.ready && council == null) return;
       if (council != _council) _council?.dispose();
       _council = council;
     });
@@ -179,7 +186,10 @@ class _WebAppState extends State<WebApp> {
     final home = await _home();
     final choice = home == null ? null : CouncilChoice.of(home);
     if (agent != _agent) return;
-    if (choice == null) return _set(_Phase.find);
+    if (choice == null) {
+      _emptyServer = server;
+      return _set(_Phase.empty);
+    }
     await _enter(
         agent, CouncilChoice(choice.drives, choice.source, server: server));
   }
@@ -300,6 +310,51 @@ class _WebAppState extends State<WebApp> {
         .catchError((Object e) => _fail(e)));
   }
 
+  /// The demo municipality in memory, for a look around without a server.
+  Future<void> _try() async {
+    final agent = _agent;
+    _set(_Phase.busy);
+    try {
+      final council = await demo.demoCouncil();
+      if (agent != _agent) return council.dispose();
+      viewAsClerk.value = false;
+      _set(_Phase.trying, council: council);
+    } catch (e) {
+      if (agent == _agent) _fail(e);
+    }
+  }
+
+  /// Puts the demo municipality on [server], with me as its clerk. Refused by
+  /// a server that takes no drives from me.
+  Future<void> _start(String server) async {
+    final agent = _agent;
+    if (agent == null) return;
+    _set(_Phase.making);
+    try {
+      final store = _node.store;
+      final drives = await seedDemo(store);
+      final me = await store.getResource(drives.me);
+      me.set(OmProp.agent, LinkValue(agent));
+      me.set(OmProp.access,
+          storedAccess({MemberAccess.griffie, MemberAccess.raadslid}));
+      await me.save();
+      if (agent != _agent) return;
+      _choice = CouncilChoice(drives, null, server: server);
+      _Kept(agent).write('choice', _choice!.toJson(agent));
+      _set(_Phase.made);
+    } catch (e) {
+      if (agent == _agent) _fail(e);
+    }
+  }
+
+  /// Opens the council in another browser, for who has access already.
+  String _address(CouncilChoice choice) => JoinLink(
+          server: choice.server!,
+          council: choice.drives.council,
+          caucus: choice.drives.caucus,
+          member: choice.drives.me)
+      .encodeWeb(Uri.base.removeFragment().toString());
+
   void _forget() {
     if (_agent case final agent?) _Kept(agent).clear();
     _again?.cancel();
@@ -311,7 +366,25 @@ class _WebAppState extends State<WebApp> {
   AtomicNodeSettings get _settings => AtomicNodeSettings(_node,
       accountProvider: Uri.parse(omAccountPortal),
       accountProviderLabel: omAccountLabel,
-      accountSession: omAccountSession);
+      accountSession: omAccountSession,
+      openUrl: (url) async =>
+          _approval = web.window.open(url.toString(), '_blank'));
+
+  /// The tab where the account approves the sign-in.
+  web.Window? _approval;
+
+  /// Signs in with the account, and closes its tab when that is done: the
+  /// person is then back here. A page that cut itself loose stays open and
+  /// says to go back.
+  Future<String?> _withAccount(BuildContext context) async {
+    try {
+      return await _settings.signInWithAccount!(context);
+    } finally {
+      _approval?.close();
+      _approval = null;
+      web.window.focus();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -337,7 +410,7 @@ class _WebAppState extends State<WebApp> {
       _Phase.signIn => StartPage(
           child: SignInPage(
               account: omAccountLabelOrHost,
-              withAccount: _settings.signInWithAccount!,
+              withAccount: _withAccount,
               withSecret: _settings.signInWithSecret!,
               host: host,
               onDone: () {
@@ -345,7 +418,51 @@ class _WebAppState extends State<WebApp> {
                 unawaited(_open());
               })),
       _Phase.find =>
-        StartPage(child: FindCouncil(account: account, onGiven: _given)),
+        StartPage(
+            child: FindCouncil(
+                account: account,
+                onGiven: _given,
+                onTry: () => unawaited(_try()))),
+      _Phase.trying when council != null => OpenMeetingApp(
+          key: ValueKey('demo ${council.drives.council}'),
+          council: council,
+          account: account,
+          source: 'Testgemeente, wordt niet bewaard',
+          onSwitch: _forget),
+      _Phase.empty => StartPage(
+          child: StartMessage(
+              text: 'Op ${Uri.parse(_emptyServer!).host} is nog geen gemeente '
+                  'voor jou.',
+              account: account,
+              actions: [
+              const SizedBox(height: 8),
+              // The server of one municipality is no place for a test.
+              if (_server.isEmpty) ...[
+                const Text(
+                    'Beheer je deze server? Dan kun je er een testgemeente met '
+                    'fictieve gegevens op zetten. Jij wordt de griffie.',
+                    textAlign: TextAlign.center),
+                const SizedBox(height: 16),
+                FilledButton(
+                    onPressed: () => unawaited(_start(_emptyServer!)),
+                    child: const Text('Testgemeente aanmaken')),
+                const SizedBox(height: 8),
+              ],
+              TextButton(onPressed: _forget, child: const Text('Terug')),
+            ])),
+      _Phase.making => StartPage(
+          child: StartMessage(
+              text: 'De testgemeente wordt aangemaakt. Laat deze pagina open.',
+              account: account,
+              actions: const [
+              Padding(
+                  padding: EdgeInsets.all(16),
+                  child: CircularProgressIndicator(
+                      semanticsLabel: 'Bezig met aanmaken')),
+            ])),
+      _Phase.made => StartPage(
+          child: CouncilMade(
+              address: _address(_choice!), onOpen: () => unawaited(_open()))),
       _Phase.waiting => StartPage(
           child: StartMessage(
               text: 'Je bent aangemeld bij $host. Zodra de griffie je toegang '

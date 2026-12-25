@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'app.dart' show OmMark;
 import 'theme.dart';
@@ -133,9 +134,16 @@ class _SignInPageState extends State<SignInPage> {
 
 /// Signed in, but no council known in this browser yet.
 class FindCouncil extends StatefulWidget {
-  const FindCouncil({super.key, required this.account, required this.onGiven});
+  const FindCouncil(
+      {super.key,
+      required this.account,
+      required this.onGiven,
+      required this.onTry});
   final Widget account;
   final void Function(String text) onGiven;
+
+  /// Opens a made-up council, for who has no invite.
+  final VoidCallback onTry;
 
   @override
   State<FindCouncil> createState() => _FindCouncilState();
@@ -187,6 +195,68 @@ class _FindCouncilState extends State<FindCouncil> {
                           labelText: 'Uitnodiging of adres van de server')),
                   const SizedBox(height: 16),
                   FilledButton(onPressed: _go, child: const Text('Openen')),
+                  const SizedBox(height: 32),
+                  Semantics(
+                      header: true,
+                      child: Text('Nog geen uitnodiging?',
+                          style: Theme.of(context).textTheme.titleMedium)),
+                  const SizedBox(height: 4),
+                  const Text(
+                      'Kijk rond in een fictieve gemeente. Wat je daar '
+                      'verandert, wordt niet bewaard. Heb je een eigen server, '
+                      'vul dan hierboven het adres in om er een testgemeente op '
+                      'te zetten.'),
+                  const SizedBox(height: 12),
+                  OutlinedButton(
+                      onPressed: widget.onTry,
+                      child: const Text('Testgemeente bekijken')),
+                ]),
+          ),
+        ),
+      );
+}
+
+/// The test council is on the server: the link to find it again, in another
+/// browser or after signing out.
+class CouncilMade extends StatelessWidget {
+  const CouncilMade({super.key, required this.address, required this.onOpen});
+  final String address;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) => Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Semantics(
+                      header: true,
+                      child: Text('Je testgemeente staat klaar',
+                          style: Theme.of(context).textTheme.headlineSmall)),
+                  const SizedBox(height: 8),
+                  const Text(
+                      'Bewaar deze link. Hiermee open je de testgemeente ook in '
+                      'een andere browser, of nadat je bent uitgelogd. De link '
+                      'werkt alleen met jouw account.'),
+                  const SizedBox(height: 12),
+                  Text(address,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: context.om.muted)),
+                  const SizedBox(height: 16),
+                  OutlinedButton.icon(
+                      onPressed: () =>
+                          Clipboard.setData(ClipboardData(text: address)),
+                      icon: const Icon(Icons.copy),
+                      label: const Text('Link kopiëren')),
+                  const SizedBox(height: 8),
+                  FilledButton(
+                      onPressed: onOpen,
+                      child: const Text('Testgemeente openen')),
                 ]),
           ),
         ),

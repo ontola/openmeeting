@@ -71,14 +71,37 @@ void main() {
   testWidgets('asks which council', (tester) async {
     final semantics = tester.ensureSemantics();
     final given = <String>[];
-    await pump(tester,
-        FindCouncil(account: const SizedBox.shrink(), onGiven: given.add));
+    var tried = 0;
+    await pump(
+        tester,
+        FindCouncil(
+            account: const SizedBox.shrink(),
+            onGiven: given.add,
+            onTry: () => tried++));
     await tester.tap(find.text('Openen'));
     expect(given, isEmpty);
     await tester.enterText(find.byType(TextField), 'eemdal.atomic.place');
     await tester.tap(find.text('Openen'));
     expect(given, ['eemdal.atomic.place']);
     await accessible(tester);
+
+    // Without an invite there is still a way in.
+    await tester.tap(find.text('Testgemeente bekijken'));
+    expect(tried, 1);
+    semantics.dispose();
+  });
+
+  testWidgets('gives the link to find a new council again', (tester) async {
+    final semantics = tester.ensureSemantics();
+    var opened = 0;
+    await pump(
+        tester,
+        CouncilMade(
+            address: 'https://openmeeting.eu/app/#join?server=x',
+            onOpen: () => opened++));
+    await accessible(tester);
+    await tester.tap(find.text('Testgemeente openen'));
+    expect(opened, 1);
     semantics.dispose();
   });
 }

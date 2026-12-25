@@ -169,6 +169,11 @@ toestel en opent dan de uitnodiging van de griffie. Wie de app al gebruikt met
 hetzelfde account, vult alleen het adres van de server in; een webversie voor
 één gemeente krijgt dat adres mee met `OM_SERVER`.
 
+Wie nog geen uitnodiging heeft, kan een fictieve testgemeente bekijken (in het
+geheugen) of er een op de eigen server zetten: vul het adres in en kies
+**Testgemeente aanmaken**. Wie dat doet, is er de griffie en kan anderen
+uitnodigen. De server moet nieuwe drives van dat account aannemen.
+
 - Er blijft niets van de gemeente in de browser staan: alleen de sleutel (die
   de pagina kan gebruiken, maar niet uitlezen), welke gemeente open was en de
   laatste zoekopdrachten. Uitloggen haalt dat weg. Zonder verbinding werkt de
