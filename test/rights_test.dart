@@ -235,4 +235,27 @@ void main() {
             'openmeeting://join?server=ftp://x&invite=i&council=c&caucus=f&member=m'),
         isNull);
   });
+
+  test('a join link for the web app keeps the invite behind the #', () {
+    const link = JoinLink(
+        server: 'https://eemdal.atomic.place',
+        invite: 'https://eemdal.atomic.place/app/invite?token=a%2Bb',
+        council: 'atomic:raad',
+        caucus: 'atomic:fractie',
+        member: 'atomic:kaart');
+    final web = link.encodeWeb('https://openmeeting.eu/app/');
+    expect(web, startsWith('https://openmeeting.eu/app/#join?'));
+    expect(Uri.parse(web).query, isEmpty);
+    final back = JoinLink.parse('Open deze link: $web groet, Esther')!;
+    expect(back.invite, link.invite);
+    expect(back.council, link.council);
+    // Without an invite: for who has access already.
+    final known = JoinLink(
+        server: link.server,
+        council: link.council,
+        caucus: link.caucus,
+        member: link.member);
+    expect(JoinLink.parse(known.encode())!.invite, isNull);
+    expect(JoinLink.parse('https://openmeeting.eu/app/'), isNull);
+  });
 }
