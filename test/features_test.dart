@@ -1,4 +1,4 @@
-import 'package:atomic_sync/atomic_sync.dart';
+import 'package:atomic_sync/atomic_sync.dart' hide SearchQuery;
 import 'package:atomic_sync/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openmeeting/data/council.dart';
