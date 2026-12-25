@@ -405,6 +405,8 @@ class Publication {
 
     var written = 0;
     var withdrawn = 0;
+    final redacted = _redacted(feed);
+    records.removeWhere((key, _) => redacted.contains(key));
     for (final MapEntry(:key, :value) in records.entries) {
       final entry = entries[key] ??
           store.newResource(
@@ -458,7 +460,10 @@ class Publication {
 
   /// Takes an item out of the feed's history altogether, for content that
   /// should never have been published (personal data). Readers remove it
-  /// from their copies too.
+  /// from their copies too. The order matters: the redact is written while
+  /// the entry is still in the feed, and only then is the entry destroyed,
+  /// which removes its own edit history and adds no row. The item is never
+  /// published again.
   Future<bool> redact(String resourceType, String id) async {
     final feed = await _feed();
     if (feed == null) return false;
@@ -476,10 +481,20 @@ class Publication {
       });
       await _dropCopy(e);
       await e.save();
+      final redacted = _redacted(feed)..add(key);
+      feed.setJson(OmProp.redactedKeys, redacted.toList()..sort());
+      await feed.save();
+      await e.destroy();
       return true;
     }
     return false;
   }
+
+  Set<String> _redacted(Resource feed) => switch (
+          feed.getJson(OmProp.redactedKeys)) {
+        final List<dynamic> keys => {for (final k in keys) '$k'},
+        _ => <String>{},
+      };
 
   /// Removes the public copy of an entry's file: a document that is no
   /// longer openbaar must not stay downloadable.

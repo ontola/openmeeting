@@ -211,6 +211,10 @@ abstract final class OmProp {
   static const publishedFile = '${_p}publishedFile';
   static const publishedFrom = '${_p}publishedFrom';
 
+  /// On a publication feed: the items taken out of its history with a
+  /// redact (`<resourceType>|<id>`), which are never published again.
+  static const redactedKeys = '${_p}redactedKeys';
+
   /// On the council drive: the drives for geheim documents, one per set of
   /// readers (each read by those readers and the clerks). Opaque ids; who
   /// cannot read one sees nothing of it.

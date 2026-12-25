@@ -759,6 +759,15 @@
     "https://atomicdata.dev/properties/shortname": "published-from"
   },
   {
+    "@id": "https://openmeeting.nl/ns/properties/redactedKeys",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/json",
+    "https://atomicdata.dev/properties/description": "Op een publicatiefeed: de items die met een redact uit de geschiedenis zijn gehaald. Die worden nooit opnieuw gepubliceerd.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "redacted-keys"
+  },
+  {
     "@id": "https://openmeeting.nl/ns/classes/Dossier",
     "https://atomicdata.dev/properties/description": "Een themadossier: alles over een onderwerp, over vergaderingen en jaren heen. Een Dossier onder een Dossier is een subthema.",
     "https://atomicdata.dev/properties/isA": [

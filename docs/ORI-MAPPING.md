@@ -84,8 +84,11 @@ Code: `lib/data/ods_feed.dart`.
 - Bestanden worden gekopieerd naar de openbare drive; `bestandsurl` en
   `webpaginalink` wijzen naar die kopie. De bron zelf blijft in de gemeente-drive.
 - Wordt iets niet meer openbaar, dan wordt het een `delete` met reden
-  `niet_langer_openbaar` en verdwijnt de kopie. `redact` haalt ook de eerdere
-  regels weg.
+  `niet_langer_openbaar` en verdwijnt de kopie. Voor persoonsgegevens is er
+  `redact`: die haalt ook de eerdere regels weg. De volgorde is vast: eerst
+  de redact schrijven terwijl het item nog in de feed staat, dan het item
+  vernietigen (dat wist ook zijn eigen geschiedenis). Daarna publiceert de
+  app het nooit opnieuw (`redactedKeys` op de feed).
 - Zolang de app bij de griffie open is, houdt hij de feed bij (5 seconden na
   een wijziging) en meldt hij OpenBesluitvorming dat er iets nieuws is
   (`POST https://openbesluitvorming.nl/api/ods/ping`, alleen het feedadres).

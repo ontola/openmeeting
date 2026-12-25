@@ -139,10 +139,16 @@ void main() {
     expect(gone.containsKey('data'), isFalse);
 
     final ruimte = c.meetings.firstWhere((m) => m.name == 'Commissie Ruimte');
+    final before = (await entries(p)).length;
     expect(await p.redact('Vergadering', Ori.idOf(ruimte)), isTrue);
-    final redacted = (await entries(p)).firstWhere(
-        (r) => (r['resource'] as Map)['bronidentificatie'] == Ori.idOf(ruimte));
-    expect(redacted['op'], 'redact');
+    // The redact was written, then the entry destroyed: it is gone, and the
+    // next sync does not publish the meeting again.
+    expect((await entries(p)).length, before - 1);
+    await p.sync(server: 'https://raad.example.nl');
+    expect(
+        (await entries(p)).where((r) =>
+            (r['resource'] as Map)['bronidentificatie'] == Ori.idOf(ruimte)),
+        isEmpty);
   });
 
   test('the drive is readable by everyone, the feed describes itself',
