@@ -17,6 +17,7 @@ import 'data/migration_source.dart';
 import 'data/ns.dart';
 import 'data/obv.dart';
 import 'data/ocr.dart';
+import 'data/ods_feed.dart';
 import 'data/recent_docs.dart';
 import 'data/recent_searches.dart';
 import 'data/seed.dart';
@@ -395,6 +396,11 @@ class _NodeAppState extends State<NodeApp> {
     _loadHistory(agent);
     _loadCalendar(agent);
     viewAsClerk.value = council.isClerk;
+    council.server = saved.server;
+    if (saved.server != null && council.isClerk) {
+      council.publication =
+          PublicationKeeper(Publication(council, ping: pingOpenBesluitvorming));
+    }
     _set(_Phase.ready, council: council);
     // On a server the documents are the clerk's to write to.
     if (saved.source != null && (saved.server == null || council.isClerk)) {
