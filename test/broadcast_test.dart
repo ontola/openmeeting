@@ -1,7 +1,12 @@
 import 'package:atomic_sync/testing.dart';
 import 'package:atomic_sync/atomic_sync.dart';
 import 'package:atomic_sync_ui/atomic_sync_ui.dart'
-    show AtomicMeetingIngress, AtomicMeetingRecording;
+    show
+        AtomicCallRefusal,
+        AtomicCallRefused,
+        AtomicMeetingIngress,
+        AtomicMeetingRecording,
+        AtomicPortalError;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -106,9 +111,16 @@ void main() {
     expect(ended.transcriptUrl, 'https://lk/r/a.vtt');
   });
 
-  test('the room is the sha256 of the meeting, as the shared call has it', () {
-    expect(omRoomOf('abc'),
-        'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
+  test('a refusal is told in the words of the clerk', () {
+    String text(AtomicCallRefusal reason, [Object? cause]) =>
+        omRefusalText(AtomicCallRefused(reason, cause));
+    expect(text(AtomicCallRefusal.account), contains('Log eerst in'));
+    expect(text(AtomicCallRefusal.refused), contains('niet bewerken'));
+    expect(text(AtomicCallRefusal.later, 'HTTP 500'), contains('later'));
+    expect(
+        text(AtomicCallRefusal.later,
+            AtomicPortalError('Busy.', 503, 'recording_server_busy')),
+        contains('andere vergadering'));
   });
 
   Future<void> pump(WidgetTester tester, Widget home) async {
@@ -130,14 +142,14 @@ void main() {
     viewAsClerk.value = true;
     final asked = <String>[];
     BroadcastService.current = BroadcastService(
-      ingress: (m, {name = '', reset = false}) async {
+      ingress: (w, m, {name = '', reset = false}) async {
         asked.add('ingress $name reset=$reset');
         return AtomicMeetingIngress(
             url: 'rtmp://lk/live',
             streamKey: reset ? 'k2' : 'k1',
             streamUrl: 'rtmp://lk/live/${reset ? 'k2' : 'k1'}');
       },
-      start: (m) async {
+      start: (w, m) async {
         asked.add('start');
         return AtomicMeetingRecording(
             egressId: 'EG_1',
@@ -146,7 +158,7 @@ void main() {
             liveUrl: 'https://lk/r/a/index.m3u8',
             startedAt: DateTime.now().toUtc());
       },
-      stop: (id) async => asked.add('stop $id'),
+      stop: (w, m, id) async => asked.add('stop $id'),
     );
     await pump(tester, BroadcastScreen(meeting: meeting));
 
@@ -201,7 +213,7 @@ void main() {
     BroadcastScreen.refresh = null;
     viewAsClerk.value = true;
     BroadcastService.current = BroadcastService(
-        start: (m) async =>
+        start: (w, m) async =>
             throw const OmNoBroadcast('Log eerst in met je account.'));
     await pump(tester, BroadcastScreen(meeting: meeting));
     await tester.runAsync(() async {
@@ -210,6 +222,30 @@ void main() {
     });
     await tester.pumpAndSettle();
     expect(find.text('Log eerst in met je account.'), findsOneWidget);
+    expect(c.recordings(meeting), isEmpty);
+  });
+
+  testWidgets('a broadcast that cannot be kept is stopped again',
+      (tester) async {
+    BroadcastScreen.refresh = null;
+    viewAsClerk.value = true;
+    final stopped = <String>[];
+    BroadcastService.current = BroadcastService(
+      start: (w, m) async => AtomicMeetingRecording(
+          egressId: 'EG_1',
+          mediaUrl: 'https://lk/r/a.mp4',
+          transcriptUrl: 'https://lk/r/a.vtt',
+          startedAt: DateTime.now().toUtc()),
+      stop: (w, m, id) async => stopped.add(id),
+    );
+    await pump(tester, BroadcastScreen(meeting: meeting));
+    await tester.runAsync(() async {
+      await tester.tap(find.byKey(const ValueKey('broadcast-start')));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    });
+    await tester.pumpAndSettle();
+    expect(stopped, ['EG_1']);
+    expect(find.textContaining('geen adres'), findsOneWidget);
     expect(c.recordings(meeting), isEmpty);
   });
 

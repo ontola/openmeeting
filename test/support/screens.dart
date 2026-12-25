@@ -298,7 +298,7 @@ void screenTests({required bool fits}) {
       viewAsClerk.value = true;
       BroadcastScreen.refresh = null;
       BroadcastService.current = BroadcastService(
-          ingress: (m, {name = '', reset = false}) async =>
+          ingress: (w, m, {name = '', reset = false}) async =>
               const AtomicMeetingIngress(
                   url: 'rtmp://livekit.example/live',
                   streamKey: 'k1',

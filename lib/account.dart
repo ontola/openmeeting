@@ -1,9 +1,15 @@
-import 'dart:convert';
-
 import 'package:atomic_sync_ui/atomic_sync_ui.dart'
-    show AtomicAccountClient, AtomicMeetingIngress, AtomicMeetingRecording;
-import 'package:crypto/crypto.dart';
+    show
+        AtomicAccountClient,
+        AtomicCallRefusal,
+        AtomicCallRefused,
+        AtomicMeetingAccess,
+        AtomicMeetingIngress,
+        AtomicMeetingRecording,
+        AtomicPortalError;
 import 'package:atomic_sync_flutter/atomic_sync_flutter.dart';
+
+import 'data/council.dart' show CoWriting;
 
 /// The account portal people sign in with: atomic.place, which also hosts
 /// the council's Cloud Server. A test portal with
@@ -34,25 +40,13 @@ Future<AtomicAccountClient?> omAccountClient() async {
   }
 }
 
-/// A LiveKit grant for a video call, through the signed-in account (the
-/// portal mints it; see `MeetingCall.livekitToken`). Null when nobody is
-/// signed in or the portal runs no LiveKit: the call then goes peer-to-peer.
-Future<({String url, String token})?> omLivekitToken(
-    String room, String name) async {
-  final client = await omAccountClient();
-  if (client == null) return null;
-  try {
-    return await client.livekitToken(room, name: name);
-  } finally {
-    client.close();
-  }
-}
-
-/// The call's room for [meeting]: the sha256 of its subject, as the shared
-/// call (web app and app) derives it. A broadcast and the hall's stream go
-/// into the same room.
-String omRoomOf(String meeting) =>
-    sha256.convert(utf8.encode(meeting)).toString();
+/// Joins, records and broadcasts the calls of meetings through the signed-in
+/// account; [writing] is the device's store. For a meeting on a Cloud Server,
+/// that server confirms what this person may do.
+AtomicMeetingAccess omMeetingAccess(CoWriting writing) => AtomicMeetingAccess(
+    provider: omAccountPortal,
+    account: omAccountClient,
+    store: writing.embedCall);
 
 /// Thrown when nobody is signed in, or the portal broadcasts nothing.
 class OmNoBroadcast implements Exception {
@@ -62,44 +56,78 @@ class OmNoBroadcast implements Exception {
   String toString() => message;
 }
 
-Future<T> _withAccount<T>(
-    Future<T?> Function(AtomicAccountClient client) run) async {
-  final client = await omAccountClient();
-  if (client == null) {
-    throw const OmNoBroadcast(
-        'Log eerst in met je account, onder Instellingen.');
+/// Runs [run], with a refusal in the clerk's words.
+Future<T> _broadcast<T>(CoWriting? writing,
+    Future<T?> Function(AtomicMeetingAccess access) run) async {
+  if (writing == null) {
+    throw const OmNoBroadcast('Uitzenden kan alleen in de app.');
   }
   try {
-    final out = await run(client);
+    final out = await run(omMeetingAccess(writing));
     if (out == null) {
       throw const OmNoBroadcast(
           'Uitzenden kan nog niet op deze server, of je sessie is verlopen.');
     }
     return out;
-  } finally {
-    client.close();
+  } on AtomicCallRefused catch (e) {
+    throw OmNoBroadcast(omRefusalText(e));
+  } on AtomicPortalError catch (e) {
+    throw OmNoBroadcast(_portalText(e));
+  } on OmNoBroadcast {
+    rethrow;
+  } catch (_) {
+    throw const OmNoBroadcast(_later);
   }
+}
+
+String _portalText(AtomicPortalError e) => switch (e.code) {
+      'recording_server_busy' =>
+        'De server neemt al een andere vergadering op. Probeer het later opnieuw.',
+      null => e.message,
+      _ => _later,
+    };
+
+const _later = 'Dat is niet gelukt. Probeer het later opnieuw.';
+
+/// Why there is no broadcast.
+String omRefusalText(AtomicCallRefused e) {
+  final cause = e.cause;
+  return switch (e.reason) {
+    AtomicCallRefusal.account =>
+      'Log eerst in met je account, onder Instellingen.',
+    AtomicCallRefusal.refused =>
+      'Je mag deze vergadering niet bewerken, en dus ook niet uitzenden.',
+    AtomicCallRefusal.later =>
+      cause is AtomicPortalError ? _portalText(cause) : _later,
+  };
 }
 
 /// Where the hall's encoder pushes into the call of [meeting]; the same
 /// every time, until [reset] gives a new key.
-Future<AtomicMeetingIngress> omMeetingIngress(String meeting,
+Future<AtomicMeetingIngress> omMeetingIngress(
+        CoWriting? writing, String meeting,
         {String name = '', bool reset = false}) =>
-    _withAccount(
-        (c) => c.meetingIngress(omRoomOf(meeting), name: name, reset: reset));
+    _broadcast(writing, (a) => a.ingress(meeting, name: name, reset: reset));
 
 /// Starts broadcasting the call of [meeting] (the hall's stream, and anyone
 /// in the call).
-Future<AtomicMeetingRecording> omStartBroadcast(String meeting) =>
-    _withAccount((c) => c.startMeetingRecording(omRoomOf(meeting), live: true));
+Future<AtomicMeetingRecording> omStartBroadcast(
+        CoWriting? writing, String meeting) =>
+    _broadcast(writing, (a) => a.record(meeting, live: true));
 
-/// Ends the broadcast [egressId].
-Future<void> omStopBroadcast(String egressId) async {
-  await _withAccount<bool>((c) async {
-    await c.stopMeetingRecording(egressId);
-    return true;
-  });
-}
+/// Ends the broadcast [egressId] of [meeting], also one a colleague started.
+Future<void> omStopBroadcast(
+        CoWriting? writing, String meeting, String egressId) =>
+    _broadcast<bool>(writing, (a) async {
+      try {
+        await a.stopRecording(meeting, egressId);
+      } on AtomicCallRefused catch (e) {
+        // The server no longer knows it, so nothing runs any more.
+        final cause = e.cause;
+        if (cause is! AtomicPortalError || cause.status != 404) rethrow;
+      }
+      return true;
+    });
 
 /// [omAccountLabel], else the portal's host.
 String get omAccountLabelOrHost =>

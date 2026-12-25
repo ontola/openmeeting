@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../account.dart';
+import '../data/council.dart' show CoWriting;
 import '../data/models.dart';
 import 'common.dart';
 import 'recording.dart';
@@ -19,10 +20,13 @@ class BroadcastService {
     this.start = omStartBroadcast,
     this.stop = omStopBroadcast,
   });
-  final Future<AtomicMeetingIngress> Function(String meeting,
+  final Future<AtomicMeetingIngress> Function(
+      CoWriting? writing, String meeting,
       {String name, bool reset}) ingress;
-  final Future<AtomicMeetingRecording> Function(String meeting) start;
-  final Future<void> Function(String egressId) stop;
+  final Future<AtomicMeetingRecording> Function(
+      CoWriting? writing, String meeting) start;
+  final Future<void> Function(
+      CoWriting? writing, String meeting, String egressId) stop;
 
   static BroadcastService current = const BroadcastService();
 }
@@ -88,25 +92,34 @@ class _BroadcastScreenState extends State<BroadcastScreen> {
 
   Future<void> _connect({bool reset = false}) => _run(() async {
         final m = context.council.meeting(widget.meeting);
-        final got = await _service.ingress(widget.meeting,
+        final got = await _service.ingress(
+            context.council.writing, widget.meeting,
             name: m?.location ?? '', reset: reset);
         if (mounted) setState(() => _ingress = got);
       });
 
   Future<void> _start() => _run(() async {
         final c = context.council;
-        final r = await _service.start(widget.meeting);
-        final liveUrl = r.liveUrl;
-        if (liveUrl == null) {
-          throw const OmNoBroadcast(
-              'De server gaf geen adres voor de uitzending.');
+        final r = await _service.start(c.writing, widget.meeting);
+        try {
+          final liveUrl = r.liveUrl;
+          if (liveUrl == null) {
+            throw const OmNoBroadcast(
+                'De server gaf geen adres voor de uitzending.');
+          }
+          await c.startBroadcast(widget.meeting,
+              liveUrl: liveUrl,
+              mediaUrl: r.mediaUrl,
+              transcriptUrl: r.transcriptUrl,
+              egressId: r.egressId,
+              startedAt: r.startedAt);
+        } catch (_) {
+          // It runs on the server, while nothing here could stop it.
+          await _service
+              .stop(c.writing, widget.meeting, r.egressId)
+              .catchError((_) {});
+          rethrow;
         }
-        await c.startBroadcast(widget.meeting,
-            liveUrl: liveUrl,
-            mediaUrl: r.mediaUrl,
-            transcriptUrl: r.transcriptUrl,
-            egressId: r.egressId,
-            startedAt: r.startedAt);
       });
 
   Future<void> _stop(Recording rec) async {
@@ -129,7 +142,7 @@ class _BroadcastScreenState extends State<BroadcastScreen> {
     if (sure != true || !mounted) return;
     await _run(() async {
       final c = context.council;
-      await _service.stop(rec.egressId);
+      await _service.stop(c.writing, widget.meeting, rec.egressId);
       await c.endBroadcast(rec.subject);
     });
   }
