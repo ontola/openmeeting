@@ -9,6 +9,10 @@ bouwt die bij elke deploy met `build-demo.sh` (Flutter plus `packages/` van
 atomic-server, op dezelfde ref als de store-workflows). `demo/` staat niet in
 git. Lokaal: `bash website/build-demo.sh`.
 
+`app/` is dezelfde app, maar waarin je inlogt en op de server van je gemeente
+werkt. Hetzelfde script bouwt die, met ook het JavaScript-deel uit `browser/`
+van atomic-server.
+
 Lokaal bekijken: open `index.html` in een browser, of `python3 -m http.server`
 in deze map.
 

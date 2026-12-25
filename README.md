@@ -159,6 +159,9 @@ of met `OM_WEB=true` de app zelf.
 
 ### In de browser
 
+De webversie waarin je inlogt staat op [openmeeting.eu/app](https://openmeeting.eu/app/).
+Netlify bouwt haar bij elke wijziging op `main` (`website/build-demo.sh`).
+
 Met `--dart-define=OM_WEB=true` is de webbuild de app zelf
 (`lib/boot_web.dart`): dezelfde schermen, rechtstreeks op de server van de
 gemeente. Een lid logt in met atomic.place of met de geheime sleutel van een
