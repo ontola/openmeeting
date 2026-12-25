@@ -225,6 +225,30 @@ void main() {
     expect(c.recordings(meeting), isEmpty);
   });
 
+  testWidgets('a broadcast that cannot be kept is stopped again',
+      (tester) async {
+    BroadcastScreen.refresh = null;
+    viewAsClerk.value = true;
+    final stopped = <String>[];
+    BroadcastService.current = BroadcastService(
+      start: (w, m) async => AtomicMeetingRecording(
+          egressId: 'EG_1',
+          mediaUrl: 'https://lk/r/a.mp4',
+          transcriptUrl: 'https://lk/r/a.vtt',
+          startedAt: DateTime.now().toUtc()),
+      stop: (w, m, id) async => stopped.add(id),
+    );
+    await pump(tester, BroadcastScreen(meeting: meeting));
+    await tester.runAsync(() async {
+      await tester.tap(find.byKey(const ValueKey('broadcast-start')));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    });
+    await tester.pumpAndSettle();
+    expect(stopped, ['EG_1']);
+    expect(find.textContaining('geen adres'), findsOneWidget);
+    expect(c.recordings(meeting), isEmpty);
+  });
+
   testWidgets('viewers watch live from where it is now', (tester) async {
     final video = FakeVideo.install();
     final rec = await tester.runAsync(() => c.startBroadcast(meeting,

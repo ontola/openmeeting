@@ -101,17 +101,25 @@ class _BroadcastScreenState extends State<BroadcastScreen> {
   Future<void> _start() => _run(() async {
         final c = context.council;
         final r = await _service.start(c.writing, widget.meeting);
-        final liveUrl = r.liveUrl;
-        if (liveUrl == null) {
-          throw const OmNoBroadcast(
-              'De server gaf geen adres voor de uitzending.');
+        try {
+          final liveUrl = r.liveUrl;
+          if (liveUrl == null) {
+            throw const OmNoBroadcast(
+                'De server gaf geen adres voor de uitzending.');
+          }
+          await c.startBroadcast(widget.meeting,
+              liveUrl: liveUrl,
+              mediaUrl: r.mediaUrl,
+              transcriptUrl: r.transcriptUrl,
+              egressId: r.egressId,
+              startedAt: r.startedAt);
+        } catch (_) {
+          // It runs on the server, while nothing here could stop it.
+          await _service
+              .stop(c.writing, widget.meeting, r.egressId)
+              .catchError((_) {});
+          rethrow;
         }
-        await c.startBroadcast(widget.meeting,
-            liveUrl: liveUrl,
-            mediaUrl: r.mediaUrl,
-            transcriptUrl: r.transcriptUrl,
-            egressId: r.egressId,
-            startedAt: r.startedAt);
       });
 
   Future<void> _stop(Recording rec) async {

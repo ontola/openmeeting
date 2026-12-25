@@ -73,6 +73,10 @@ Future<T> _broadcast<T>(CoWriting? writing,
     throw OmNoBroadcast(omRefusalText(e));
   } on AtomicPortalError catch (e) {
     throw OmNoBroadcast(_portalText(e));
+  } on OmNoBroadcast {
+    rethrow;
+  } catch (_) {
+    throw const OmNoBroadcast(_later);
   }
 }
 
@@ -115,7 +119,13 @@ Future<AtomicMeetingRecording> omStartBroadcast(
 Future<void> omStopBroadcast(
         CoWriting? writing, String meeting, String egressId) =>
     _broadcast<bool>(writing, (a) async {
-      await a.stopRecording(meeting, egressId);
+      try {
+        await a.stopRecording(meeting, egressId);
+      } on AtomicCallRefused catch (e) {
+        // The server no longer knows it, so nothing runs any more.
+        final cause = e.cause;
+        if (cause is! AtomicPortalError || cause.status != 404) rethrow;
+      }
       return true;
     });
 
