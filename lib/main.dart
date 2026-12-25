@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
-import 'boot_demo.dart' if (dart.library.io) 'boot_node.dart';
+import 'boot_demo.dart'
+    if (dart.library.io) 'boot_node.dart'
+    if (dart.library.js_interop) 'boot_web.dart';
 import 'reporting.dart';
 
 /// Starts OpenMeeting. On a phone, tablet or desktop it runs on a local
@@ -10,7 +12,9 @@ import 'reporting.dart';
 ///
 ///     flutter run --dart-define=OM_SERVER=https://example.com
 ///
-/// On the web it runs the demo municipality in memory (`boot_demo.dart`).
+/// On the web it runs the demo municipality in memory (`boot_demo.dart`), or
+/// with `OM_WEB=true` the app itself, signed in on the council's server
+/// (`boot_web.dart`).
 ///
 /// Android may start it in the background for a push message
 /// (`--unifiedpush-bg`): then it only shows that message (`push.dart`).

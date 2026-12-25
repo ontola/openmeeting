@@ -19,6 +19,9 @@ dependencies:
     path: ../atomic-server/packages/atomic_sync
   atomic_sync_flutter:
     path: ../atomic-server/packages/atomic_sync_flutter
+  # The same parts in a browser, over a server instead of a local node.
+  atomic_sync_web:
+    path: ../atomic-server/packages/atomic_sync_web
   # The shared account panel and the atomic.place account client.
   atomic_sync_ui:
     path: ../atomic-server/packages/atomic_sync_ui
@@ -40,6 +43,7 @@ dependencies:
   xml: ^6.6.1
   # Checksums of the files in an archive package.
   crypto: ^3.0.6
+  web: ^1.1.1
   perfect_freehand: ^2.5.2
   video_player: ^2.14.1
   file_picker: ^11.0.3

@@ -18,6 +18,8 @@ import 'package:openmeeting/data/recent_searches.dart';
 import 'package:openmeeting/data/ns.dart';
 import 'package:openmeeting/data/office_view.dart';
 import 'package:openmeeting/data/seed.dart';
+import 'package:openmeeting/data/own_calendar.dart';
+import 'package:openmeeting/ui/own_calendar_screen.dart';
 import 'package:openmeeting/ui/clerk_log.dart';
 import 'package:openmeeting/ui/council_settings.dart';
 import 'package:openmeeting/ui/saved_docs.dart';
@@ -418,6 +420,18 @@ void screenTests({required bool fits}) {
     },
     'Meldingen instellen': (t) =>
         push(t, MeldingenSettingsScreen.route(c.meldingen!)),
+    'Eigen agenda': (t) async {
+      // Made in there too: its futures wait for the clock they start under.
+      final own = (await t.runAsync(() async {
+        final own = OwnCalendar(c, c.meldingen!.homeDrive,
+            origin: 'https://raad.example', fetch: (_) async => true);
+        await own.turn(true);
+        return own;
+      }))!;
+      addTearDown(own.dispose);
+      await push(t, OwnCalendarScreen.route(own));
+      expect(find.text('Link kopiëren'), findsOneWidget);
+    },
     'Attendering sturen': (t) async {
       showAttenderen(top(t), about: voted.subject, title: voted.name).ignore();
       await t.pumpAndSettle(_step);

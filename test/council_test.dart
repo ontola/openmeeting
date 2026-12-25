@@ -24,7 +24,7 @@ void main() {
     backend.dispose();
   });
 
-  test('my meetings, with agendas and documents', () {
+  test('my meetings, with agendas and documents', () async {
     expect(c.me.name, 'Sanne de Vries');
     expect(c.myGremia.map((g) => g.name), contains('Fractie Groen Eemdal'));
     expect(c.myGremia.map((g) => g.name),
@@ -65,7 +65,7 @@ void main() {
     expect(c.myBallot(vote.subject)!.choice, Choice.voor);
   });
 
-  test('the old motion has its closed vote', () {
+  test('the old motion has its closed vote', () async {
     final motie = c.meetings
         .expand((m) => c.agenda(m.subject))
         .expand((i) => c.docs(i.subject))
@@ -158,8 +158,8 @@ void main() {
   });
 
   test('search finds meetings, documents and comments', () async {
-    expect(c.search('omgevingsvisie').length, greaterThanOrEqualTo(2));
+    expect((await c.search('omgevingsvisie')).length, greaterThanOrEqualTo(2));
     expect(c.searchRemarks('landschapsplan'), isNotEmpty);
-    expect(c.search(''), isEmpty);
+    expect(await c.search(''), isEmpty);
   });
 }

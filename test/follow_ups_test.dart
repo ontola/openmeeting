@@ -51,7 +51,7 @@ void main() {
       c.all.firstWhere((r) => r.getString(Props.name) == name);
 
   group('data', () {
-    test('open first by term, settled last', () {
+    test('open first by term, settled last', () async {
       expect(c.followUps.map((f) => f.name),
           [speeltuinen, verkeer, wachttijden, motie, bezoek, tuinen]);
       final now = DateTime.now();
@@ -149,8 +149,8 @@ void main() {
     });
 
     test('found in search; gone with its meeting', () async {
-      final hits = c.search(
-          'wachttijden', const SearchFilter(types: {SearchType.toezegging}));
+      final hits = await c.search('wachttijden',
+          filter: const SearchFilter(types: {SearchType.toezegging}));
       expect(hits.single.getString(Props.name), wachttijden);
       final item = c.item(hits.single.getLink(Props.parent))!;
       await c.deleteTree(c.meetingOf(item)!.subject);

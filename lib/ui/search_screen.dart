@@ -35,10 +35,48 @@ class _SearchScreenState extends State<SearchScreen> {
   String? _gremium;
   DocKind? _kind;
   DateTimeRange? _period;
+  bool _newest = false;
+
+  List<Resource> _hits = const [];
+
+  /// Counts the searches: only the last one's answer is shown.
+  int _count = 0;
+  bool _searching = false;
+
+  /// Searches again when the council changed, too.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _find();
+  }
+
+  /// Another query or filter.
+  void _change(VoidCallback change) {
+    setState(change);
+    _find();
+  }
+
+  Future<void> _find() async {
+    final mine = ++_count;
+    _searching = true;
+    var hits = const <Resource>[];
+    try {
+      hits = await context.council
+          .search(_q.text, filter: _filter, newest: _newest);
+    } on StoreException catch (e) {
+      debugPrint('[search] $e');
+    }
+    if (!mounted || mine != _count) return;
+    setState(() {
+      _hits = hits;
+      _searching = false;
+    });
+  }
 
   @override
   void dispose() {
     _remember?.cancel();
+    _ask?.cancel();
     _q.dispose();
     super.dispose();
   }
@@ -46,16 +84,45 @@ class _SearchScreenState extends State<SearchScreen> {
   /// A search counts once you stop typing.
   Timer? _remember;
 
+  /// The server is asked once you pause: that is a request.
+  Timer? _ask;
+
+  /// What the server is or will be asked, or null.
+  String? _asking;
+
+  /// The request is under way. Without a connection it ends at once.
+  bool _waiting = false;
+
+  void _askServer() {
+    _ask?.cancel();
+    final c = context.council;
+    final query = _q.text;
+    _asking = c.canAskServer(query) ? query : null;
+    _waiting = false;
+    if (_asking == null) return;
+    _ask = Timer(const Duration(milliseconds: 500), () async {
+      if (mounted) setState(() => _waiting = true);
+      await c.searchServer(query);
+      if (mounted && _asking == query) {
+        setState(() {
+          _asking = null;
+          _waiting = false;
+        });
+      }
+    });
+  }
+
   void _typed() {
-    setState(() {});
+    _change(_askServer);
     _remember?.cancel();
     final history = recentSearches.value;
     _remember = Timer(const Duration(seconds: 2), () => history.add(_q.text));
   }
 
-  void _again(String query) => setState(() {
+  void _again(String query) => _change(() {
         _q.text = query;
         recentSearches.value.add(query);
+        _askServer();
       });
 
   SearchFilter get _filter => SearchFilter(
@@ -73,7 +140,7 @@ class _SearchScreenState extends State<SearchScreen> {
     final c = context.council;
     final om = context.om;
     final filter = _filter;
-    final hits = c.search(_q.text, filter);
+    final hits = _hits.take(100).toList();
     final remarks = c.searchRemarks(_q.text, filter);
     final spoken = c.searchSpoken(_q.text, filter);
     final moments = c.searchMoments(_q.text, filter);
@@ -84,7 +151,7 @@ class _SearchScreenState extends State<SearchScreen> {
       label: _types.firstWhere((t) => t.$1 == _type).$2,
       active: _type != null,
       options: _types,
-      onPick: (t) => setState(() {
+      onPick: (t) => _change(() {
         _type = t;
         _kind = null;
       }),
@@ -98,7 +165,7 @@ class _SearchScreenState extends State<SearchScreen> {
           (null, 'Elk gremium'),
           for (final g in c.gremia) (g.subject, g.name),
         ],
-        onPick: (g) => setState(() => _gremium = g),
+        onPick: (g) => _change(() => _gremium = g),
       ),
       MenuChip<DocKind?>(
         icon: Icons.description_outlined,
@@ -108,12 +175,20 @@ class _SearchScreenState extends State<SearchScreen> {
           (null, 'Elke soort stuk'),
           for (final k in DocKind.values) (k, docKindLabel(k)),
         ],
-        onPick: (k) => setState(() => _kind = k),
+        onPick: (k) => _change(() => _kind = k),
       ),
       PeriodChip(
         period: _period,
-        onPick: (p) => setState(() => _period = p),
+        onPick: (p) => _change(() => _period = p),
       ),
+      if (_q.text.trim().isNotEmpty)
+        MenuChip<bool>(
+          icon: Icons.sort,
+          label: _newest ? 'Nieuwste eerst' : 'Beste eerst',
+          active: _newest,
+          options: const [(false, 'Beste eerst'), (true, 'Nieuwste eerst')],
+          onPick: (n) => _change(() => _newest = n),
+        ),
     ];
     return SafeArea(
       child: ListView(
@@ -141,7 +216,10 @@ class _SearchScreenState extends State<SearchScreen> {
                                 : IconButton(
                                     tooltip: 'Wissen',
                                     icon: const Icon(Icons.close),
-                                    onPressed: () => setState(_q.clear)),
+                                    onPressed: () => _change(() {
+                                          _q.clear();
+                                          _askServer();
+                                        })),
                           ),
                         )),
                     const SizedBox(height: 6),
@@ -168,7 +246,7 @@ class _SearchScreenState extends State<SearchScreen> {
                           ChoiceChip(
                             label: Text(label),
                             selected: _type == t && _kind == null,
-                            onSelected: (_) => setState(() {
+                            onSelected: (_) => _change(() {
                               _type = t;
                               _kind = null;
                             }),
@@ -193,7 +271,15 @@ class _SearchScreenState extends State<SearchScreen> {
                                     'nog opgehaald.',
                             style: TextStyle(color: om.muted, fontSize: 12)),
                       ),
+                    if (searching && _waiting)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+                        child: Text('Ook op de server wordt gezocht.',
+                            style: TextStyle(color: om.muted, fontSize: 12)),
+                      ),
                     if (searching &&
+                        _asking == null &&
+                        !_searching &&
                         hits.isEmpty &&
                         remarks.isEmpty &&
                         moments.isEmpty &&
@@ -214,7 +300,7 @@ class _SearchScreenState extends State<SearchScreen> {
                           container: true,
                           liveRegion: true,
                           child: Text(
-                              '${hits.length}${hits.length == 100 ? '+' : ''} ${hits.length == 1 ? 'resultaat' : 'resultaten, nieuwste eerst'}',
+                              '${hits.length}${hits.length == 100 ? '+' : ''} ${hits.length == 1 ? 'resultaat' : 'resultaten, ${_newest || _q.text.trim().isEmpty ? 'nieuwste' : 'beste'} eerst'}',
                               style: TextStyle(color: om.muted, fontSize: 12)),
                         ),
                       ),

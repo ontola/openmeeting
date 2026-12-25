@@ -68,3 +68,6 @@ pubspec_overrides.yaml
 # Web-demo, gebouwd door website/build-demo.sh
 /website/demo/
 /.demo-build/
+
+# Atomic's library for the signed-in web app: scripts/build_web_bridge.sh
+/web/atomic/

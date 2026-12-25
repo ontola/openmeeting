@@ -64,7 +64,9 @@ Website: **[openmeeting.eu](https://openmeeting.eu)** · Demo aanvragen: [info@o
   inloggen. Zie [publiek/README.md](publiek/README.md).
 - **Export**: alles wat openbaar is als tabellen (CSV), JSON of XML.
 - **Kalender**: ook aankondigingen en evenementen, met aan- en afmelden. Een
-  bijeenkomst zet je met een agendabestand in je eigen agenda.
+  bijeenkomst zet je met een agendabestand in je eigen agenda. Of abonneer je
+  agenda-app (Google, Outlook, Apple) op je vergaderingen, dan komt elke
+  wijziging er vanzelf in. Dat vraagt een server.
 - **Stukken**: alle stukken per soort, gremium en periode. Elk overzicht gaat mee
   naar Excel, Word of CSV, alleen met wat openbaar is.
 - **Themadossiers**: de griffie bundelt een onderwerp over vergaderingen heen in
@@ -138,6 +140,8 @@ app nodig heeft.
 flutter run -d <telefoon>                                      # lokale Atomic-node
 flutter run -d <telefoon> --dart-define=OM_SERVER=https://…   # met sync
 flutter run -d chrome                                          # demo in het geheugen
+./scripts/build_web_bridge.sh                                  # eenmalig, voor de webversie met inloggen
+flutter run -d chrome --dart-define=OM_WEB=true                # inloggen in de browser
 flutter test
 # op een echte node, twee keer (schrijven, dan na herstart controleren):
 flutter test integration_test/node_test.dart -d macos --dart-define=PHASE=write
@@ -150,7 +154,28 @@ wijziging ondertekent. Inloggen, uitloggen, workspaces, apparaten en de server
 gaan via de gedeelde Atomic-accountknop (`AtomicAccountButton` uit
 `atomic_sync_flutter`), rechtsboven op de telefoon en onderaan de zijbalk op
 de tablet. De eerste keer per agent komt de demogemeente in echte drives op
-het toestel. Op het web draait de demo in het geheugen (`lib/boot_demo.dart`).
+het toestel. Op het web draait de demo in het geheugen (`lib/boot_demo.dart`),
+of met `OM_WEB=true` de app zelf.
+
+### In de browser
+
+Met `--dart-define=OM_WEB=true` is de webbuild de app zelf
+(`lib/boot_web.dart`): dezelfde schermen, rechtstreeks op de server van de
+gemeente. Een lid logt in met atomic.place of met de geheime sleutel van een
+toestel en opent dan de uitnodiging van de griffie. Wie de app al gebruikt met
+hetzelfde account, vult alleen het adres van de server in; een webversie voor
+één gemeente krijgt dat adres mee met `OM_SERVER`.
+
+- Er blijft niets van de gemeente in de browser staan: alleen de sleutel (die
+  de pagina kan gebruiken, maar niet uitlezen), welke gemeente open was en de
+  laatste zoekopdrachten. Uitloggen haalt dat weg. Zonder verbinding werkt de
+  webversie niet.
+- Nog alleen in de app: samen schrijven aan moties, meedoen aan een gesprek,
+  pushmeldingen en een gemeente laden van openbesluitvorming.nl.
+- `OM_WEB_APP=https://…` in een build voor toestellen laat uitnodigingen in de
+  webversie openen. In de app kun je dezelfde link plakken.
+- De browser praat met de server via `atomic_sync_web` uit atomic-server.
+  `scripts/build_web_bridge.sh` zet het JavaScript-deel in `web/atomic/`.
 
 ### Een gemeente op een server
 
