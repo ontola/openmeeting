@@ -91,7 +91,7 @@ void main() {
   });
 
   group('zoeken', () {
-    test('query syntax: AND, OR, -exclude, "phrase"', () {
+    test('query syntax: AND, OR, -exclude, "phrase"', () async {
       final q = SearchQuery.parse('fiets "groene buffer" OR zon -stalling');
       expect(q.anyOf, [
         ['fiets', 'groene buffer'],
@@ -104,41 +104,42 @@ void main() {
       expect(q.matches('zon bij de stalling'), isFalse);
     });
 
-    test('finds words in document text, and excludes', () {
-      final all = c.search('volkstuinen');
+    test('finds words in document text, and excludes', () async {
+      final all = await c.search('volkstuinen');
       expect(all, isNotEmpty);
-      final noComments = c.search('volkstuinen',
-          const SearchFilter(types: {SearchType.stuk, SearchType.agendapunt}));
+      final noComments = await c.search('volkstuinen',
+          filter: const SearchFilter(
+              types: {SearchType.stuk, SearchType.agendapunt}));
       expect(noComments.every((r) => !r.isA(OmClass.comment)), isTrue);
-      expect(c.search('volkstuinen -volkstuinen'), isEmpty);
+      expect(await c.search('volkstuinen -volkstuinen'), isEmpty);
     });
 
-    test('filters on period, gremium and kind', () {
+    test('filters on period, gremium and kind', () async {
       final g = ruimte().gremium!;
-      final inRuimte = c.search(
-          '', SearchFilter(gremium: g, types: const {SearchType.stuk}));
+      final inRuimte = await c.search('',
+          filter: SearchFilter(gremium: g, types: const {SearchType.stuk}));
       expect(inRuimte, isNotEmpty);
-      final voorstellen = c.search(
-          '', SearchFilter(gremium: g, kinds: const {DocKind.voorstel}));
+      final voorstellen = await c.search('',
+          filter: SearchFilter(gremium: g, kinds: const {DocKind.voorstel}));
       expect(voorstellen.every((r) => Doc(r).kind == DocKind.voorstel), isTrue);
       expect(voorstellen.length, lessThan(inRuimte.length));
-      final future = c.search(
-          '',
-          SearchFilter(
+      final future = await c.search('',
+          filter: SearchFilter(
               from: DateTime(2030), types: const {SearchType.vergadering}));
       expect(future, isEmpty);
       final today = DateTime(2026, 10, 30);
-      final upToToday = c.search(
-          '', SearchFilter(to: today, types: const {SearchType.vergadering}));
+      final upToToday = await c.search('',
+          filter:
+              SearchFilter(to: today, types: const {SearchType.vergadering}));
       expect(
           upToToday.every((r) =>
               !Meeting(r).startsAt.isAfter(today.add(const Duration(days: 1)))),
           isTrue);
     });
 
-    test('newest first', () {
-      final hits =
-          c.search('', const SearchFilter(types: {SearchType.vergadering}));
+    test('newest first', () async {
+      final hits = await c.search('',
+          filter: const SearchFilter(types: {SearchType.vergadering}));
       final dates = hits.map((r) => Meeting(r).startsAt).toList();
       expect(dates, [...dates]..sort((a, b) => b.compareTo(a)));
     });
@@ -165,7 +166,7 @@ void main() {
       expect(c.votes(doc).where((x) => x.isCancelled), hasLength(2));
     });
 
-    test('outcomes: aangenomen, verworpen, staken, unaniem', () {
+    test('outcomes: aangenomen, verworpen, staken, unaniem', () async {
       expect(Council.outcome({Choice.voor: 7, Choice.tegen: 5}),
           (VoteOutcome.aangenomen, 'Aangenomen, 7 voor, 5 tegen'));
       expect(Council.outcome({Choice.voor: 2, Choice.tegen: 5}).$1,

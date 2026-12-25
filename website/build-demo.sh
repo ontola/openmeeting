@@ -44,6 +44,8 @@ dependency_overrides:
     path: $atomic/packages/atomic_sync
   atomic_sync_flutter:
     path: $atomic/packages/atomic_sync_flutter
+  atomic_sync_web:
+    path: $atomic/packages/atomic_sync_web
   atomic_sync_ui:
     path: $atomic/packages/atomic_sync_ui
   atomic_embed:
