@@ -1,11 +1,15 @@
-# Netlify publiceert de website, met de web-demo van de app onder /demo/
-# (gebouwd door website/build-demo.sh).
+# Netlify publiceert de website, met de web-demo van de app onder /demo/ en de
+# app waarin je inlogt onder /app/ (gebouwd door website/build-demo.sh).
 [build]
   base = "website"
   publish = "."
   command = "bash build-demo.sh"
   # Alleen opnieuw publiceren als de website of de app verandert.
-  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- . ../lib ../web ../assets ../pubspec.yaml ../pubspec.lock"
+  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- . ../lib ../web ../scripts/build_web_bridge.sh ../assets ../pubspec.yaml ../pubspec.lock"
+
+# pnpm, voor het JavaScript-deel van /app/, vraagt een recente Node.
+[build.environment]
+  NODE_VERSION = "24"
 
 [[headers]]
   for = "/*"
@@ -21,6 +25,11 @@
 
 [[headers]]
   for = "/demo/canvaskit/*"
+  [headers.values]
+    Cache-Control = "public, max-age=604800"
+
+[[headers]]
+  for = "/app/canvaskit/*"
   [headers.values]
     Cache-Control = "public, max-age=604800"
 

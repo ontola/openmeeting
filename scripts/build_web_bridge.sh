@@ -9,7 +9,7 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
 browser="${ATOMIC_SERVER:-$here/../atomic-server}/browser"
-pnpm -C "$browser" install --frozen-lockfile
+pnpm -C "$browser" --filter '@tomic/flutter-web...' install --frozen-lockfile
 pnpm -C "$browser" --filter '@tomic/flutter-web...' run build
 mkdir -p "$here/web/atomic"
 cp "$browser"/flutter-web/dist/* "$here/web/atomic/"
