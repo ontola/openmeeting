@@ -1288,7 +1288,7 @@ Future<(PickedFile?, String?)?> pickFile() async {
 (PickedFile?, String?) _checked(PlatformFile f) {
   final bytes = f.bytes;
   if (bytes == null || bytes.isEmpty) return (null, 'Dit bestand is leeg');
-  if (bytes.length > 64 * 1024 * 1024) {
+  if (bytes.length > maxFileSize) {
     return (null, 'Dit bestand is groter dan 64 MB');
   }
   return (PickedFile(f.name, bytes), null);

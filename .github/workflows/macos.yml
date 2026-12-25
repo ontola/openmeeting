@@ -1,0 +1,52 @@
+# Builds the Mac app and runs what needs a real device there: reading the text
+# of a scan. No signing, nothing is delivered.
+name: OpenMeeting macOS
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/macos.yml'
+      - 'macos/**'
+      - 'lib/data/ocr.dart'
+      - 'integration_test/ocr_test.dart'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: openmeeting-macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      FLUTTER_SWIFT_PACKAGE_MANAGER: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: openmeeting
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: ontola/atomic-server
+          ref: develop
+          path: atomic-server
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.7'
+          cache: true
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: atomic-server/packages/atomic_sync_flutter/rust
+          key: openmeeting-macos
+      - name: Read the text of a picture on a Mac
+        working-directory: openmeeting
+        run: |
+          # The web view editor is not needed here, only its folders.
+          mkdir -p assets/embed/assets
+          flutter test integration_test/ocr_test.dart -d macos

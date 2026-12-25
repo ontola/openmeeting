@@ -12,6 +12,7 @@ import 'call/call.dart';
 import 'common.dart';
 import 'document_screen.dart';
 import 'drafts_screen.dart';
+import 'feedback.dart';
 import 'focus_ring.dart';
 import 'role.dart';
 import 'remarks.dart';
@@ -20,6 +21,7 @@ import 'meeting_screen.dart';
 import 'picture.dart';
 import 'side_bar.dart';
 import 'theme.dart';
+import 'migration_screen.dart' show MigrationAccess;
 import 'week_screen.dart';
 
 class OpenMeetingApp extends StatelessWidget {
@@ -33,7 +35,9 @@ class OpenMeetingApp extends StatelessWidget {
       this.onReload,
       this.loadText,
       this.invite,
-      this.putOnServer});
+      this.webApp,
+      this.putOnServer,
+      this.migration});
 
   final Council council;
 
@@ -58,10 +62,18 @@ class OpenMeetingApp extends StatelessWidget {
   /// the council is not on a server.
   final InviteMaker? invite;
 
+  /// Where the web app is, for an invite that opens in a browser; without it
+  /// the link opens the app on a device.
+  final String? webApp;
+
   /// Puts a council that is on this device only on the connected server;
   /// returns what to tell the clerk when that did not work out. None when
   /// the council is on a server already, and on the web demo.
   final Future<String?> Function()? putOnServer;
+
+  /// Reaches the web and the disk for a migration out of another system; none
+  /// on the web demo.
+  final MigrationAccess? migration;
 
   @override
   Widget build(BuildContext context) {
@@ -75,7 +87,9 @@ class OpenMeetingApp extends StatelessWidget {
         onReload: onReload,
         loadText: loadText,
         invite: invite,
+        webApp: webApp,
         putOnServer: putOnServer,
+        migration: migration,
         child: RoleScope(
           child: _Branded(
               council: council,
@@ -169,7 +183,9 @@ class AppConfig extends InheritedWidget {
       this.onReload,
       this.loadText,
       this.invite,
+      this.webApp,
       this.putOnServer,
+      this.migration,
       required super.child});
   final bool demo;
   final Widget? account;
@@ -178,7 +194,9 @@ class AppConfig extends InheritedWidget {
   final VoidCallback? onReload;
   final Future<String> Function(String oriId)? loadText;
   final InviteMaker? invite;
+  final String? webApp;
   final Future<String?> Function()? putOnServer;
+  final MigrationAccess? migration;
 
   static AppConfig of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<AppConfig>()!;
@@ -425,18 +443,24 @@ class _HomeShellState extends State<HomeShell> {
                               onDestinationSelected: _select,
                               labelType: NavigationRailLabelType.all,
                               backgroundColor: context.om.card,
-                              trailing: account == null
-                                  ? null
-                                  : Expanded(
-                                      child: Align(
-                                        alignment: Alignment.bottomCenter,
-                                        child: Padding(
-                                          padding:
-                                              const EdgeInsets.only(bottom: 16),
-                                          child: account,
-                                        ),
-                                      ),
-                                    ),
+                              trailing: Expanded(
+                                child: Align(
+                                  alignment: Alignment.bottomCenter,
+                                  child: Padding(
+                                    padding: const EdgeInsets.only(bottom: 16),
+                                    child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          FeedbackButton(
+                                              screen: tabs[_tab].label),
+                                          if (account != null) ...[
+                                            const SizedBox(height: 8),
+                                            account,
+                                          ],
+                                        ]),
+                                  ),
+                                ),
+                              ),
                               leading: const Padding(
                                   padding: EdgeInsets.symmetric(vertical: 16),
                                   child: CouncilMark()),

@@ -126,7 +126,7 @@ extension AgendaWork on Council {
       }
     }
     final under = {
-      for (final s in [...await store.backend.childSubjects(from)]) s,
+      for (final s in [...await _childrenOf(from)]) s,
       for (final r in _all.values)
         if (r.getLink(Props.parent) == from) r.subject,
     };
@@ -207,7 +207,8 @@ extension AgendaWork on Council {
       {required String name,
       required ItemKind kind,
       required String description,
-      Secrecy secrecy = Secrecy.openbaar}) async {
+      Secrecy secrecy = Secrecy.openbaar,
+      Resource? copyOf}) async {
     final order = _of(OmClass.agendaItem)
         .where((r) => r.getLink(Props.parent) == parent)
         .fold(0, (n, r) => math.max(n, AgendaItem(r).sortOrder + 1));
@@ -219,6 +220,9 @@ extension AgendaWork on Council {
       if (description.isNotEmpty) Props.description: description,
       if (secrecy != Secrecy.openbaar) OmProp.secrecy: secrecy.name,
       if (secrecy == Secrecy.geheim) OmProp.secrecySince: DateTime.now(),
+      // The council decides on the case the committee prepared.
+      for (final p in [OmProp.caseUrl, OmProp.caseNumber])
+        if (copyOf?.getString(p) case final v?) p: v,
     });
     return r.subject;
   }
@@ -277,7 +281,8 @@ extension AgendaWork on Council {
           name: i.name,
           kind: i.kind,
           description: i.description,
-          secrecy: _levelToCopy(i));
+          secrecy: _levelToCopy(i),
+          copyOf: i.r);
       for (final d in docs(i.subject)) {
         if (linkBlocked(d.subject, copy) == null) {
           await linkDoc(d.subject, copy);

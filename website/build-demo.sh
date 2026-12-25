@@ -1,8 +1,10 @@
 #!/bin/bash
-# Bouwt de web-demo van de app (de voorbeeldgemeente in het geheugen, zonder
-# server of account) en zet hem in website/demo/. Netlify draait dit bij elke
-# deploy; lokaal kan het ook, met Flutter op het PATH of zonder (dan haalt het
-# script Flutter zelf op).
+# Bouwt twee webversies van de app voor op de website. Netlify draait dit bij
+# elke deploy; lokaal kan het ook, met Flutter en pnpm op het PATH of zonder
+# (dan haalt het script ze zelf op).
+#
+#   website/demo/  de voorbeeldgemeente in het geheugen, zonder server of account
+#   website/app/   de app zelf, waarin je inlogt (OM_WEB)
 #
 #   bash website/build-demo.sh
 set -euo pipefail
@@ -25,12 +27,12 @@ fi
 flutter config --no-analytics >/dev/null
 flutter --version
 
-# Alleen packages/ van atomic-server, de rest is niet nodig voor de web-build.
+# Alleen packages/ en browser/ van atomic-server, de rest is niet nodig.
 atomic="$work/atomic-server"
 rm -rf "$atomic"
 git clone -q --depth 1 --branch "$atomic_ref" --filter=blob:none --sparse \
   https://github.com/ontola/atomic-server.git "$atomic"
-git -C "$atomic" sparse-checkout set packages
+git -C "$atomic" sparse-checkout set packages browser
 echo "atomic-server $atomic_ref $(git -C "$atomic" rev-parse --short HEAD)"
 
 cd "$app"
@@ -44,6 +46,8 @@ dependency_overrides:
     path: $atomic/packages/atomic_sync
   atomic_sync_flutter:
     path: $atomic/packages/atomic_sync_flutter
+  atomic_sync_web:
+    path: $atomic/packages/atomic_sync_web
   atomic_sync_ui:
     path: $atomic/packages/atomic_sync_ui
   atomic_embed:
@@ -55,4 +59,22 @@ fi
 flutter build web --release --no-web-resources-cdn --no-wasm-dry-run --base-href /demo/
 rm -rf "$site/demo"
 cp -R build/web "$site/demo"
+# Van de webversie met inloggen, als die hier al eens gebouwd is.
+rm -rf "$site/demo/atomic"
 echo "demo: $(du -sh "$site/demo" | cut -f1) in $site/demo"
+
+if ! command -v pnpm >/dev/null; then
+  pnpm_version="$(sed -n 's/.*"packageManager": "pnpm@\([0-9.]*\).*/\1/p' "$atomic/browser/package.json")"
+  npm install --silent --no-save --prefix "$work/pnpm" "pnpm@$pnpm_version"
+  export PATH="$work/pnpm/node_modules/.bin:$PATH"
+fi
+ATOMIC_SERVER="$atomic" "$app/scripts/build_web_bridge.sh"
+flutter build web --release --no-web-resources-cdn --no-wasm-dry-run --base-href /app/ \
+  --dart-define=OM_WEB=true
+rm -rf "$site/app"
+cp -R build/web "$site/app"
+sed -i.bak -e 's/OpenMeeting demo/OpenMeeting/' \
+  -e 's/content="Demo van OpenMeeting[^"]*"/content="Inloggen bij OpenMeeting, de raadsinformatie-app."/' \
+  "$site/app/index.html"
+rm "$site/app/index.html.bak"
+echo "app: $(du -sh "$site/app" | cut -f1) in $site/app"

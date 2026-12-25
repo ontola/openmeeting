@@ -65,7 +65,7 @@ void main() {
         pieter.gremia.map((g) => g.name), isNot(contains('Commissie Stiekem')));
     expect(pieter.meetings.map((m) => m.name),
         isNot(contains('Commissie Stiekem')));
-    expect(pieter.search('grondaankoop'), isEmpty);
+    expect(await pieter.search('grondaankoop'), isEmpty);
   });
 
   test('comments go to the commissie, never to the fractie', () async {

@@ -11,7 +11,11 @@ import 'ui/app.dart';
 
 /// The web: the demo municipality held in memory. There is no native Atomic
 /// node in a browser.
-Future<void> boot([List<String> args = const []]) async {
+Future<void> boot([List<String> args = const []]) async =>
+    runApp(OpenMeetingApp(council: await demoCouncil()));
+
+/// A fresh demo municipality in memory: gone when the page closes.
+Future<Council> demoCouncil() async {
   // The demo starts afresh: the editor's documents of an earlier load go too.
   clearMemoryResources();
   final backend = InMemoryBackend();
@@ -29,7 +33,7 @@ Future<void> boot([List<String> args = const []]) async {
   council.meldingen = meldingen;
   await meldingen.load();
   await seedNotifications(store, meldingen, council);
-  runApp(OpenMeetingApp(council: council));
+  return council;
 }
 
 /// Documents in memory: listed, linked and filed like in the app. The editor

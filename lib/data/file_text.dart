@@ -1,10 +1,13 @@
 import 'dart:convert';
+import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:archive/archive.dart';
 import 'package:flutter/foundation.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import 'models.dart';
+import 'ocr.dart';
 
 /// The most text kept of one file, in characters: about 200 full pages. It
 /// travels with the file to every device that has it.
@@ -18,23 +21,41 @@ typedef FileTextReader = Future<String?> Function(PickedFile file);
 
 /// The plain text of [file], to search in: a PDF (its pages apart by a form
 /// feed), a Word document (.docx), a spreadsheet (.xlsx), a presentation
-/// (.pptx, its slides as pages) or a text file. Null for any other kind,
-/// and empty when there is no text in it, such as a scan. Throws when the
-/// file cannot be read.
-Future<String?> readFileText(PickedFile file) async {
+/// (.pptx, its slides as pages) or a text file. Scanned pages and pictures are
+/// read with [ocr]. Null for any other kind, and empty when there is no text
+/// in it: [noTextSeen] when that was looked at with [ocr]. Throws when the file
+/// cannot be read.
+Future<String?> readFileText(PickedFile file,
+    {PictureReader ocr = recognizeText}) async {
   final text = switch (file.mimetype) {
-    'application/pdf' => await _pdf(file),
+    'application/pdf' => await _pdf(file, ocr),
     _docx => await compute(docxText, file.bytes),
     _xlsx => await compute(xlsxText, file.bytes),
     _pptx => await compute(pptxText, file.bytes),
     'text/plain' ||
     'text/markdown' ||
     'text/csv' =>
-      utf8.decode(file.bytes, allowMalformed: true),
+      tidyText(utf8.decode(file.bytes, allowMalformed: true)),
+    final m when m.startsWith('image/') => _seen(await ocr(file.bytes)),
     _ => null,
   };
-  return text == null ? null : tidyText(text);
+  if (text == null || text == noTextSeen) return text;
+  return tidyText(text);
 }
+
+/// Kept as the text of a scan without any words, so it is not looked at again.
+/// An empty text is: the file has none, but maybe a picture of it.
+const noTextSeen = ' ';
+
+String? _seen(String? read) =>
+    read != null && read.trim().isEmpty ? noTextSeen : read;
+
+/// A page with fewer letters than this may be a scan with a stamp or a page
+/// number on it.
+const _scanLetters = 40;
+
+/// The most scanned pages read of one file. A page can take a second.
+const _maxScans = 200;
 
 const _docx =
     'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
@@ -44,21 +65,61 @@ const _xlsx =
 const _pptx =
     'application/vnd.openxmlformats-officedocument.presentationml.presentation';
 
-Future<String> _pdf(PickedFile file) async {
+Future<String> _pdf(PickedFile file, PictureReader ocr) async {
   await pdfrxFlutterInitialize();
   final doc = await PdfDocument.openData(file.bytes, sourceName: file.name);
   try {
     final pages = <String>[];
-    var length = 0;
+    var length = 0, scans = 0;
+    var canRead = true;
+    Object? failed;
     for (final page in doc.pages) {
-      final text = (await page.loadText())?.fullText ?? '';
+      var text = (await page.loadText())?.fullText ?? '';
+      if (canRead &&
+          scans < _maxScans &&
+          text.replaceAll(RegExp(r'\s'), '').length < _scanLetters) {
+        try {
+          final read = await _scan(page, ocr);
+          canRead = read != null;
+          if (canRead) scans++;
+          if (read != null && read.length > text.length) text = read;
+        } catch (e) {
+          failed = e;
+        }
+      }
       pages.add(text);
       length += text.length;
       if (length > maxFileText) break;
     }
+    if (pages.every((p) => p.trim().isEmpty)) {
+      // Not "no text": the next time may go well.
+      if (failed != null) throw failed;
+      if (scans > 0) return noTextSeen;
+    }
     return pages.join('\f');
   } finally {
     await doc.dispose();
+  }
+}
+
+/// The words on a picture of [page], at 200 dots per inch.
+Future<String?> _scan(PdfPage page, PictureReader ocr) async {
+  // A drawing can be a square metre: no side over 4000 dots.
+  final scale = math.min(200 / 72, 4000 / math.max(page.width, page.height));
+  final shown = await page.render(
+      fullWidth: page.width * scale, fullHeight: page.height * scale);
+  if (shown == null) return '';
+  final ui.Image image;
+  try {
+    image = await shown.createImage();
+  } finally {
+    shown.dispose();
+  }
+  try {
+    final png = await image.toByteData(format: ui.ImageByteFormat.png);
+    return await ocr(png!.buffer.asUint8List());
+  } finally {
+    image.dispose();
   }
 }
 

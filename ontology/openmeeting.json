@@ -299,7 +299,9 @@
       "https://openmeeting.nl/ns/properties/itemKind",
       "https://openmeeting.nl/ns/properties/decision",
       "https://openmeeting.nl/ns/properties/mergedFrom",
-      "https://openmeeting.nl/ns/properties/linkedDocuments"
+      "https://openmeeting.nl/ns/properties/linkedDocuments",
+      "https://openmeeting.nl/ns/properties/caseUrl",
+      "https://openmeeting.nl/ns/properties/caseNumber"
     ],
     "https://atomicdata.dev/properties/shortname": "agendapunt"
   },
@@ -321,7 +323,10 @@
       "https://openmeeting.nl/ns/properties/dueDate",
       "https://openmeeting.nl/ns/properties/responsible",
       "https://openmeeting.nl/ns/properties/followUpNote",
-      "https://openmeeting.nl/ns/properties/settledAt"
+      "https://openmeeting.nl/ns/properties/settledAt",
+      "https://openmeeting.nl/ns/properties/caseDocument",
+      "https://openmeeting.nl/ns/properties/caseDocumentVersion",
+      "https://openmeeting.nl/ns/properties/caseFile"
     ],
     "https://atomicdata.dev/properties/shortname": "stuk"
   },
@@ -718,6 +723,51 @@
     "https://atomicdata.dev/properties/shortname": "concept-drive"
   },
   {
+    "@id": "https://openmeeting.nl/ns/properties/publicationFeed",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/atomicURL",
+    "https://atomicdata.dev/properties/description": "Op de gemeente-drive: de feed waarin de griffie publiceert wat openbaar is, in een eigen drive die iedereen mag lezen.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "publication-feed"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/feedKey",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/string",
+    "https://atomicdata.dev/properties/description": "Op een feed-item: welk item het publiceert, als soort en id.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "feed-key"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/publishedFile",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/atomicURL",
+    "https://atomicdata.dev/properties/description": "Op een feed-item van een stuk: de kopie van het bestand in de publicatiedrive.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "published-file"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/publishedFrom",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/atomicURL",
+    "https://atomicdata.dev/properties/description": "Op een feed-item van een stuk: het bestand waarvan de kopie is gemaakt.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "published-from"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/redactedKeys",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/json",
+    "https://atomicdata.dev/properties/description": "Op een publicatiefeed: de items die met een redact uit de geschiedenis zijn gehaald. Die worden nooit opnieuw gepubliceerd.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "redacted-keys"
+  },
+  {
     "@id": "https://openmeeting.nl/ns/classes/Dossier",
     "https://atomicdata.dev/properties/description": "Een themadossier: alles over een onderwerp, over vergaderingen en jaren heen. Een Dossier onder een Dossier is een subthema.",
     "https://atomicdata.dev/properties/isA": [
@@ -928,5 +978,50 @@
       "https://atomicdata.dev/classes/Property"
     ],
     "https://atomicdata.dev/properties/shortname": "plan-kind"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/caseUrl",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/string",
+    "https://atomicdata.dev/properties/description": "De zaak waar het agendapunt bij hoort: de URL in de Zaken API.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "case-url"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/caseNumber",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/string",
+    "https://atomicdata.dev/properties/description": "Het zaaknummer (identificatie) van die zaak.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "case-number"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/caseDocument",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/string",
+    "https://atomicdata.dev/properties/description": "Hetzelfde stuk in het zaaksysteem: de URL in de Documenten API.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "case-document"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/caseDocumentVersion",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/integer",
+    "https://atomicdata.dev/properties/description": "De versie in het zaaksysteem waar dit stuk gelijk aan is of was.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "case-document-version"
+  },
+  {
+    "@id": "https://openmeeting.nl/ns/properties/caseFile",
+    "https://atomicdata.dev/properties/datatype": "https://atomicdata.dev/datatypes/atomicURL",
+    "https://atomicdata.dev/properties/description": "Het bestand dat gelijk is aan die versie. Heeft het stuk een ander bestand, dan is het hier gewijzigd.",
+    "https://atomicdata.dev/properties/isA": [
+      "https://atomicdata.dev/classes/Property"
+    ],
+    "https://atomicdata.dev/properties/shortname": "case-file"
   }
 ]

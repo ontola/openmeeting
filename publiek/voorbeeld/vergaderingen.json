@@ -1,0 +1,1010 @@
+{
+ "description": {
+  "rol": "bronhouder",
+  "organisaties": [
+   {
+    "organisatiecode": "gm9999",
+    "naam": "Gemeente Eemdal"
+   }
+  ],
+  "resourceTypes": [
+   "Vergadering",
+   "Agendapunt",
+   "Informatieobject"
+  ],
+  "licentie": "https://creativecommons.org/publicdomain/zero/1.0/deed.nl",
+  "publiekspagina": {
+   "kleur": "#2F6F6A",
+   "tekst": "Hier staan de openbare vergaderingen van de gemeenteraad en de commissies, met de agenda en de stukken. U bent welkom op de publieke tribune.",
+   "contact": "griffie@eemdal.example"
+  }
+ },
+ "records": [
+  {
+   "op": "upsert",
+   "resourceType": "Vergadering",
+   "resource": {
+    "organisatiecode": "gm9999",
+    "bronidentificatie": "eemdal-66"
+   },
+   "data": {
+    "bronidentificatie": "eemdal-66",
+    "dossiertype": "vergadering",
+    "organisatie": {
+     "gemeente": "gm9999",
+     "naam": "Gemeente Eemdal"
+    },
+    "naam": "Gemeenteraad",
+    "geplandeaanvang": "2026-12-31T19:00:00.000Z",
+    "geplandeeinde": "2026-12-31T22:00:00.000Z",
+    "geplandedatum": "2026-12-31",
+    "locatie": "Raadzaal, gemeentehuis Eemdal",
+    "vergaderstatus": "gehouden",
+    "georganiseerddoorgremium": {
+     "gremiumidentificatie": "eemdal-21",
+     "gremiumnaam": "Gemeenteraad"
+    },
+    "agendapunten": [
+     {
+      "bronidentificatie": "eemdal-67"
+     }
+    ]
+   }
+  },
+  {
+   "op": "upsert",
+   "resourceType": "Agendapunt",
+   "resource": {
+    "organisatiecode": "gm9999",
+    "bronidentificatie": "eemdal-67"
+   },
+   "data": {
+    "bronidentificatie": "eemdal-67",
+    "dossiertype": "agendapunt",
+    "organisatie": {
+     "gemeente": "gm9999",
+     "naam": "Gemeente Eemdal"
+    },
+    "agendapuntnaam": "Motie: speeltuin Eemdorp blijft",
+    "vergadering": {
+     "bronidentificatie": "eemdal-66"
+    },
+    "volgnummer": "1",
+    "geplandvolgnummer": "0",
+    "indicatiehamerstuk": false,
+    "indicatiebesloten": false,
+    "subagendapunten": []
+   }
+  },
+  {
+   "op": "upsert",
+   "resourceType": "Vergadering",
+   "resource": {
+    "organisatiecode": "gm9999",
+    "bronidentificatie": "eemdal-61"
+   },
+   "data": {
+    "bronidentificatie": "eemdal-61",
+    "dossiertype": "vergadering",
+    "organisatie": {
+     "gemeente": "gm9999",
+     "naam": "Gemeente Eemdal"
+    },
+    "naam": "Commissie Samenleving",
+    "geplandeaanvang": "2027-01-14T18:30:00.000Z",
+    "geplandeeinde": "2027-01-14T21:00:00.000Z",
+    "geplandedatum": "2027-01-14",
+    "locatie": "Raadzaal, gemeentehuis Eemdal",
+    "vergaderstatus": "gehouden",
+    "georganiseerddoorgremium": {
+     "gremiumidentificatie": "eemdal-23",
+     "gremiumnaam": "Commissie Samenleving"
+    },
+    "agendapunten": [
+     {
+      "bronidentificatie": "eemdal-62"
+     },
+     {
+      "bronidentificatie": "eemdal-64"
+     }
+    ]
+   }
+  },
+  {
+   "op": "upsert",
+   "resourceType": "Agendapunt",
+   "resource": {
+    "organisatiecode": "gm9999",
+    "bronidentificatie": "eemdal-62"
+   },
+   "data": {
+    "bronidentificatie": "eemdal-62",
+    "dossiertype": "agendapunt",
+    "organisatie": {
+     "gemeente": "gm9999",
+     "naam": "Gemeente Eemdal"
+    },
+    "agendapuntnaam": "Inkoop jeugdzorg 2027 tot 2031",
+    "vergadering": {
+     "bronidentificatie": "eemdal-61"
+    },
+    "omschrijving": "Regionale inkoop met zes gemeenten.",
+    "volgnummer": "1",
+    "geplandvolgnummer": "0",
+    "indicatiehamerstuk": false,
+    "indicatiebesloten": false,
+    "subagendapunten": []
+   }
+  },
+  {
+   "op": "upsert",
+   "resourceType": "Agendapunt",
+   "resource": {
+    "organisatiecode": "gm9999",
+    "bronidentificatie": "eemdal-64"
+   },
+   "data": {
+    "bronidentificatie": "eemdal-64",
+    "dossiertype": "agendapunt",
+    "organisatie": {
+     "gemeente": "gm9999",
+     "naam": "Gemeente Eemdal"
+    },
+    "agendapuntnaam": "Evaluatie bibliotheekvoorziening",
+    "vergadering": {
+     "bronidentificatie": "eemdal-61"
+    },
+    "volgnummer": "2",
+    "geplandvolgnummer": "1",
+    "indicatiehamerstuk": false,
+    "indicatiebesloten": false,
+    "subagendapunten": []
+   }
+  },
+  {
+   "op": "upsert",
+   "resourceType": "Vergadering",
+   "resource": {
+    "organisatiecode": "gm9999",
+    "bronidentificatie": "eemdal-26"
+   },
+   "data": {
+    "bronidentificatie": "eemdal-26",
+    "dossiertype": "vergadering",
+    "organisatie": {
+     "gemeente": "gm9999",
+     "naam": "Gemeente Eemdal"
+    },
+    "naam": "Commissie Ruimte",
+    "geplandeaanvang": "2027-01-20T18:30:00.000Z",
+    "geplandeeinde": "2027-01-20T21:30:00.000Z",
+    "geplandedatum": "2027-01-20",
+    "locatie": "Raadzaal, gemeentehuis Eemdal",
+    "vergaderstatus": "gepland",
+    "georganiseerddoorgremium": {
+     "gremiumidentificatie": "eemdal-22",
+     "gremiumnaam": "Commissie Ruimte"
+    },
+    "agendapunten": [
+     {
+      "bronidentificatie": "eemdal-27"
+     },
+     {
+      "bronidentificatie": "eemdal-28"
+     },
+     {
+      "bronidentificatie": "eemdal-29"
+     },
+     {
+      "bronidentificatie": "eemdal-30"
+     },
+     {
+      "bronidentificatie": "eemdal-34"
+     },
+     {
+      "bronidentificatie": "eemdal-37"
+     },
+     {
+      "bronidentificatie": "eemdal-40"
+     }
+    ]
+   }
+  },
+  {
+   "op": "upsert",
+   "resourceType": "Agendapunt",
+   "resource": {
+    "organisatiecode": "gm9999",
+    "bronidentificatie": "eemdal-27"
+   },
+   "data": {
+    "bronidentificatie": "eemdal-27",
+    "dossiertype": "agendapunt",
+    "organisatie": {
+     "gemeente": "gm9999",
+     "naam": "Gemeente Eemdal"
+    },
+    "agendapuntnaam": "Opening en mededelingen",
+    "vergadering": {
+     "bronidentificatie": "eemdal-26"
+    },
+    "volgnummer": "1",
+    "geplandvolgnummer": "0",
+    "tussenkop": "Opening en mededelingen",
+    "indicatiehamerstuk": false,
+    "indicatiebesloten": false,
+    "subagendapunten": []
+   }
+  },
+  {
+   "op": "upsert",
+   "resourceType": "Agendapunt",
+   "resource": {
+    "organisatiecode": "gm9999",
+    "bronidentificatie": "eemdal-28"
+   },
+   "data": {
+    "bronidentificatie": "eemdal-28",
+    "dossiertype": "agendapunt",
+    "organisatie": {
+     "gemeente": "gm9999",
+     "naam": "Gemeente Eemdal"
+    },
+    "agendapuntnaam": "Vaststellen van de agenda",
+    "vergadering": {
+     "bronidentificatie": "eemdal-26"
+    },
+    "volgnummer": "2",
+    "geplandvolgnummer": "1",
+    "indicatiehamerstuk": true,
+    "indicatiebesloten": false,
+    "subagendapunten": []
+   }
+  },
+  {
+   "op": "upsert",
+   "resourceType": "Agendapunt",
+   "resource": {
+    "organisatiecode": "gm9999",
+    "bronidentificatie": "eemdal-29"
+   },
+   "data": {
+    "bronidentificatie": "eemdal-29",
+    "dossiertype": "agendapunt",
+    "organisatie": {
+     "gemeente": "gm9999",
+     "naam": "Gemeente Eemdal"
+    },
+    "agendapuntnaam": "Spreekrecht inwoners",
+    "vergadering": {
+     "bronidentificatie": "eemdal-26"
+    },
+    "omschrijving": "Twee insprekers over het zonnepark De Hooge Weide. Maximaal vijf minuten per inspreker.",
+    "volgnummer": "3",
+    "geplandvolgnummer": "2",
+    "indicatiehamerstuk": false,
+    "indicatiebesloten": false,
+    "subagendapunten": []
+   }
+  },
+  {
+   "op": "upsert",
+   "resourceType": "Agendapunt",
+   "resource": {
+    "organisatiecode": "gm9999",
+    "bronidentificatie": "eemdal-30"
+   },
+   "data": {
+    "bronidentificatie": "eemdal-30",
+    "dossiertype": "agendapunt",
+    "organisatie": {
+     "gemeente": "gm9999",
+     "naam": "Gemeente Eemdal"
+    },
+    "agendapuntnaam": "Omgevingsvisie Eemdal 2040",
+    "vergadering": {
+     "bronidentificatie": "eemdal-26"
+    },
+    "omschrijving": "Het college vraagt de commissie om advies over de ontwerp-omgevingsvisie. De visie kiest voor bouwen binnen de bestaande kernen, 1.800 woningen tot 2040, en een groene buffer langs de Eem.",
+    "volgnummer": "4",
+    "geplandvolgnummer": "3",
+    "indicatiehamerstuk": false,
+    "indicatiebesloten": false,
+    "subagendapunten": []
+   }
+  },
+  {
+   "op": "upsert",
+   "resourceType": "Agendapunt",
+   "resource": {
+    "organisatiecode": "gm9999",
+    "bronidentificatie": "eemdal-34"
+   },
+   "data": {
+    "bronidentificatie": "eemdal-34",
+    "dossiertype": "agendapunt",
+    "organisatie": {
+     "gemeente": "gm9999",
+     "naam": "Gemeente Eemdal"
+    },
+    "agendapuntnaam": "Krediet fietsparkeren stationsgebied",
+    "vergadering": {
+     "bronidentificatie": "eemdal-26"
+    },
+    "omschrijving": "Krediet van € 1,2 miljoen voor een bewaakte fietsenstalling met 900 plekken.",
+    "volgnummer": "5",
+    "geplandvolgnummer": "4",
+    "indicatiehamerstuk": false,
+    "indicatiebesloten": false,
+    "subagendapunten": []
+   }
+  },
+  {
+   "op": "upsert",
+   "resourceType": "Agendapunt",
+   "resource": {
+    "organisatiecode": "gm9999",
+    "bronidentificatie": "eemdal-37"
+   },
+   "data": {
+    "bronidentificatie": "eemdal-37",
+    "dossiertype": "agendapunt",
+    "organisatie": {
+     "gemeente": "gm9999",
+     "naam": "Gemeente Eemdal"
+    },
+    "agendapuntnaam": "Zonnepark De Hooge Weide",
+    "vergadering": {
+     "bronidentificatie": "eemdal-26"
+    },
+    "omschrijving": "Verklaring van geen bedenkingen voor een zonnepark van 14 hectare. Omwonenden vragen om meer afstand en een lokaal eigendomsaandeel van 50 procent.",
+    "volgnummer": "6",
+    "geplandvolgnummer": "5",
+    "indicatiehamerstuk": false,
+    "indicatiebesloten": false,
+    "subagendapunten": []
+   }
+  },
+  {
+   "op": "upsert",
+   "resourceType": "Agendapunt",
+   "resource": {
+    "organisatiecode": "gm9999",
+    "bronidentificatie": "eemdal-40"
+   },
+   "data": {
+    "bronidentificatie": "eemdal-40",
+    "dossiertype": "agendapunt",
+    "organisatie": {
+     "gemeente": "gm9999",
+     "naam": "Gemeente Eemdal"
+    },
+    "agendapuntnaam": "Rondvraag en sluiting",
+    "vergadering": {
+     "bronidentificatie": "eemdal-26"
+    },
+    "volgnummer": "7",
+    "geplandvolgnummer": "6",
+    "tussenkop": "Rondvraag en sluiting",
+    "indicatiehamerstuk": false,
+    "indicatiebesloten": false,
+    "subagendapunten": []
+   }
+  },
+  {
+   "op": "upsert",
+   "resourceType": "Vergadering",
+   "resource": {
+    "organisatiecode": "gm9999",
+    "bronidentificatie": "eemdal-60"
+   },
+   "data": {
+    "bronidentificatie": "eemdal-60",
+    "dossiertype": "vergadering",
+    "organisatie": {
+     "gemeente": "gm9999",
+     "naam": "Gemeente Eemdal"
+    },
+    "naam": "Werkbezoek Zonnepark De Hooge Weide",
+    "geplandeaanvang": "2027-01-23T13:00:00.000Z",
+    "geplandeeinde": "2027-01-23T15:30:00.000Z",
+    "geplandedatum": "2027-01-23",
+    "locatie": "Verzamelen bij het gemeentehuis",
+    "vergaderstatus": "gepland",
+    "vergadertoelichting": "Rondleiding over het terrein met de initiatiefnemer en omwonenden. Trek stevige schoenen aan.",
+    "georganiseerddoorgremium": {
+     "gremiumidentificatie": "eemdal-21",
+     "gremiumnaam": "Gemeenteraad"
+    },
+    "agendapunten": []
+   }
+  },
+  {
+   "op": "upsert",
+   "resourceType": "Vergadering",
+   "resource": {
+    "organisatiecode": "gm9999",
+    "bronidentificatie": "eemdal-50"
+   },
+   "data": {
+    "bronidentificatie": "eemdal-50",
+    "dossiertype": "vergadering",
+    "organisatie": {
+     "gemeente": "gm9999",
+     "naam": "Gemeente Eemdal"
+    },
+    "naam": "Gemeenteraad",
+    "geplandeaanvang": "2027-01-27T19:00:00.000Z",
+    "geplandeeinde": "2027-01-27T22:30:00.000Z",
+    "geplandedatum": "2027-01-27",
+    "locatie": "Raadzaal, gemeentehuis Eemdal",
+    "vergaderstatus": "gepland",
+    "georganiseerddoorgremium": {
+     "gremiumidentificatie": "eemdal-21",
+     "gremiumnaam": "Gemeenteraad"
+    },
+    "agendapunten": [
+     {
+      "bronidentificatie": "eemdal-51"
+     },
+     {
+      "bronidentificatie": "eemdal-52"
+     },
+     {
+      "bronidentificatie": "eemdal-53"
+     },
+     {
+      "bronidentificatie": "eemdal-55"
+     },
+     {
+      "bronidentificatie": "eemdal-59"
+     }
+    ]
+   }
+  },
+  {
+   "op": "upsert",
+   "resourceType": "Agendapunt",
+   "resource": {
+    "organisatiecode": "gm9999",
+    "bronidentificatie": "eemdal-51"
+   },
+   "data": {
+    "bronidentificatie": "eemdal-51",
+    "dossiertype": "agendapunt",
+    "organisatie": {
+     "gemeente": "gm9999",
+     "naam": "Gemeente Eemdal"
+    },
+    "agendapuntnaam": "Opening",
+    "vergadering": {
+     "bronidentificatie": "eemdal-50"
+    },
+    "volgnummer": "1",
+    "geplandvolgnummer": "0",
+    "tussenkop": "Opening",
+    "indicatiehamerstuk": false,
+    "indicatiebesloten": false,
+    "subagendapunten": []
+   }
+  },
+  {
+   "op": "upsert",
+   "resourceType": "Agendapunt",
+   "resource": {
+    "organisatiecode": "gm9999",
+    "bronidentificatie": "eemdal-52"
+   },
+   "data": {
+    "bronidentificatie": "eemdal-52",
+    "dossiertype": "agendapunt",
+    "organisatie": {
+     "gemeente": "gm9999",
+     "naam": "Gemeente Eemdal"
+    },
+    "agendapuntnaam": "Vaststellen van de agenda en de besluitenlijst",
+    "vergadering": {
+     "bronidentificatie": "eemdal-50"
+    },
+    "volgnummer": "2",
+    "geplandvolgnummer": "1",
+    "indicatiehamerstuk": true,
+    "indicatiebesloten": false,
+    "subagendapunten": []
+   }
+  },
+  {
+   "op": "upsert",
+   "resourceType": "Agendapunt",
+   "resource": {
+    "organisatiecode": "gm9999",
+    "bronidentificatie": "eemdal-53"
+   },
+   "data": {
+    "bronidentificatie": "eemdal-53",
+    "dossiertype": "agendapunt",
+    "organisatie": {
+     "gemeente": "gm9999",
+     "naam": "Gemeente Eemdal"
+    },
+    "agendapuntnaam": "Hamerstuk: Verordening Burgerlijke Staat 2027",
+    "vergadering": {
+     "bronidentificatie": "eemdal-50"
+    },
+    "volgnummer": "3",
+    "geplandvolgnummer": "2",
+    "indicatiehamerstuk": true,
+    "indicatiebesloten": false,
+    "subagendapunten": []
+   }
+  },
+  {
+   "op": "upsert",
+   "resourceType": "Agendapunt",
+   "resource": {
+    "organisatiecode": "gm9999",
+    "bronidentificatie": "eemdal-55"
+   },
+   "data": {
+    "bronidentificatie": "eemdal-55",
+    "dossiertype": "agendapunt",
+    "organisatie": {
+     "gemeente": "gm9999",
+     "naam": "Gemeente Eemdal"
+    },
+    "agendapuntnaam": "Programmabegroting 2027",
+    "vergadering": {
+     "bronidentificatie": "eemdal-50"
+    },
+    "omschrijving": "Algemene beschouwingen, amendementen en de stemming over de begroting.",
+    "volgnummer": "4",
+    "geplandvolgnummer": "3",
+    "indicatiehamerstuk": false,
+    "indicatiebesloten": false,
+    "subagendapunten": []
+   }
+  },
+  {
+   "op": "upsert",
+   "resourceType": "Agendapunt",
+   "resource": {
+    "organisatiecode": "gm9999",
+    "bronidentificatie": "eemdal-59"
+   },
+   "data": {
+    "bronidentificatie": "eemdal-59",
+    "dossiertype": "agendapunt",
+    "organisatie": {
+     "gemeente": "gm9999",
+     "naam": "Gemeente Eemdal"
+    },
+    "agendapuntnaam": "Sluiting",
+    "vergadering": {
+     "bronidentificatie": "eemdal-50"
+    },
+    "volgnummer": "5",
+    "geplandvolgnummer": "4",
+    "tussenkop": "Sluiting",
+    "indicatiehamerstuk": false,
+    "indicatiebesloten": false,
+    "subagendapunten": []
+   }
+  },
+  {
+   "op": "upsert",
+   "resourceType": "Informatieobject",
+   "resource": {
+    "organisatiecode": "gm9999",
+    "bronidentificatie": "eemdal-68"
+   },
+   "data": {
+    "bronidentificatie": "eemdal-68",
+    "dossiertype": "informatieobject",
+    "organisatie": {
+     "gemeente": "gm9999",
+     "naam": "Gemeente Eemdal"
+    },
+    "titel": "Motie Speeltuin Eemdorp blijft",
+    "wooinformatiecategorie": "c_db4862c3",
+    "datumingediend": "2026-12-31",
+    "informatieobjecttype": "motie",
+    "omschrijving": "De speeltuin is de enige in Eemdorp-Noord en wordt veel gebruikt.\n\nVerzoekt het college de speeltuin te behouden en het onderhoud in de begroting op te nemen.",
+    "taal": "nl",
+    "vergaderingen": [
+     {
+      "bronidentificatie": "eemdal-66"
+     }
+    ],
+    "agendapunten": [
+     {
+      "bronidentificatie": "eemdal-67"
+     }
+    ]
+   }
+  },
+  {
+   "op": "upsert",
+   "resourceType": "Informatieobject",
+   "resource": {
+    "organisatiecode": "gm9999",
+    "bronidentificatie": "eemdal-63"
+   },
+   "data": {
+    "bronidentificatie": "eemdal-63",
+    "dossiertype": "informatieobject",
+    "organisatie": {
+     "gemeente": "gm9999",
+     "naam": "Gemeente Eemdal"
+    },
+    "titel": "Raadsvoorstel inkoop jeugdzorg",
+    "wooinformatiecategorie": "c_db4862c3",
+    "datumingediend": "2027-01-14",
+    "informatieobjecttype": "voorstel",
+    "omschrijving": "Eemdal koopt samen met de regio in, met een budgetplafond per aanbieder.",
+    "taal": "nl",
+    "vergaderingen": [
+     {
+      "bronidentificatie": "eemdal-61"
+     }
+    ],
+    "agendapunten": [
+     {
+      "bronidentificatie": "eemdal-62"
+     }
+    ]
+   }
+  },
+  {
+   "op": "upsert",
+   "resourceType": "Informatieobject",
+   "resource": {
+    "organisatiecode": "gm9999",
+    "bronidentificatie": "eemdal-31"
+   },
+   "data": {
+    "bronidentificatie": "eemdal-31",
+    "dossiertype": "informatieobject",
+    "organisatie": {
+     "gemeente": "gm9999",
+     "naam": "Gemeente Eemdal"
+    },
+    "titel": "Raadsvoorstel Omgevingsvisie Eemdal 2040",
+    "wooinformatiecategorie": "c_db4862c3",
+    "datumingediend": "2027-01-20",
+    "informatieobjecttype": "voorstel",
+    "omschrijving": "**Beslispunten**\n\n1. De ontwerp-omgevingsvisie Eemdal 2040 vrijgeven voor zienswijzen.\n2. Het college opdracht geven de visie na de zienswijzenperiode ter vaststelling aan de raad voor te leggen.\n\n**Samenvatting**\n\nDe omgevingsvisie vervangt de structuurvisie uit 2013. Ze legt vast waar Eemdal tot 2040 bouwt, waar niet, en hoe de gemeente omgaat met klimaat en bereikbaarheid. Het college kiest voor verdichting binnen de kernen en een groene buffer langs de Eem.\n\n**Financiën**\n\nDe visie zelf heeft geen directe financiële gevolgen. Uitwerkingen komen als programma's naar de raad.",
+    "taal": "nl",
+    "vergaderingen": [
+     {
+      "bronidentificatie": "eemdal-26"
+     }
+    ],
+    "agendapunten": [
+     {
+      "bronidentificatie": "eemdal-30"
+     }
+    ]
+   }
+  },
+  {
+   "op": "upsert",
+   "resourceType": "Informatieobject",
+   "resource": {
+    "organisatiecode": "gm9999",
+    "bronidentificatie": "eemdal-32"
+   },
+   "data": {
+    "bronidentificatie": "eemdal-32",
+    "dossiertype": "informatieobject",
+    "organisatie": {
+     "gemeente": "gm9999",
+     "naam": "Gemeente Eemdal"
+    },
+    "titel": "Ontwerp-omgevingsvisie (hoofdrapport)",
+    "wooinformatiecategorie": "c_db4862c3",
+    "datumingediend": "2027-01-20",
+    "informatieobjecttype": "bijlage",
+    "omschrijving": "Het hoofdrapport beschrijft vijf opgaven: wonen, klimaat, bereikbaarheid, landschap en economie. Hoofdstuk 3 gaat over verdichting rond het station; hoofdstuk 5 over de groene buffer.",
+    "taal": "nl",
+    "vergaderingen": [
+     {
+      "bronidentificatie": "eemdal-26"
+     }
+    ],
+    "agendapunten": [
+     {
+      "bronidentificatie": "eemdal-30"
+     }
+    ]
+   }
+  },
+  {
+   "op": "upsert",
+   "resourceType": "Informatieobject",
+   "resource": {
+    "organisatiecode": "gm9999",
+    "bronidentificatie": "eemdal-33"
+   },
+   "data": {
+    "bronidentificatie": "eemdal-33",
+    "dossiertype": "informatieobject",
+    "organisatie": {
+     "gemeente": "gm9999",
+     "naam": "Gemeente Eemdal"
+    },
+    "titel": "Reactienota participatie",
+    "wooinformatiecategorie": "c_db4862c3",
+    "datumingediend": "2027-01-20",
+    "informatieobjecttype": "bijlage",
+    "omschrijving": "412 reacties zijn verwerkt. De meest genoemde zorgen: verkeer op de Dorpsstraat, het verdwijnen van volkstuinen en de hoogte van nieuwbouw bij het station.",
+    "taal": "nl",
+    "vergaderingen": [
+     {
+      "bronidentificatie": "eemdal-26"
+     }
+    ],
+    "agendapunten": [
+     {
+      "bronidentificatie": "eemdal-30"
+     }
+    ]
+   }
+  },
+  {
+   "op": "upsert",
+   "resourceType": "Informatieobject",
+   "resource": {
+    "organisatiecode": "gm9999",
+    "bronidentificatie": "eemdal-35"
+   },
+   "data": {
+    "bronidentificatie": "eemdal-35",
+    "dossiertype": "informatieobject",
+    "organisatie": {
+     "gemeente": "gm9999",
+     "naam": "Gemeente Eemdal"
+    },
+    "titel": "Raadsvoorstel krediet fietsparkeren",
+    "wooinformatiecategorie": "c_db4862c3",
+    "datumingediend": "2027-01-20",
+    "informatieobjecttype": "voorstel",
+    "omschrijving": "Het college stelt voor een krediet van € 1.200.000 beschikbaar te stellen. De provincie draagt € 400.000 bij. Exploitatie kost jaarlijks € 85.000.",
+    "taal": "nl",
+    "vergaderingen": [
+     {
+      "bronidentificatie": "eemdal-26"
+     }
+    ],
+    "agendapunten": [
+     {
+      "bronidentificatie": "eemdal-34"
+     }
+    ]
+   }
+  },
+  {
+   "op": "upsert",
+   "resourceType": "Informatieobject",
+   "resource": {
+    "organisatiecode": "gm9999",
+    "bronidentificatie": "eemdal-36"
+   },
+   "data": {
+    "bronidentificatie": "eemdal-36",
+    "dossiertype": "informatieobject",
+    "organisatie": {
+     "gemeente": "gm9999",
+     "naam": "Gemeente Eemdal"
+    },
+    "titel": "Variantenstudie stalling",
+    "wooinformatiecategorie": "c_db4862c3",
+    "datumingediend": "2027-01-20",
+    "informatieobjecttype": "bijlage",
+    "omschrijving": "Drie varianten zijn onderzocht: ondergronds, in de plint van het nieuwe stationsgebouw en een losse stalling op het Stationsplein.",
+    "taal": "nl",
+    "vergaderingen": [
+     {
+      "bronidentificatie": "eemdal-26"
+     }
+    ],
+    "agendapunten": [
+     {
+      "bronidentificatie": "eemdal-34"
+     }
+    ]
+   }
+  },
+  {
+   "op": "upsert",
+   "resourceType": "Informatieobject",
+   "resource": {
+    "organisatiecode": "gm9999",
+    "bronidentificatie": "eemdal-38"
+   },
+   "data": {
+    "bronidentificatie": "eemdal-38",
+    "dossiertype": "informatieobject",
+    "organisatie": {
+     "gemeente": "gm9999",
+     "naam": "Gemeente Eemdal"
+    },
+    "titel": "Raadsvoorstel verklaring van geen bedenkingen",
+    "wooinformatiecategorie": "c_db4862c3",
+    "datumingediend": "2027-01-20",
+    "informatieobjecttype": "voorstel",
+    "omschrijving": "De initiatiefnemer biedt 25 procent lokaal eigendom aan via de energiecoöperatie. De afstand tot de dichtstbijzijnde woning is 180 meter.",
+    "taal": "nl",
+    "vergaderingen": [
+     {
+      "bronidentificatie": "eemdal-26"
+     }
+    ],
+    "agendapunten": [
+     {
+      "bronidentificatie": "eemdal-37"
+     }
+    ]
+   }
+  },
+  {
+   "op": "upsert",
+   "resourceType": "Informatieobject",
+   "resource": {
+    "organisatiecode": "gm9999",
+    "bronidentificatie": "eemdal-39"
+   },
+   "data": {
+    "bronidentificatie": "eemdal-39",
+    "dossiertype": "informatieobject",
+    "organisatie": {
+     "gemeente": "gm9999",
+     "naam": "Gemeente Eemdal"
+    },
+    "titel": "Brief Bewonersvereniging Hooge Weide",
+    "wooinformatiecategorie": "c_db4862c3",
+    "datumingediend": "2027-01-20",
+    "informatieobjecttype": "ingekomen_stuk",
+    "omschrijving": "De bewoners vragen om 300 meter afstand, een landschapsplan en 50 procent lokaal eigendom.",
+    "taal": "nl",
+    "vergaderingen": [
+     {
+      "bronidentificatie": "eemdal-26"
+     }
+    ],
+    "agendapunten": [
+     {
+      "bronidentificatie": "eemdal-37"
+     }
+    ]
+   }
+  },
+  {
+   "op": "upsert",
+   "resourceType": "Informatieobject",
+   "resource": {
+    "organisatiecode": "gm9999",
+    "bronidentificatie": "eemdal-54"
+   },
+   "data": {
+    "bronidentificatie": "eemdal-54",
+    "dossiertype": "informatieobject",
+    "organisatie": {
+     "gemeente": "gm9999",
+     "naam": "Gemeente Eemdal"
+    },
+    "titel": "Raadsvoorstel Verordening Burgerlijke Staat",
+    "wooinformatiecategorie": "c_db4862c3",
+    "datumingediend": "2027-01-27",
+    "informatieobjecttype": "voorstel",
+    "omschrijving": "Technische wijziging: trouwlocaties op aanvraag, tarieven geïndexeerd.",
+    "taal": "nl",
+    "vergaderingen": [
+     {
+      "bronidentificatie": "eemdal-50"
+     }
+    ],
+    "agendapunten": [
+     {
+      "bronidentificatie": "eemdal-53"
+     }
+    ]
+   }
+  },
+  {
+   "op": "upsert",
+   "resourceType": "Informatieobject",
+   "resource": {
+    "organisatiecode": "gm9999",
+    "bronidentificatie": "eemdal-56"
+   },
+   "data": {
+    "bronidentificatie": "eemdal-56",
+    "dossiertype": "informatieobject",
+    "organisatie": {
+     "gemeente": "gm9999",
+     "naam": "Gemeente Eemdal"
+    },
+    "titel": "Programmabegroting 2027",
+    "wooinformatiecategorie": "c_db4862c3",
+    "datumingediend": "2027-01-27",
+    "informatieobjecttype": "voorstel",
+    "omschrijving": "Sluitende begroting met een overschot van € 312.000. De OZB stijgt met 3,9 procent. Nieuw beleid: jeugdzorg (€ 1,4 mln), onderhoud wegen (€ 0,8 mln), klimaatadaptatie (€ 0,5 mln).",
+    "taal": "nl",
+    "vergaderingen": [
+     {
+      "bronidentificatie": "eemdal-50"
+     }
+    ],
+    "agendapunten": [
+     {
+      "bronidentificatie": "eemdal-55"
+     }
+    ]
+   }
+  },
+  {
+   "op": "upsert",
+   "resourceType": "Informatieobject",
+   "resource": {
+    "organisatiecode": "gm9999",
+    "bronidentificatie": "eemdal-57"
+   },
+   "data": {
+    "bronidentificatie": "eemdal-57",
+    "dossiertype": "informatieobject",
+    "organisatie": {
+     "gemeente": "gm9999",
+     "naam": "Gemeente Eemdal"
+    },
+    "titel": "Amendement: klimaatadaptatie naar € 0,8 miljoen",
+    "wooinformatiecategorie": "c_db4862c3",
+    "datumingediend": "2027-01-27",
+    "informatieobjecttype": "amendement",
+    "omschrijving": "Verhoogt het budget voor klimaatadaptatie met € 300.000, gedekt uit het begrotingsoverschot. De wateroverlast van september liet zien dat € 0,5 miljoen te weinig is.",
+    "taal": "nl",
+    "vergaderingen": [
+     {
+      "bronidentificatie": "eemdal-50"
+     }
+    ],
+    "agendapunten": [
+     {
+      "bronidentificatie": "eemdal-55"
+     }
+    ]
+   }
+  },
+  {
+   "op": "upsert",
+   "resourceType": "Informatieobject",
+   "resource": {
+    "organisatiecode": "gm9999",
+    "bronidentificatie": "eemdal-58"
+   },
+   "data": {
+    "bronidentificatie": "eemdal-58",
+    "dossiertype": "informatieobject",
+    "organisatie": {
+     "gemeente": "gm9999",
+     "naam": "Gemeente Eemdal"
+    },
+    "titel": "Technische vragen en antwoorden",
+    "wooinformatiecategorie": "c_db4862c3",
+    "datumingediend": "2027-01-27",
+    "informatieobjecttype": "bijlage",
+    "omschrijving": "64 technische vragen van vijf fracties, met de antwoorden van het college.",
+    "taal": "nl",
+    "vergaderingen": [
+     {
+      "bronidentificatie": "eemdal-50"
+     }
+    ],
+    "agendapunten": [
+     {
+      "bronidentificatie": "eemdal-55"
+     }
+    ]
+   }
+  }
+ ]
+}

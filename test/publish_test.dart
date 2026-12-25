@@ -77,7 +77,7 @@ void main() {
     expect(c.isConcept(m), isTrue);
     expect(c.concepts.map((m) => m.name), ['Raad van december']);
     expect(c.meetings.map((x) => x.subject), isNot(contains(m)));
-    expect(c.search('Kwartelplein'), isEmpty);
+    expect(await c.search('Kwartelplein'), isEmpty);
     expect(c.callable(c.meeting(m)!), isFalse);
     expect(c.isPublic(c.item(i)!.r), isFalse);
     expect(c.channelsFor(i), [Channel.prive]);

@@ -30,6 +30,9 @@ jobs:
     env:
       ATOMIC_CARGO_TARGET_DIR: ${{ github.workspace }}/atomic-server/packages/atomic_sync_flutter/rust/target
       BUNDLE: openmeeting/build/app/outputs/bundle/release/app-release.aab
+      # Errors and feedback go to Sentry project ontola/openmeeting
+      # (a DSN ships inside every app, it is no secret; vars.SENTRY_DSN overrides).
+      SENTRY_DSN: ${{ vars.SENTRY_DSN || 'https://f53043dde735200eb50e70bb833727ad@o1378995.ingest.us.sentry.io/4512613148655616' }}
     steps:
       - name: Free hosted runner space for the NDK and Rust linker
         run: |
@@ -160,7 +163,8 @@ jobs:
           SIGNING: ${{ steps.delivery.outputs.signing }}
           BUILD_NUMBER: ${{ steps.build.outputs.number }}
         run: |
-          args=(--release --target-platform android-arm64 "--build-number=$BUILD_NUMBER")
+          args=(--release --target-platform android-arm64 "--build-number=$BUILD_NUMBER"
+            "--dart-define=SENTRY_DSN=$SENTRY_DSN" --dart-define=SENTRY_ENVIRONMENT=play-internal)
           if [[ "$SIGNING" == upload-key ]]; then
             args+=(-Popenmeeting.storeRelease=true)
           fi

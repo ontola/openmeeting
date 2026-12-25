@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy en feedback · OpenMeeting</title>
+<meta name="description" content="Welke gegevens de website en de app van OpenMeeting verwerken, en hoe u feedback of een fout meldt.">
+<link rel="canonical" href="https://openmeeting.eu/privacy.html">
+<link rel="icon" href="favicon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#inhoud">Naar de inhoud</a>
+
+<header class="top">
+  <div class="wrap top-in">
+    <a class="logo" href="./" aria-label="OpenMeeting, naar de voorpagina">
+      <span class="mark" aria-hidden="true"></span>OpenMeeting
+    </a>
+    <nav aria-label="Hoofdmenu">
+      <a href="#privacy">Privacy</a>
+      <a href="#feedback">Feedback</a>
+      <a class="btn small" href="./#contact">Demo aanvragen</a>
+    </nav>
+  </div>
+</header>
+
+<main id="inhoud" class="wrap page">
+
+<h1 id="privacy">Privacy</h1>
+<p class="lead">OpenMeeting is in ontwikkeling en wordt nog niet publiek aangeboden. De app draait alleen bij interne testers. Deze pagina beschrijft wat er nu gebeurt; we werken hem bij als dat verandert.</p>
+
+<h2>Deze website</h2>
+<p>De website zet geen cookies en meet geen bezoek. Hij wordt gehost door Netlify, dat zoals elke webserver technische gegevens zoals uw IP-adres kort bijhoudt om de site te leveren en te beveiligen.</p>
+
+<h2>De app</h2>
+<ul>
+  <li><strong>Vergaderinformatie en eigen bijdragen</strong> (opmerkingen, notities, stemmen) staan op uw toestel en, als uw gemeente een server heeft, op die server. Wie ze kan zien hangt af van de rechten die de griffie instelt.</li>
+  <li>In de browserversie (openmeeting.eu/app) staat de vergaderinformatie alleen op die server. In uw browser blijven staan: uw inlogsleutel, welke gemeente open was en uw laatste zoekopdrachten en stukken. Uitloggen haalt dat weg.</li>
+  <li><strong>Openbare stukken</strong> komen van openbesluitvorming.nl en de oorspronkelijke bron; die ontvangt dan uw IP-adres.</li>
+  <li><strong>Meldingen</strong> lopen via de pushdienst van uw toestel (Google Firebase, Apple of UnifiedPush).</li>
+  <li><strong>Fouten:</strong> als de app vastloopt, stuurt hij een foutrapport naar Sentry, een dienst die Ontola gebruikt om fouten op te lossen. Daarin staan de foutmelding, de appversie, het type toestel en besturingssysteem. Er gaat geen inhoud mee, geen schermafbeelding en geen naam of account.</li>
+  <li><strong>Feedback</strong> die u in de app verstuurt gaat ook naar Sentry: uw bericht, een e-mailadres als u dat invult, en het scherm, de appversie en het platform. Het formulier laat zien wat er meegaat.</li>
+</ul>
+<p>Ontola is verantwoordelijk voor foutrapporten en feedback. Voor de vergaderinformatie van een gemeente is de gemeente verantwoordelijk. Wilt u inzage of verwijdering, mail dan <a href="mailto:info@ontola.io?subject=Privacy%20OpenMeeting">info@ontola.io</a>.</p>
+
+<h2 id="feedback">Feedback en fouten melden</h2>
+<ul>
+  <li><strong>In de app:</strong> de knop <em>Feedback geven</em> staat bovenaan bij Vergaderingen, en op een tablet in de zijbalk.</li>
+  <li><strong>Openbaar:</strong> fouten en ideeën kunt u ook melden als <a href="https://github.com/ontola/openmeeting/issues">issue op GitHub</a>. Zet daar geen vertrouwelijke informatie in.</li>
+  <li><strong>Vertrouwelijk of een beveiligingsprobleem:</strong> mail <a href="mailto:info@ontola.io?subject=Melding%20OpenMeeting">info@ontola.io</a>.</li>
+</ul>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-in">
+    <span>OpenMeeting is een product van <a href="https://ontola.io">Ontola</a>.</span>
+    <span><a href="https://github.com/ontola/openmeeting">Broncode op GitHub</a> (EUPL-1.2)</span>
+    <span><a href="privacy.html">Privacy en feedback</a></span>
+    <span><a href="mailto:info@ontola.io">info@ontola.io</a></span>
+  </div>
+</footer>
+</body>
+</html>

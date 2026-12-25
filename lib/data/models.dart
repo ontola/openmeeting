@@ -235,6 +235,9 @@ enum DocKind {
   bijlage,
 }
 
+/// The largest file the app takes, in bytes.
+const maxFileSize = 64 * 1024 * 1024;
+
 /// A file picked to upload: its file name, type and bytes.
 class PickedFile {
   PickedFile(this.name, this.bytes, {String? mimetype})

@@ -40,7 +40,8 @@ Website: **[openmeeting.eu](https://openmeeting.eu)** · Demo aanvragen: [info@o
   de stemmingen.
 - **Zoeken** door vergaderingen, agendapunten, stukken en opmerkingen, ook in
   de tekst van geüploade PDF-, Word-, Excel- en PowerPoint-bestanden. Je vindt alleen wat je mag
-  lezen. Scans zonder tekstlaag worden niet gelezen.
+  lezen. Van scans en foto's herkent het toestel van de griffie zelf de tekst (Android,
+  iOS en macOS); het beeld gaat daarvoor nergens heen.
   De tekst van geïmporteerde stukken wordt na het laden op de achtergrond opgehaald.
 - **Wie is wie**: raadsleden en fracties met hun stemgedrag en wat ze
   indienden.
@@ -55,9 +56,17 @@ Website: **[openmeeting.eu](https://openmeeting.eu)** · Demo aanvragen: [info@o
   te slaan als bestand.
 - **Archiefpakket** (griffie): de gehouden vergaderingen van een jaar met hun
   openbare stukken, en bij elk stuk de metadata in MDTO.
+- **Zaaksysteem** (griffie): stukken ophalen uit een zaak en terugzetten, met
+  vergadering, agendapunt en besluit, via de ZGW-API's. Geprobeerd met Open Zaak;
+  zie [docs/ZAAKSYSTEEM.md](docs/ZAAKSYSTEEM.md).
+- **Publieke pagina** voor inwoners: de openbare vergaderingen, agenda's en
+  stukken op een eenvoudige site in de huisstijl van de gemeente, zonder
+  inloggen. Zie [publiek/README.md](publiek/README.md).
 - **Export**: alles wat openbaar is als tabellen (CSV), JSON of XML.
 - **Kalender**: ook aankondigingen en evenementen, met aan- en afmelden. Een
-  bijeenkomst zet je met een agendabestand in je eigen agenda.
+  bijeenkomst zet je met een agendabestand in je eigen agenda. Of abonneer je
+  agenda-app (Google, Outlook, Apple) op je vergaderingen, dan komt elke
+  wijziging er vanzelf in. Dat vraagt een server.
 - **Stukken**: alle stukken per soort, gremium en periode. Elk overzicht gaat mee
   naar Excel, Word of CSV, alleen met wat openbaar is.
 - **Themadossiers**: de griffie bundelt een onderwerp over vergaderingen heen in
@@ -92,14 +101,18 @@ De meeste gemeenten gebruiken een van deze systemen:
 
 OpenMeeting verschilt doordat de broncode open is (EUPL-1.2), de data in open
 standaarden staat en altijd exporteerbaar is, en u kunt beginnen met één
-fractie of commissie naast uw huidige systeem. Webcast, een publieksportaal en
-een volledig griffieproces zijn nog niet af; zie [Nog niet af](#nog-niet-af).
+fractie of commissie naast uw huidige systeem. Webcast en een volledig
+griffieproces zijn nog niet af; zie [Nog niet af](#nog-niet-af).
 
 ## Feedback
 
-Bugs en ideeën kunnen in de [GitHub-issues](https://github.com/ontola/openmeeting/issues).
+In de app staat **Feedback geven** bovenaan bij Vergaderingen (telefoon) en in
+de zijbalk (tablet): een vrij bericht en optioneel een e-mailadres, en het
+formulier toont wat meegaat (scherm, appversie, platform). Bugs en ideeën
+kunnen ook in de [GitHub-issues](https://github.com/ontola/openmeeting/issues).
 Beveiligingsproblemen of iets vertrouwelijks graag niet in een issue, maar naar
-[info@ontola.io](mailto:info@ontola.io).
+[info@ontola.io](mailto:info@ontola.io). Wat de app verwerkt staat op
+[openmeeting.eu/privacy.html](https://openmeeting.eu/privacy.html).
 
 ## Ontwikkelen
 
@@ -110,6 +123,7 @@ zijn Atomic-resources; sync, rechten, offline en ondertekende commits komen
 van Atomic.
 
 - Mapping met OpenBesluitvorming en ODS Open Raadsinformatie: [docs/ORI-MAPPING.md](docs/ORI-MAPPING.md)
+- Historie overzetten uit een ander systeem, en het pakket voor leveranciers: [docs/MIGRATIE.md](docs/MIGRATIE.md)
 - Toegankelijkheid (WCAG 2.2 AA): [docs/TOEGANKELIJKHEID.md](docs/TOEGANKELIJKHEID.md)
 - Ontologie (klassen en eigenschappen): [ontology/openmeeting.json](ontology/openmeeting.json)
 
@@ -126,6 +140,8 @@ app nodig heeft.
 flutter run -d <telefoon>                                      # lokale Atomic-node
 flutter run -d <telefoon> --dart-define=OM_SERVER=https://…   # met sync
 flutter run -d chrome                                          # demo in het geheugen
+./scripts/build_web_bridge.sh                                  # eenmalig, voor de webversie met inloggen
+flutter run -d chrome --dart-define=OM_WEB=true                # inloggen in de browser
 flutter test
 # op een echte node, twee keer (schrijven, dan na herstart controleren):
 flutter test integration_test/node_test.dart -d macos --dart-define=PHASE=write
@@ -138,7 +154,36 @@ wijziging ondertekent. Inloggen, uitloggen, workspaces, apparaten en de server
 gaan via de gedeelde Atomic-accountknop (`AtomicAccountButton` uit
 `atomic_sync_flutter`), rechtsboven op de telefoon en onderaan de zijbalk op
 de tablet. De eerste keer per agent komt de demogemeente in echte drives op
-het toestel. Op het web draait de demo in het geheugen (`lib/boot_demo.dart`).
+het toestel. Op het web draait de demo in het geheugen (`lib/boot_demo.dart`),
+of met `OM_WEB=true` de app zelf.
+
+### In de browser
+
+De webversie waarin je inlogt staat op [openmeeting.eu/app](https://openmeeting.eu/app/).
+Netlify bouwt haar bij elke wijziging op `main` (`website/build-demo.sh`).
+
+Met `--dart-define=OM_WEB=true` is de webbuild de app zelf
+(`lib/boot_web.dart`): dezelfde schermen, rechtstreeks op de server van de
+gemeente. Een lid logt in met atomic.place of met de geheime sleutel van een
+toestel en opent dan de uitnodiging van de griffie. Wie de app al gebruikt met
+hetzelfde account, vult alleen het adres van de server in; een webversie voor
+één gemeente krijgt dat adres mee met `OM_SERVER`.
+
+Wie nog geen uitnodiging heeft, kan een fictieve testgemeente bekijken (in het
+geheugen) of er een op de eigen server zetten: vul het adres in en kies
+**Testgemeente aanmaken**. Wie dat doet, is er de griffie en kan anderen
+uitnodigen. De server moet nieuwe drives van dat account aannemen.
+
+- Er blijft niets van de gemeente in de browser staan: alleen de sleutel (die
+  de pagina kan gebruiken, maar niet uitlezen), welke gemeente open was en de
+  laatste zoekopdrachten. Uitloggen haalt dat weg. Zonder verbinding werkt de
+  webversie niet.
+- Nog alleen in de app: samen schrijven aan moties, meedoen aan een gesprek,
+  pushmeldingen en een gemeente laden van openbesluitvorming.nl.
+- `OM_WEB_APP=https://…` in een build voor toestellen laat uitnodigingen in de
+  webversie openen. In de app kun je dezelfde link plakken.
+- De browser praat met de server via `atomic_sync_web` uit atomic-server.
+  `scripts/build_web_bridge.sh` zet het JavaScript-deel in `web/atomic/`.
 
 ### Een gemeente op een server
 
@@ -205,12 +250,23 @@ daarmee speel je de griffie die een stemming opent en sluit.
 | Concept | alleen de griffie | vergaderingen die nog niet gepubliceerd zijn | geel |
 | Fractie | alleen de fractie | opmerkingen bij stukken | groen, slotje |
 
+### Fouten en feedback naar Sentry
+
+Feedback en onverwerkte fouten gaan naar het Sentry-project
+`ontola/openmeeting` (`lib/reporting.dart`). Bij een fout: foutmelding,
+stacktrace, release, toestel en OS; geen URL's, tikken, logregels,
+schermafbeeldingen of gebruiker. Alleen builds met
+`--dart-define=SENTRY_DSN=...` rapporteren; de TestFlight- en Play-workflows
+zetten die, met `SENTRY_ENVIRONMENT` `testflight` of `play-internal`. Een
+debugbuild is altijd `development`.
+
 ### Nog niet af
 
 - **Ontologie op de server.** `ontology/openmeeting.json` moet als defaults of
   plugin in Atomic Server geladen worden voordat de lokale node met
   OpenMeeting-eigenschappen naar een server synct.
-- Webcast en een publieksportaal.
+- Webcast. De [publieke pagina](publiek/README.md) voor inwoners toont nog geen
+  besluiten, stemuitslagen en opnames.
 - Wie pas na het geheim maken van een vergadering of stuk een account koppelt,
   ziet het niet vanzelf; de griffie stelt de deelnemers dan opnieuw in.
 

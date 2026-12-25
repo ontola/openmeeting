@@ -62,7 +62,8 @@ void main() {
   AgendaItem item(String name) => AgendaItem(c.all.firstWhere(
       (r) => r.isA(OmClass.agendaItem) && r.getString(Props.name) == name));
   String jeugd() => item('Inkoop jeugdzorg 2027 tot 2031').subject;
-  List<String> found(String q) => [for (final r in c.search(q)) r.subject];
+  Future<List<String>> found(String q) async =>
+      [for (final r in await c.search(q)) r.subject];
 
   Future<String> add(String on, PickedFile file) async {
     final d = await c.addDoc(on, name: 'Bijlage', file: file);
@@ -105,7 +106,7 @@ void main() {
           readFileText(text('geen pdf', 'kapot.pdf')), throwsA(anything));
     });
 
-    test('tidy', () {
+    test('tidy', () async {
       expect(tidyText('energie-\r\ntransitie  en sociaal-economisch'),
           'energietransitie en sociaal-economisch');
       expect(tidyText('jeugd-\nen gezin, 2026-\n2027'),
@@ -120,27 +121,39 @@ void main() {
       final d = await c.addDoc(jeugd(),
           name: 'Voorstel', file: fixture('warmte.pdf'));
       // PDFium answers from its own isolate.
-      for (var i = 0; i < 100 && !found('warmtenet').contains(d); i++) {
+      for (var i = 0; i < 100 && !(await found('warmtenet')).contains(d); i++) {
         await Future<void>.delayed(const Duration(milliseconds: 50));
       }
-      expect(found('warmtenet'), contains(d));
-      expect(found('voorstel warmtenet'), contains(d));
-      expect(found('"bijdrage aan het warmtenet is geraamd in de"'), [d]);
-      expect(found('warmtenet -krediet'), isNot(contains(d)));
+      expect(await found('warmtenet'), contains(d));
+      expect(await found('voorstel warmtenet'), contains(d));
+      expect(await found('"bijdrage aan het warmtenet is geraamd in de"'), [d]);
+      expect(await found('warmtenet -krediet'), isNot(contains(d)));
       final m = c.fileMatch(c.doc(d)!, 'voorstel WARMTENET')!;
       expect((m.page, m.found), (3, 'warmtenet'));
       expect(m.before, endsWith('De bijdrage aan het '));
       expect(m.after, startsWith(' is geraamd in de'));
     });
 
+    test('the best first, or the newest', () async {
+      final d = await add(jeugd(), text('over kikkers'));
+      final later = c.meetings.last;
+      final item = await c.addItem(later.subject, name: 'Kikkers en padden');
+      final asked = store.backend as InMemoryBackend;
+      asked.calls.clear();
+      expect(await found('kikkers'), unorderedEquals([d, item]));
+      expect(asked.calls, ['search kikkers']);
+      final byDate = await c.search('kikkers', newest: true);
+      expect(byDate.map((r) => r.subject), [item, d]);
+    });
+
     test('a new file replaces the text of the old one', () async {
       final d = await add(jeugd(), text('over kikkers'));
-      expect(found('kikkers'), [d]);
+      expect(await found('kikkers'), [d]);
       await c.updateDoc(d,
           name: 'Bijlage', kind: DocKind.bijlage, file: text('over padden'));
       await pumpEventQueue();
-      expect(found('kikkers'), isEmpty);
-      expect(found('padden'), [d]);
+      expect(await found('kikkers'), isEmpty);
+      expect(await found('padden'), [d]);
     });
 
     test('in a dossier, but a mention alone is no suggestion', () async {
@@ -157,7 +170,7 @@ void main() {
       await c.load();
       final d = await add(jeugd(), text('over kikkers'));
       final scan = await add(jeugd(), text(' '));
-      expect(found('kikkers'), isEmpty);
+      expect(await found('kikkers'), isEmpty);
       c.dispose();
       var reads = 0;
       c = Council(store, drives, readText: (f) {
@@ -167,11 +180,69 @@ void main() {
       await c.load();
       await c.readMissingText();
       await pumpEventQueue();
-      expect(found('kikkers'), [d]);
+      expect(await found('kikkers'), [d]);
       expect(c.fileOf(c.doc(scan)!)!.r.getString(AtomicNs.textContent), '');
       reads = 0;
       await c.readMissingText();
       expect(reads, 0);
+    });
+  });
+
+  group('scans', () {
+    test('every page without text is read from its picture', () async {
+      final seen = <int>[];
+      final t = await readFileText(fixture('scan.pdf'), ocr: (picture) async {
+        // The width in a PNG's header: A4 at 200 dots per inch.
+        seen.add(ByteData.sublistView(picture).getUint32(16));
+        return seen.length == 1 ? 'Raadsvoorstel rio-\nlering' : 'de polder';
+      });
+      expect(t, 'Raadsvoorstel riolering\fde polder');
+      expect(seen, hasLength(2));
+      expect(seen.first, closeTo(1654, 2));
+      // A PDF with text is not looked at.
+      await readFileText(fixture('warmte.pdf'),
+          ocr: (_) async => fail('not a scan'));
+      expect(
+          await readFileText(text('x', 'foto.png'),
+              ocr: (_) async => 'Raadhuis'),
+          'Raadhuis');
+    });
+
+    test('nothing seen, nothing to look with, and a failure differ', () async {
+      final scan = fixture('scan.pdf');
+      expect(await readFileText(scan, ocr: (_) async => ''), noTextSeen);
+      expect(await readFileText(scan, ocr: (_) async => null), '');
+      expect(readFileText(scan, ocr: (_) async => throw StateError('ocr')),
+          throwsStateError);
+    });
+
+    test('added where scans are not read, found once the clerk\'s app can',
+        () async {
+      final d = await add(jeugd(), fixture('scan.pdf'));
+      expect(await found('riolering'), isEmpty);
+      c.dispose();
+      var reads = 0;
+      c = Council(store, drives,
+          readsScans: () async => true,
+          readText: (f) {
+            reads++;
+            return readFileText(f,
+                ocr: (_) async => reads == 1 ? 'over de riolering' : '');
+          });
+      await c.load();
+      await c.readMissingText();
+      expect(await found('riolering'), [d]);
+      expect(c.fileMatch(c.doc(d)!, 'riolering')!.page, 1);
+      final blank = await add(jeugd(), fixture('scan.pdf'));
+      String? kept() =>
+          c.fileOf(c.doc(blank)!)?.r.getString(AtomicNs.textContent);
+      for (var i = 0; i < 100 && kept() == null; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+      expect(kept(), noTextSeen);
+      reads = 0;
+      await c.readMissingText();
+      expect(reads, 0, reason: 'a scan without words is looked at once');
     });
   });
 
@@ -219,7 +290,7 @@ void main() {
     test('a member who may not read a geheim document finds nothing', () async {
       final d = await add(jeugd(), text('over kikkers'));
       await c.setDocSecrecy(d, Secrecy.geheim, readers: const []);
-      expect(found('kikkers'), [d]);
+      expect(await found('kikkers'), [d]);
       final other = c.members.firstWhere((m) =>
           m.subject != drives.me && m.r.getLinks(OmProp.secretDrives).isEmpty);
       final theirs = Council(
@@ -231,8 +302,8 @@ void main() {
           readText: readFileText);
       addTearDown(theirs.dispose);
       await theirs.load();
-      expect(theirs.search('kikkers'), isEmpty);
-      expect(theirs.search('jeugdzorg'), isNotEmpty);
+      expect(await theirs.search('kikkers'), isEmpty);
+      expect(await theirs.search('jeugdzorg'), isNotEmpty);
     });
 
     test('a concept is not found until it is published', () async {
@@ -244,9 +315,9 @@ void main() {
           start: DateTime.now().add(const Duration(days: 3)));
       final d =
           await add(await c.addItem(m, name: 'Natuur'), text('over kikkers'));
-      expect(found('kikkers'), isEmpty);
+      expect(await found('kikkers'), isEmpty);
       await c.publish(m);
-      expect(found('kikkers'), [d]);
+      expect(await found('kikkers'), [d]);
       expect(drivesOf(d), {drives.council});
     });
   });
@@ -274,6 +345,8 @@ void main() {
     final hit = find.textContaining('Blz. 2: over groene kikkers in de vijver',
         findRichText: true);
     expect(hit, findsOneWidget);
+    await t.ensureVisible(hit);
+    await t.pumpAndSettle(const Duration(milliseconds: 100));
     await t.tap(hit);
     await t.pumpAndSettle(const Duration(milliseconds: 100));
     final screen = t.widget<PdfScreen>(find.byType(PdfScreen));

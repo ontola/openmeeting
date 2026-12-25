@@ -7,10 +7,12 @@ import 'calendar_item.dart';
 import 'calendar_view.dart';
 import 'common.dart';
 import 'council_settings.dart';
+import 'feedback.dart';
 import 'role.dart';
 import 'picture.dart';
 import 'theme.dart';
 import 'manage.dart';
+import 'own_calendar_screen.dart';
 import 'people_screen.dart';
 import 'meeting_screen.dart';
 
@@ -95,6 +97,15 @@ class _WeekScreenState extends State<WeekScreen> {
             Expanded(
                 child: Heading(Text('Vergaderingen',
                     style: Theme.of(context).textTheme.headlineMedium))),
+            if (c.ownCalendar case final own?)
+              IconButton(
+                tooltip: 'In eigen agenda',
+                icon: const Icon(Icons.edit_calendar_outlined),
+                onPressed: () =>
+                    Navigator.of(context).push(OwnCalendarScreen.route(own)),
+              ),
+            // On a tablet the side rail has it, on every tab.
+            if (!wide) const FeedbackButton(screen: 'Vergaderingen'),
             const _SourceMenu(),
             if (!wide && AppConfig.of(context).account != null)
               AppConfig.of(context).account!,

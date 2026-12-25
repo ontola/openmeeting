@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:ui' show Offset;
@@ -10,12 +11,17 @@ import 'package:intl/intl.dart';
 import 'annotations.dart';
 import 'file_text.dart';
 import 'meldingen.dart';
+import 'migration_source.dart';
 import 'models.dart';
 import 'ns.dart';
+import 'obv.dart' show ObvLoader, oriIndex;
+import 'ods_feed.dart';
 import 'ori.dart';
+import 'own_calendar.dart';
 import 'rights.dart';
 import 'templates.dart';
 import 'version_map.dart';
+import 'zgw.dart';
 
 part 'agenda.dart';
 part 'branding.dart';
@@ -26,13 +32,16 @@ part 'dossiers.dart';
 part 'follow_ups.dart';
 part 'file_search.dart';
 part 'linked_docs.dart';
+part 'migration.dart';
 part 'my_notes.dart';
 part 'note_groups.dart';
 part 'saved_docs.dart';
 part 'people.dart';
 part 'planning.dart';
 part 'secrecy_register.dart';
+part 'server_search.dart';
 part 'voting_record.dart';
+part 'zaak_link.dart';
 
 /// Where a council's data lives: two drives with their own rights.
 class CouncilDrives {
@@ -54,6 +63,65 @@ class CouncilDrives {
   final String me;
 }
 
+/// The resources by subject, and by what they are under or about: with years
+/// of history, going through all of them for each agenda item is too slow.
+class _Held extends MapBase<String, Resource> {
+  final _map = <String, Resource>{};
+  Map<String, List<Resource>>? _at, _about;
+
+  /// Something in a resource changed, perhaps its place.
+  void changed() => _at = _about = null;
+
+  /// What is on [place]: under it, or in a drive of its own with a link to it.
+  List<Resource> at(String place) =>
+      (_at ??= _index([OmProp.agendaItem, Props.parent]))[place] ?? const [];
+
+  List<Resource> about(String subject) =>
+      (_about ??= _index([OmProp.about]))[subject] ?? const [];
+
+  Map<String, List<Resource>> _index(List<String> props) {
+    final out = <String, List<Resource>>{};
+    for (final r in _map.values) {
+      for (final p in props) {
+        final to = r.getLink(p);
+        if (to == null) continue;
+        (out[to] ??= []).add(r);
+        break;
+      }
+    }
+    return out;
+  }
+
+  @override
+  Resource? operator [](Object? key) => _map[key];
+  @override
+  void operator []=(String key, Resource value) {
+    _map[key] = value;
+    changed();
+  }
+
+  @override
+  Resource? remove(Object? key) {
+    changed();
+    return _map.remove(key);
+  }
+
+  @override
+  void clear() {
+    changed();
+    _map.clear();
+  }
+
+  @override
+  Iterable<String> get keys => _map.keys;
+  @override
+  Iterable<Resource> get values => _map.values;
+  @override
+  int get length => _map.length;
+  @override
+  bool containsKey(Object? key) => _map.containsKey(key);
+}
+
 /// Everything a member can see, kept in memory and live: the resources of the
 /// [CouncilDrives], refreshed on every store event.
 ///
@@ -61,7 +129,8 @@ class CouncilDrives {
 /// screens read from here synchronously and rebuild on [notifyListeners].
 /// Every write is one signed Atomic commit through [store].
 class Council extends ChangeNotifier {
-  Council(this.store, this.drives, {this.writing, this.readText});
+  Council(this.store, this.drives,
+      {this.writing, this.readText, this.readsScans});
 
   final Store store;
   final CouncilDrives drives;
@@ -74,6 +143,9 @@ class Council extends ChangeNotifier {
   /// not read (most tests).
   final FileTextReader? readText;
 
+  /// Whether [readText] reads scans on this device.
+  final Future<bool> Function()? readsScans;
+
   /// How many imported documents still wait for their text, while
   /// [FileSearch.loadImportedText] runs.
   int textsToLoad = 0;
@@ -81,7 +153,7 @@ class Council extends ChangeNotifier {
   /// The text of each file as it was last searched.
   final _texts = <String, _FileText>{};
 
-  final Map<String, Resource> _all = {};
+  final _Held _all = _Held();
 
   /// The drive for besloten and geheim documents, made on first use.
   String? _confidential;
@@ -102,6 +174,12 @@ class Council extends ChangeNotifier {
   Set<String> _groups = {};
   final _askedGroups = <String>{};
 
+  /// The Atomic server the council lives on, when it is on one.
+  String? server;
+
+  /// Keeps the publication feed in line while a clerk has the app open.
+  PublicationKeeper? publication;
+
   /// Starts syncing a drive that came up after [load]; null where the app has
   /// no server.
   Future<void> Function(String drive)? followDrive;
@@ -117,6 +195,22 @@ class Council extends ChangeNotifier {
   /// My notifications (what I follow, mail, the Inbox); null where the app
   /// has no own drive of mine (the web demo).
   Meldingen? meldingen;
+
+  /// My meetings in my own calendar app; null without a server.
+  OwnCalendar? ownCalendar;
+
+  /// The drives besides the council's where meetings I read can be: the
+  /// besloten one, my fractie's and those of closed gremia and meetings.
+  Set<String> get closedDrives => {
+        if (_confidential != null) _confidential!,
+        drives.caucus,
+        ..._secret,
+        for (final g in isClerk ? gremia : myGremia)
+          if (g.drive != null && g.drive != drives.council) g.drive!,
+      };
+
+  /// My claim, where what I sign up for is kept.
+  String? get myClaimSubject => _myClaim?.subject;
 
   /// The council drives I read, which my notification topics follow: the
   /// council's, the confidential one and those of my geheime gremia.
@@ -164,9 +258,14 @@ class Council extends ChangeNotifier {
     }
   }
 
+  /// Everything directly under [parent]: a folder of meetings or the besloten
+  /// drive holds more than the thousand a store gives by default.
+  Future<List<String>> _childrenOf(String parent) =>
+      store.backend.childSubjects(parent, limit: 1000000);
+
   Future<void> _walk(String parent, int depth) async {
     if (depth > 6) return;
-    for (final subject in await store.backend.childSubjects(parent)) {
+    for (final subject in await _childrenOf(parent)) {
       final r = await store.getResourceOrNull(subject);
       if (r == null) continue;
       _all[subject] = r;
@@ -249,6 +348,7 @@ class Council extends ChangeNotifier {
       await _walk(confidential, 0);
       _follows(confidential);
       unawaited(meldingen?.followNewDrives());
+      unawaited(ownCalendar?.refresh());
     }
     final concepts = await _readableConcepts(council, me.agent);
     if (concepts != null && concepts != _concepts) {
@@ -312,6 +412,9 @@ class Council extends ChangeNotifier {
       _follows(d);
     }
     if (added.isNotEmpty) unawaited(meldingen?.followNewDrives());
+    if (added.isNotEmpty || gone.isNotEmpty) {
+      unawaited(ownCalendar?.refresh());
+    }
     if (gone.isNotEmpty) {
       _all.removeWhere((s, r) => !_inScope(r) && s != drives.me);
     }
@@ -347,9 +450,24 @@ class Council extends ChangeNotifier {
     return null;
   }
 
+  /// While a [Migration] writes thousands of resources, the screens hear of
+  /// it once in a while.
+  bool _quiet = false;
+  Timer? _later;
+
   void _notify() {
     if (_disposed) return;
     _merged = null;
+    _all.changed();
+    if (_quiet) {
+      _later ??= Timer(const Duration(seconds: 2), () {
+        _later = null;
+        if (_disposed) return;
+        _adoptCallRecordings();
+        notifyListeners();
+      });
+      return;
+    }
     _adoptCallRecordings();
     notifyListeners();
   }
@@ -407,7 +525,10 @@ class Council extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _remarksTimer?.cancel();
+    _later?.cancel();
     meldingen?.dispose();
+    ownCalendar?.dispose();
+    publication?.dispose();
     super.dispose();
   }
 
@@ -503,8 +624,10 @@ class Council extends ChangeNotifier {
   List<AgendaItem> agenda(String meeting) {
     List<AgendaItem> under(String parent, int depth) {
       if (depth > 3) return const [];
-      final items = _sorted(_of(OmClass.agendaItem)
-          .where((r) => r.getLink(Props.parent) == parent)
+      final items = _sorted(_all
+          .at(parent)
+          .where((r) =>
+              r.isA(OmClass.agendaItem) && r.getLink(Props.parent) == parent)
           .map(AgendaItem.new));
       return [
         for (final i in items) ...[i, ...under(i.subject, depth + 1)]
@@ -540,8 +663,9 @@ class Council extends ChangeNotifier {
   List<Doc> docs(String item, {bool withHeld = false, bool linked = true}) {
     final all = withHeld || isConcept(item);
     return [
-      ..._sorted(_of(OmClass.document)
-          .where((r) => _placeOf(r) == item)
+      ..._sorted(_all
+          .at(item)
+          .where((r) => r.isA(OmClass.document) && _placeOf(r) == item)
           .map(Doc.new)
           .where((d) => all || !d.heldBack)),
       if (linked) ..._linkedDocs(item),
@@ -653,8 +777,10 @@ class Council extends ChangeNotifier {
   /// the one with the clerk's markers first.
   List<Recording> recordings(String meeting) {
     final out = <String, Recording>{};
-    for (final r in _of(OmClass.recording)) {
-      if (r.getLink(Props.parent) != meeting) continue;
+    for (final r in _all.at(meeting)) {
+      if (!r.isA(OmClass.recording) || r.getLink(Props.parent) != meeting) {
+        continue;
+      }
       final rec = _recording(r);
       final key = rec.mediaUrl.isNotEmpty ? rec.mediaUrl : r.subject;
       final had = out[key];
@@ -770,15 +896,17 @@ class Council extends ChangeNotifier {
   }
 
   /// The votes on [doc], oldest first.
-  List<Vote> votes(String doc) => _of(OmClass.vote)
-      .where((r) => r.getLink(OmProp.about) == doc)
+  List<Vote> votes(String doc) => _all
+      .about(doc)
+      .where((r) => r.isA(OmClass.vote) && r.getLink(OmProp.about) == doc)
       .map(Vote.new)
       .toList()
     ..sort((a, b) =>
         (a.openedAt ?? DateTime(2000)).compareTo(b.openedAt ?? DateTime(2000)));
 
-  List<Ballot> ballots(String vote) => _of(OmClass.ballot)
-      .where((r) => r.getLink(Props.parent) == vote)
+  List<Ballot> ballots(String vote) => _all
+      .at(vote)
+      .where((r) => r.isA(OmClass.ballot) && r.getLink(Props.parent) == vote)
       .map(Ballot.new)
       .toList();
 
@@ -1142,67 +1270,115 @@ class Council extends ChangeNotifier {
     return _meetingFor(r);
   }
 
-  /// Search over the names and texts (including fetched document text) of
-  /// meetings, agenda items, documents and my caucus' comments, newest first.
+  /// Meetings, agenda items, documents and what else [SearchType] has, found
+  /// by the full-text index of the Atomic store: best first, or the newest
+  /// first with [newest]. It forgives a typo and works offline. For [query]
+  /// see [SearchQuery]. [filter] narrows by period, gremium, document kind and
+  /// type; without a query it lists all that passes, newest first.
   ///
-  /// [query] syntax: words must all match (AND); `OR` between words makes
-  /// either enough; `-woord` excludes; `"twee woorden"` is a phrase. [filter]
-  /// narrows by period, gremium, document kind and type. Works offline and
-  /// in the demo; the Atomic index can take over for large councils. The
-  /// clerk's concepts are left out. The text of an uploaded file counts as
-  /// its document's, unless [inFiles] is false; it is in the same drive, so
-  /// who may not read the document has no text to find either.
-  List<Resource> search(String query,
-      [SearchFilter filter = const SearchFilter(), bool inFiles = true]) {
+  /// The clerk's concepts are left out. The text of an uploaded file counts as
+  /// its document's; it is in the same drive, so who may not read the document
+  /// has no text to find either.
+  Future<List<Resource>> search(String query,
+      {SearchFilter filter = const SearchFilter(), bool newest = false}) async {
     final q = SearchQuery.parse(query);
-    if (q.isEmpty && !filter.isActive) return const [];
-    final hits = <(Resource, DateTime)>[];
-    for (final r in _all.values) {
-      final type = SearchType.of(r);
-      if (type == null || isConcept(r.subject)) continue;
-      if (filter.types.isNotEmpty && !filter.types.contains(type)) continue;
-      if (filter.kinds.isNotEmpty &&
-          (type != SearchType.stuk || !filter.kinds.contains(Doc(r).kind))) {
-        continue;
-      }
-      final meeting = _meetingFor(r);
-      final gremium = meeting?.gremium ?? r.getLink(OmProp.gremium);
-      if (filter.gremium != null && gremium != filter.gremium) {
-        continue;
-      }
-      final when = _whenOf(r);
-      if (filter.from != null &&
-          (when == null || when.isBefore(filter.from!))) {
-        continue;
-      }
-      if (filter.to != null &&
-          (when == null ||
-              !when.isBefore(filter.to!.add(const Duration(days: 1))))) {
-        continue;
-      }
-      if (!q.matches(
-          [
+    if (q.anyOf.isEmpty) {
+      return filter.isActive ? _byDate(_matching(q, filter)) : const [];
+    }
+    final found = <Resource>{
+      ...await _indexed(query),
+      for (final words in q.anyOf)
+        if (words.length > 1) ...await _inNameAndFile(words),
+      // What the index does not have: text in the app's own properties, and a
+      // short word inside a longer one ("zorg" in "jeugdzorg") in a name.
+      ..._matching(q, filter, own: true),
+    }.where((r) =>
+        _passes(r, filter) &&
+        // What to leave out can be in the file, and the rest in the name.
+        (!r.isA(OmClass.document) || !_leftOut(q, Doc(r))));
+    final hits = newest ? _byDate(found) : found;
+    // A dossier gathers the rest: it goes first.
+    return [
+      ...hits.where((r) => r.isA(OmClass.dossier)),
+      ...hits.where((r) => !r.isA(OmClass.dossier)),
+    ];
+  }
+
+  /// What the full-text index has for [query], best first.
+  Future<Set<Resource>> _indexed(String query) async => {
+        for (final hit in await store.search(query, drive: '', limit: 1000))
+          if (_foundBy(hit.subject) case final r?) r,
+      };
+
+  /// Documents with some of [words] in the name and the others in the file:
+  /// two resources, that the index matches one by one.
+  Future<Iterable<Resource>> _inNameAndFile(List<String> words) async {
+    Set<Resource>? all;
+    for (final w in words) {
+      final having = await _indexed(w.contains(' ') ? '"$w"' : w);
+      all = all?.intersection(having) ?? having;
+    }
+    return all!.where((r) => r.isA(OmClass.document));
+  }
+
+  /// What a hit of the index stands for: for a file its document, unless that
+  /// has a newer file by now.
+  Resource? _foundBy(String subject) {
+    final r = _all[subject];
+    if (r == null || SearchType.of(r) != null) return r;
+    final parent = _all[r.getLink(Props.parent)];
+    return parent != null &&
+            parent.isA(OmClass.document) &&
+            Doc(parent).file == subject
+        ? parent
+        : null;
+  }
+
+  bool _leftOut(SearchQuery q, Doc doc) =>
+      q.none.isNotEmpty &&
+      !SearchQuery(const [], q.none).matches(
+          '${doc.name}\n${doc.description}', _textOf(doc)?.lower ?? '');
+
+  /// What passes [filter] and has [q] in its name or description, or in the
+  /// app's [own] properties. For a few words on what is at hand; [search] is
+  /// for all text.
+  Iterable<Resource> _matching(SearchQuery q, SearchFilter filter,
+          {bool own = false}) =>
+      _all.values.where((r) =>
+          _passes(r, filter) &&
+          q.matches([
             r.getString(Props.name) ?? '',
             r.getString(Props.description) ?? '',
-            r.getString(OmProp.body) ?? '',
-            r.getString(OmProp.followUpNote) ?? '',
-            if (type == SearchType.dossier)
-              r.getString(OmProp.searchTerms) ?? '',
-          ].join('\n'),
-          type == SearchType.stuk && inFiles
-              ? _textOf(Doc(r))?.lower ?? ''
-              : '')) {
-        continue;
-      }
-      hits.add((r, when ?? DateTime(2000)));
+            if (own) r.getString(OmProp.followUpNote) ?? '',
+            if (own) r.getString(OmProp.searchTerms) ?? '',
+          ].join('\n')));
+
+  bool _passes(Resource r, SearchFilter filter) {
+    final type = SearchType.of(r);
+    if (type == null || isConcept(r.subject)) return false;
+    if (filter.types.isNotEmpty && !filter.types.contains(type)) return false;
+    if (filter.kinds.isNotEmpty &&
+        (type != SearchType.stuk || !filter.kinds.contains(Doc(r).kind))) {
+      return false;
     }
-    // A dossier has no date of its own and gathers the rest: it goes first.
-    int first((Resource, DateTime) h) => h.$1.isA(OmClass.dossier) ? 0 : 1;
-    hits.sort((a, b) {
-      final byType = first(a).compareTo(first(b));
-      return byType != 0 ? byType : b.$2.compareTo(a.$2);
-    });
-    return [for (final h in hits.take(100)) h.$1];
+    if (filter.gremium != null &&
+        filter.gremium !=
+            (_meetingFor(r)?.gremium ?? r.getLink(OmProp.gremium))) {
+      return false;
+    }
+    if (filter.from == null && filter.to == null) return true;
+    final when = _whenOf(r);
+    return when != null &&
+        (filter.from == null || !when.isBefore(filter.from!)) &&
+        (filter.to == null ||
+            when.isBefore(filter.to!.add(const Duration(days: 1))));
+  }
+
+  List<Resource> _byDate(Iterable<Resource> found) {
+    final undated = DateTime(2000);
+    final dated = [for (final r in found) (r, _whenOf(r) ?? undated)]
+      ..sort((a, b) => b.$2.compareTo(a.$2));
+    return [for (final (r, _) in dated) r];
   }
 
   /// The day [r] belongs to: its meeting's, or for what has no meeting the
@@ -1751,7 +1927,7 @@ class Council extends ChangeNotifier {
     await _save(r);
     if (from == to) return;
     Future<void> stamp(String under) async {
-      for (final s in await store.backend.childSubjects(under)) {
+      for (final s in await _childrenOf(under)) {
         final child = _all[s] ?? await store.getResourceOrNull(s);
         if (child == null) continue;
         child.set(AtomicNs.drive, LinkValue(to));
@@ -3019,51 +3195,6 @@ enum SearchType {
                           : r.isA(OmClass.planned)
                               ? planning
                               : null;
-}
-
-/// A parsed search: groups of terms that must all match, any group enough
-/// (`OR`), and terms that must not match (`-woord`). A term is a word or a
-/// `"quoted phrase"`; matching is case-insensitive substring.
-class SearchQuery {
-  SearchQuery(this.anyOf, this.none);
-  final List<List<String>> anyOf;
-  final List<String> none;
-
-  bool get isEmpty => anyOf.every((g) => g.isEmpty) && none.isEmpty;
-
-  static final _token = RegExp(r'(-?)"([^"]*)"|(\S+)');
-
-  factory SearchQuery.parse(String query) {
-    final groups = <List<String>>[[]];
-    final none = <String>[];
-    for (final m in _token.allMatches(query)) {
-      if (m.group(3) == 'OR') {
-        groups.add([]);
-        continue;
-      }
-      var neg = m.group(1) == '-';
-      var term = m.group(2) ?? m.group(3)!;
-      if (m.group(3) != null && term.startsWith('-') && term.length > 1) {
-        neg = true;
-        term = term.substring(1);
-      }
-      term = term.toLowerCase().trim();
-      if (term.isEmpty) continue;
-      (neg ? none : groups.last).add(term);
-    }
-    groups.removeWhere((g) => g.isEmpty);
-    return SearchQuery(groups, none);
-  }
-
-  /// Whether [text] matches, together with [lower]: more text, in lower case
-  /// already.
-  bool matches(String text, [String lower = '']) {
-    final t = text.toLowerCase();
-    bool has(String term) => t.contains(term) || lower.contains(term);
-    if (none.any(has)) return false;
-    if (anyOf.isEmpty) return true;
-    return anyOf.any((g) => g.every(has));
-  }
 }
 
 /// Makes and edits documents written together: the Atomic node's own store

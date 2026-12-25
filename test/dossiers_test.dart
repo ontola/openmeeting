@@ -46,7 +46,7 @@ void main() {
       ];
 
   group('data', () {
-    test('a timeline spans meetings and events, newest first', () {
+    test('a timeline spans meetings and events, newest first', () async {
       expect(names(dossier('Groen en spelen in Eemdorp').subject), [
         startsWith('Omgevingsvisie'),
         'Motie: speeltuin Eemdorp blijft',
@@ -82,7 +82,7 @@ void main() {
       expect(c.dossiersOf(m), isEmpty);
     });
 
-    test('sub-themes are under their dossier, not in the list', () {
+    test('sub-themes are under their dossier, not in the list', () async {
       expect(c.dossiers().map((d) => d.name),
           ['Energietransitie', 'Groen en spelen in Eemdorp', 'Jeugdzorg']);
       expect(
@@ -128,7 +128,7 @@ void main() {
       expect(last.when, day);
     });
 
-    test('search inside: documents, decision and what was said', () {
+    test('search inside: documents, decision and what was said', () async {
       final d = dossier('Jeugdzorg').subject;
       expect(names(d, 'budgetplafond'), ['Inkoop jeugdzorg 2027 tot 2031']);
       expect(names(d, 'OZB'), ['Programmabegroting 2027']);
@@ -139,15 +139,15 @@ void main() {
       expect(names(d, '"${said.text}"'), ['Inkoop jeugdzorg 2027 tot 2031']);
     });
 
-    test('the general search finds dossiers, first', () {
-      final hits = c.search('jeugdzorg');
+    test('the general search finds dossiers, first', () async {
+      final hits = await c.search('jeugdzorg');
       expect(hits.first.getString(Props.name), 'Jeugdzorg');
       expect(
-          c.search(
-              'jeugdzorg', const SearchFilter(types: {SearchType.dossier})),
+          await c.search('jeugdzorg',
+              filter: const SearchFilter(types: {SearchType.dossier})),
           hasLength(1));
       // By its search terms, too.
-      expect(c.search('windmolen').map((r) => r.getString(Props.name)),
+      expect((await c.search('windmolen')).map((r) => r.getString(Props.name)),
           ['Energietransitie']);
     });
 
