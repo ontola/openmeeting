@@ -100,3 +100,8 @@ section.feature, section.why { padding: 72px 0; }
   .steps { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+/* Text pages (privacy). */
+.page { max-width: 44em; padding-top: 48px; padding-bottom: 64px; }
+.page h2 { margin-top: 1.6em; font-size: 1.5rem; }
+.page li { margin-bottom: .5em; }

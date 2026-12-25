@@ -1,0 +1,49 @@
+# Analysis and the widget and unit tests, on every pull request and on main.
+# GitHub-hosted runners only: the repository is public.
+name: OpenMeeting tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: openmeeting-test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: openmeeting
+          persist-credentials: false
+      # The Atomic packages live beside the app (pubspec path dependencies).
+      - uses: actions/checkout@v4
+        with:
+          repository: ontola/atomic-server
+          ref: develop
+          path: atomic-server
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.7'
+          cache: true
+      - name: Get packages
+        working-directory: openmeeting
+        run: |
+          # The web view editor is built separately; the tests need only its folders.
+          mkdir -p assets/embed/assets
+          flutter pub get --enforce-lockfile
+      - name: Analyze
+        working-directory: openmeeting
+        run: flutter analyze lib test
+      - name: Test
+        working-directory: openmeeting
+        run: flutter test

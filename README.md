@@ -106,9 +106,13 @@ griffieproces zijn nog niet af; zie [Nog niet af](#nog-niet-af).
 
 ## Feedback
 
-Bugs en ideeën kunnen in de [GitHub-issues](https://github.com/ontola/openmeeting/issues).
+In de app staat **Feedback geven** bovenaan bij Vergaderingen (telefoon) en in
+de zijbalk (tablet): een vrij bericht en optioneel een e-mailadres, en het
+formulier toont wat meegaat (scherm, appversie, platform). Bugs en ideeën
+kunnen ook in de [GitHub-issues](https://github.com/ontola/openmeeting/issues).
 Beveiligingsproblemen of iets vertrouwelijks graag niet in een issue, maar naar
-[info@ontola.io](mailto:info@ontola.io).
+[info@ontola.io](mailto:info@ontola.io). Wat de app verwerkt staat op
+[openmeeting.eu/privacy.html](https://openmeeting.eu/privacy.html).
 
 ## Ontwikkelen
 
@@ -237,6 +241,16 @@ daarmee speel je de griffie die een stemming opent en sluit.
 | Gemeente | raadsleden | gremia, vergaderingen, agenda, stukken, stemmingen | papier |
 | Concept | alleen de griffie | vergaderingen die nog niet gepubliceerd zijn | geel |
 | Fractie | alleen de fractie | opmerkingen bij stukken | groen, slotje |
+
+### Fouten en feedback naar Sentry
+
+Feedback en onverwerkte fouten gaan naar het Sentry-project
+`ontola/openmeeting` (`lib/reporting.dart`). Bij een fout: foutmelding,
+stacktrace, release, toestel en OS; geen URL's, tikken, logregels,
+schermafbeeldingen of gebruiker. Alleen builds met
+`--dart-define=SENTRY_DSN=...` rapporteren; de TestFlight- en Play-workflows
+zetten die, met `SENTRY_ENVIRONMENT` `testflight` of `play-internal`. Een
+debugbuild is altijd `development`.
 
 ### Nog niet af
 

@@ -15,7 +15,14 @@ in deze map.
 Kleuren komen uit de app (`lib/ui/theme.dart`). De afbeeldingen zijn
 screenshots van de web-demo op tabletformaat (1366x1024, `flutter build web`).
 
-Voor livegang nog te bevestigen:
+Live op <https://openmeeting.eu/> (ook <https://openmeeting.netlify.app/>; Netlify, ingesteld in
+`../netlify.toml`; publiceert bij elke wijziging in `website/` op `main`).
+`privacy.html` beschrijft wat site en app verwerken en hoe je feedback geeft;
+werk die bij als de app iets nieuws verstuurt.
 
-- Domein (vermoedelijk openmeeting.nl). Hosting: Netlify, ingesteld in `../netlify.toml`.
-- Contactadres (nu info@ontola.io).
+Nog te doen:
+
+- Contactadres bevestigen (nu info@ontola.io).
+- Bezoekmeting: nog geen. Kies eerst het dashboard; de privacypagina zegt nu
+  dat de site geen bezoek meet.
+- Een start- of downloadlink zodra de app buiten de interne test komt.

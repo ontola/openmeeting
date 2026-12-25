@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'feedback.dart';
 import '../data/council.dart';
 import '../data/models.dart';
 import '../data/recent_docs.dart';
@@ -124,6 +125,13 @@ class _SideBarState extends State<SideBar> {
                         ),
                       ],
                       _recent(c),
+                      const SizedBox(height: 16),
+                      _Row(
+                        icon: const Icon(Icons.feedback_outlined),
+                        title: 'Feedback geven',
+                        onTap: () => showFeedback(context,
+                            screen: widget.tabs[widget.selected].label),
+                      ),
                     ]),
               ),
             ),

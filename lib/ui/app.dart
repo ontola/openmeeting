@@ -12,6 +12,7 @@ import 'call/call.dart';
 import 'common.dart';
 import 'document_screen.dart';
 import 'drafts_screen.dart';
+import 'feedback.dart';
 import 'focus_ring.dart';
 import 'role.dart';
 import 'remarks.dart';
@@ -442,18 +443,24 @@ class _HomeShellState extends State<HomeShell> {
                               onDestinationSelected: _select,
                               labelType: NavigationRailLabelType.all,
                               backgroundColor: context.om.card,
-                              trailing: account == null
-                                  ? null
-                                  : Expanded(
-                                      child: Align(
-                                        alignment: Alignment.bottomCenter,
-                                        child: Padding(
-                                          padding:
-                                              const EdgeInsets.only(bottom: 16),
-                                          child: account,
-                                        ),
-                                      ),
-                                    ),
+                              trailing: Expanded(
+                                child: Align(
+                                  alignment: Alignment.bottomCenter,
+                                  child: Padding(
+                                    padding: const EdgeInsets.only(bottom: 16),
+                                    child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          FeedbackButton(
+                                              screen: tabs[_tab].label),
+                                          if (account != null) ...[
+                                            const SizedBox(height: 8),
+                                            account,
+                                          ],
+                                        ]),
+                                  ),
+                                ),
+                              ),
                               leading: const Padding(
                                   padding: EdgeInsets.symmetric(vertical: 16),
                                   child: CouncilMark()),

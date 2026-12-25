@@ -23,3 +23,10 @@
   for = "/demo/canvaskit/*"
   [headers.values]
     Cache-Control = "public, max-age=604800"
+
+# One address: the Netlify subdomain goes to openmeeting.eu.
+[[redirects]]
+  from = "https://openmeeting.netlify.app/*"
+  to = "https://openmeeting.eu/:splat"
+  status = 301
+  force = true

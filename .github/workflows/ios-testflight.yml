@@ -35,6 +35,9 @@ jobs:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
       # file_picker 11.0.3 offers its document-only build through CocoaPods.
       FLUTTER_SWIFT_PACKAGE_MANAGER: 'false'
+      # Errors and feedback go to Sentry project ontola/openmeeting
+      # (a DSN ships inside every app, it is no secret; vars.SENTRY_DSN overrides).
+      SENTRY_DSN: ${{ vars.SENTRY_DSN || 'https://f53043dde735200eb50e70bb833727ad@o1378995.ingest.us.sentry.io/4512613148655616' }}
 
     steps:
       - uses: actions/checkout@v4
@@ -98,7 +101,8 @@ jobs:
         env:
           BUILD_NUMBER: ${{ steps.build.outputs.number }}
         run: |
-          flutter build ios --release --no-codesign --build-number="$BUILD_NUMBER"
+          flutter build ios --release --no-codesign --build-number="$BUILD_NUMBER" \
+            "--dart-define=SENTRY_DSN=$SENTRY_DSN" --dart-define=SENTRY_ENVIRONMENT=testflight
           app=build/ios/iphoneos/Runner.app
           plutil -lint "$app/PrivacyInfo.xcprivacy"
           ditto -c -k --keepParent "$app" "$RUNNER_TEMP/OpenMeeting-ios-unsigned.zip"
@@ -152,6 +156,7 @@ jobs:
           BUILD_NUMBER: ${{ steps.build.outputs.number }}
         run: |
           flutter build ipa --release --build-number="$BUILD_NUMBER" \
+            "--dart-define=SENTRY_DSN=$SENTRY_DSN" --dart-define=SENTRY_ENVIRONMENT=testflight \
             --export-options-plist="$RUNNER_TEMP/ios-signing/ExportOptions.plist"
           plutil -lint build/ios/archive/Runner.xcarchive/Products/Applications/Runner.app/PrivacyInfo.xcprivacy
 
