@@ -36,10 +36,11 @@ class _CallScopeState extends State<CallScope> {
   void initState() {
     super.initState();
     final w = widget.writing;
-    // Through atomic.place's LiveKit when someone is signed in, else
-    // peer-to-peer; the call page says which.
+    // Through atomic.place's LiveKit when someone is signed in. Else
+    // peer-to-peer, but not for a meeting on a Cloud Server; the call page
+    // says which, or why there is no call.
     if (w != null) {
-      _call = MeetingCall(call: w.embedCall, livekitToken: omLivekitToken);
+      _call = MeetingCall(call: w.embedCall, livekitToken: omMeetingAccess(w).join);
     }
   }
 
