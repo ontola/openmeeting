@@ -740,9 +740,8 @@ class Council extends ChangeNotifier {
     return m != null && secrecyOfMeeting(m) == Secrecy.geheim;
   }
 
-  /// Whether [meeting] may have a call: only an openbaar one. A call is open
-  /// to whoever knows the meeting, as its rights are not checked yet, so a
-  /// fractie (besloten) or a geheim gremium stays out.
+  /// Whether [meeting] may have a call: only an openbaar one. Calls are
+  /// not made for a fractie (besloten) or a geheim gremium.
   bool callable(Meeting meeting) {
     if (isConcept(meeting.subject)) return false;
     return secrecyOfMeeting(meeting) == Secrecy.openbaar;
