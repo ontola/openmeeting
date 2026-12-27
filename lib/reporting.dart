@@ -6,7 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 
-/// Where errors and feedback go: the Sentry project `ontola/openmeeting`,
+/// Where errors and feedback go: the Sentry project `ontola-eu/openmeeting`,
 /// given at build time with `--dart-define=SENTRY_DSN=...`. Without it the
 /// app reports nothing (local builds, tests).
 const sentryDsn = String.fromEnvironment('SENTRY_DSN');

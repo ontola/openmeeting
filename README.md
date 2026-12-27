@@ -253,7 +253,7 @@ daarmee speel je de griffie die een stemming opent en sluit.
 ### Fouten en feedback naar Sentry
 
 Feedback en onverwerkte fouten gaan naar het Sentry-project
-`ontola/openmeeting` (`lib/reporting.dart`). Bij een fout: foutmelding,
+`ontola-eu/openmeeting` (opslag in de EU, `lib/reporting.dart`). Bij een fout: foutmelding,
 stacktrace, release, toestel en OS; geen URL's, tikken, logregels,
 schermafbeeldingen of gebruiker. Alleen builds met
 `--dart-define=SENTRY_DSN=...` rapporteren; de TestFlight- en Play-workflows

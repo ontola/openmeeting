@@ -30,9 +30,9 @@ jobs:
     env:
       ATOMIC_CARGO_TARGET_DIR: ${{ github.workspace }}/atomic-server/packages/atomic_sync_flutter/rust/target
       BUNDLE: openmeeting/build/app/outputs/bundle/release/app-release.aab
-      # Errors and feedback go to Sentry project ontola/openmeeting
+      # Errors and feedback go to Sentry project ontola-eu/openmeeting (EU region)
       # (a DSN ships inside every app, it is no secret; vars.SENTRY_DSN overrides).
-      SENTRY_DSN: ${{ vars.SENTRY_DSN || 'https://f53043dde735200eb50e70bb833727ad@o1378995.ingest.us.sentry.io/4512613148655616' }}
+      SENTRY_DSN: ${{ vars.SENTRY_DSN || 'https://ea1cfa047c33dde00f6adfd18c847345@o4512674942418944.ingest.de.sentry.io/4512674946285648' }}
     steps:
       - name: Free hosted runner space for the NDK and Rust linker
         run: |
