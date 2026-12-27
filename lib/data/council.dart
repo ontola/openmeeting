@@ -2412,6 +2412,68 @@ class Council extends ChangeNotifier {
     await _walk(drive, 0);
   }
 
+  /// A broadcast of [meeting] that started: a recording that is live now.
+  /// [liveUrl] (HLS) plays it while it runs and the whole of it after;
+  /// [mediaUrl] is the MP4 and [transcriptUrl] its subtitles, both there
+  /// some time after it ends. Returns the recording's subject.
+  Future<String> startBroadcast(String meeting,
+      {required String liveUrl,
+      required String mediaUrl,
+      String transcriptUrl = '',
+      required String egressId,
+      DateTime? startedAt}) async {
+    final r = await _create(meeting, OmClass.recording, {
+      Props.name: 'Uitzending',
+      OmProp.mediaType: 'video',
+      OmProp.streamUrl: liveUrl,
+      OmProp.mediaUrl: mediaUrl,
+      if (transcriptUrl.isNotEmpty) OmProp.transcriptUrl: transcriptUrl,
+      OmProp.broadcast: 'live',
+      OmProp.egressId: egressId,
+      OmProp.recordedFrom:
+          (startedAt ?? DateTime.now()).toUtc().millisecondsSinceEpoch,
+    });
+    return r.subject;
+  }
+
+  /// The broadcast [recording] ended at [at] (now when not given): it stays
+  /// as a recording with its length.
+  Future<void> endBroadcast(String recording, {DateTime? at}) async {
+    final r = _all[recording];
+    if (r == null) return;
+    final rec = Recording(r);
+    final seconds = rec.secondsAt(at ?? DateTime.now()).round();
+    r.set(OmProp.broadcast, 'ended');
+    if (seconds > 0) r.set(OmProp.durationSeconds, seconds);
+    _recordings.remove(recording);
+    await _save(r);
+  }
+
+  /// The broadcast of [meeting] that runs now, if any.
+  Recording? liveBroadcast(String meeting) {
+    for (final r in recordings(meeting)) {
+      if (r.isLive) return r;
+    }
+    return null;
+  }
+
+  /// The clerk cuts [recording]: it begins at [start] and ends at [end]
+  /// (null: the end of the file), without [cuts]. The file stays whole.
+  Future<void> setClip(String recording,
+      {double start = 0, double? end, List<Cut> cuts = const []}) async {
+    final r = _all[recording];
+    if (r == null) return;
+    start > 0 ? r.set(OmProp.clipStart, start) : r.remove(OmProp.clipStart);
+    end != null ? r.set(OmProp.clipEnd, end) : r.remove(OmProp.clipEnd);
+    final merged = Cut.merge(cuts);
+    merged.isEmpty
+        ? r.remove(OmProp.cuts)
+        : r.set(OmProp.cuts,
+            JsonValue.encode([for (final c in merged) c.toJson()]));
+    _recordings.remove(recording);
+    await _save(r);
+  }
+
   /// The clerk's markers on [recording]: the agenda items as chapters.
   Future<void> setChapters(String recording, List<Chapter> chapters) =>
       _setMarks(recording, OmProp.chapters,

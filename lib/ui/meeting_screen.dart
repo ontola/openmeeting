@@ -4,6 +4,7 @@ import '../data/council.dart';
 import '../data/models.dart';
 import '../data/ns.dart';
 import 'agenda_item_screen.dart';
+import 'broadcast.dart';
 import 'calendar_item.dart';
 import 'common.dart';
 import 'decisions_screen.dart';
@@ -76,6 +77,16 @@ class _MeetingScreenState extends State<MeetingScreen> {
             onPressed: () => CallScope.start(context, m.subject),
             icon: const Icon(Icons.videocam_outlined),
             label: const Text('Deelnemen'),
+          ),
+        if (context.clerk && c.callable(m))
+          IconButton(
+            key: const ValueKey('broadcast'),
+            tooltip: 'Uitzending',
+            icon: Icon(c.liveBroadcast(m.subject) != null
+                ? Icons.live_tv
+                : Icons.live_tv_outlined),
+            onPressed: () =>
+                Navigator.of(context).push(BroadcastScreen.route(m.subject)),
           ),
         RemarksButton(about: m.subject, title: m.name),
         if (context.clerk && !c.isConcept(m.subject))
