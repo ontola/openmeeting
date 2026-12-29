@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The embedded editor (atomic_embed) is served to the app's web view from a
+     loopback server on 127.0.0.1. Android blocks plain HTTP by default since
+     version 9, so allow it there and nowhere else. -->
+<network-security-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">127.0.0.1</domain>
+    </domain-config>
+</network-security-config>
