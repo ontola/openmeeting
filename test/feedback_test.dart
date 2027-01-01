@@ -33,7 +33,7 @@ void main() {
       return http.Response('{}', 200);
     });
     await sendFeedback(
-        message: 'De knop doet niets',
+        message: 'De knop doet niets\nBij agendapunt 3',
         email: 'a@example.org',
         context: _ctx,
         client: client,
@@ -42,21 +42,37 @@ void main() {
         'https://o1.ingest.us.sentry.io/api/42/envelope/');
     expect(sent.headers['X-Sentry-Auth'], contains('sentry_key=abc'));
     final lines = sent.body.split('\n');
-    expect(jsonDecode(lines[1]), {'type': 'feedback'});
+    expect(jsonDecode(lines[1]), {'type': 'event'});
     final event = jsonDecode(lines[2]) as Map<String, dynamic>;
     expect(event['release'], 'io.ontola.openmeeting@0.1.0+7');
-    expect(event['tags'], {'screen': 'Vergaderingen', 'os': 'android'});
-    expect(event['contexts'], {
-      'feedback': {
-        'message': 'De knop doet niets',
-        'contact_email': 'a@example.org',
-        'source': 'Vergaderingen',
-      }
+    expect(event['message'], {'formatted': 'Feedback: De knop doet niets'});
+    expect(event['fingerprint'], ['feedback', event['event_id']]);
+    expect(event['tags'], {
+      'soort': 'feedback',
+      'screen': 'Vergaderingen',
+      'version': '0.1.0+7',
+      'platform': 'android',
     });
+    expect(event['extra'], {'feedback': 'De knop doet niets\nBij agendapunt 3'});
+    expect(event['user'], {'email': 'a@example.org'});
     expect(event.keys.toSet(), {
       'event_id', 'timestamp', 'platform', 'level', 'release', //
-      'environment', 'tags', 'contexts'
+      'environment', 'message', 'fingerprint', 'tags', 'extra', 'user'
     });
+  });
+
+  test('without a reply address the feedback holds no user', () {
+    final body = feedbackEnvelope(
+        dsn: parseDsn('https://abc@monitor.example.org/9')!,
+        message: 'x' * 300,
+        context: _ctx,
+        environment: 'development',
+        eventId: 'a' * 32,
+        now: DateTime(2027));
+    final event = jsonDecode(body.split('\n')[2]) as Map<String, dynamic>;
+    expect(event.containsKey('user'), isFalse);
+    expect(event['message'], {'formatted': 'Feedback: ${'x' * 99}…'});
+    expect(event['extra'], {'feedback': 'x' * 300});
   });
 
   test('a refused feedback throws', () async {

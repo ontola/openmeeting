@@ -118,9 +118,12 @@ Dsn? parseDsn(String dsn) {
   return (key: key, host: host, project: segments.last, dsn: dsn.trim());
 }
 
-/// The envelope for one feedback message: envelope header, item header and
-/// the feedback event. It holds the message, the optional reply address and
-/// [context], nothing else (no device, no user, no breadcrumbs).
+/// The envelope for one feedback message: envelope header, item header and the
+/// event. It is an ordinary message, tagged `soort: feedback`: GlitchTip stores
+/// Sentry's own feedback type but never shows it or mails about it. It holds
+/// the message, the optional reply address and [context], nothing else (no
+/// device, no breadcrumbs). Its own fingerprint keeps two messages with the
+/// same first line apart.
 String feedbackEnvelope({
   required Dsn dsn,
   required String message,
@@ -137,7 +140,7 @@ String feedbackEnvelope({
       'sent_at': utc.toIso8601String(),
       'dsn': dsn.dsn,
     }),
-    jsonEncode({'type': 'feedback'}),
+    jsonEncode({'type': 'event'}),
     jsonEncode({
       'event_id': eventId,
       'timestamp': utc.millisecondsSinceEpoch / 1000,
@@ -145,16 +148,27 @@ String feedbackEnvelope({
       'level': 'info',
       'release': context.release,
       'environment': environment,
-      'tags': {'screen': context.screen, 'os': context.platform},
-      'contexts': {
-        'feedback': {
-          'message': message,
-          if (email != null && email.isNotEmpty) 'contact_email': email,
-          'source': context.screen,
-        },
+      'message': {'formatted': 'Feedback: ${_firstLine(message)}'},
+      'fingerprint': ['feedback', eventId],
+      'tags': {
+        'soort': 'feedback',
+        'screen': context.screen,
+        'version': context.version,
+        'platform': context.platform,
       },
+      'extra': {'feedback': message},
+      if (email != null && email.isNotEmpty) 'user': {'email': email},
     }),
   ].join('\n');
+}
+
+/// The first line of [message], short enough for a title.
+String _firstLine(String message) {
+  final line = message.trim().split(RegExp(r'[\r\n]')).first.trim();
+  final runes = line.runes;
+  return runes.length <= 100
+      ? line
+      : '${String.fromCharCodes(runes.take(99))}…';
 }
 
 /// Sends one feedback message to the OpenMeeting project on GlitchTip. Throws
