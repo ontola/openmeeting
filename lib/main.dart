@@ -20,7 +20,7 @@ import 'reporting.dart';
 /// (`--unifiedpush-bg`): then it only shows that message (`push.dart`).
 ///
 /// Builds with `--dart-define=SENTRY_DSN=...` report uncaught errors to
-/// Sentry (`reporting.dart`); others report nothing.
+/// GlitchTip (`reporting.dart`); others report nothing.
 Future<void> main(List<String> args) => runReporting(() async {
       WidgetsFlutterBinding.ensureInitialized();
       await initializeDateFormatting('nl');

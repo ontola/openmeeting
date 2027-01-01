@@ -6,9 +6,10 @@ import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 
-/// Where errors and feedback go: the Sentry project `ontola-eu/openmeeting`,
-/// given at build time with `--dart-define=SENTRY_DSN=...`. Without it the
-/// app reports nothing (local builds, tests).
+/// Where errors and feedback go: the project `openmeeting` on our own GlitchTip
+/// server (`monitor.ontola.io`), which speaks the Sentry protocol. Given at
+/// build time with `--dart-define=SENTRY_DSN=...`; without it the app reports
+/// nothing (local builds, tests).
 const sentryDsn = String.fromEnvironment('SENTRY_DSN');
 
 /// `production`, `testflight`, `play-internal` or `development`
@@ -156,8 +157,8 @@ String feedbackEnvelope({
   ].join('\n');
 }
 
-/// Sends one feedback message to the OpenMeeting Sentry project. Throws when
-/// reporting is off or Sentry refuses it.
+/// Sends one feedback message to the OpenMeeting project on GlitchTip. Throws
+/// when reporting is off or the server refuses it.
 Future<void> sendFeedback({
   required String message,
   String? email,
@@ -186,7 +187,7 @@ Future<void> sendFeedback({
       ),
     );
     if (res.statusCode < 200 || res.statusCode >= 300) {
-      throw StateError('Sentry antwoordde ${res.statusCode}');
+      throw StateError('GlitchTip antwoordde ${res.statusCode}');
     }
   } finally {
     if (client == null) c.close();
