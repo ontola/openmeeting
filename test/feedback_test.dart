@@ -45,7 +45,7 @@ void main() {
     expect(jsonDecode(lines[1]), {'type': 'event'});
     final event = jsonDecode(lines[2]) as Map<String, dynamic>;
     expect(event['release'], 'io.ontola.openmeeting@0.1.0+7');
-    expect(event['message'], {'formatted': 'Feedback: De knop doet niets'});
+    expect(event['message'], {'formatted': 'Feedback (Vergaderingen)'});
     expect(event['fingerprint'], ['feedback', event['event_id']]);
     expect(event['tags'], {
       'soort': 'feedback',
@@ -64,15 +64,14 @@ void main() {
   test('without a reply address the feedback holds no user', () {
     final body = feedbackEnvelope(
         dsn: parseDsn('https://abc@monitor.example.org/9')!,
-        message: 'x' * 300,
+        message: 'x',
         context: _ctx,
         environment: 'development',
         eventId: 'a' * 32,
         now: DateTime(2027));
     final event = jsonDecode(body.split('\n')[2]) as Map<String, dynamic>;
     expect(event.containsKey('user'), isFalse);
-    expect(event['message'], {'formatted': 'Feedback: ${'x' * 99}…'});
-    expect(event['extra'], {'feedback': 'x' * 300});
+    expect(event['extra'], {'feedback': 'x'});
   });
 
   test('a refused feedback throws', () async {

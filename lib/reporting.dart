@@ -122,8 +122,8 @@ Dsn? parseDsn(String dsn) {
 /// event. It is an ordinary message, tagged `soort: feedback`: GlitchTip stores
 /// Sentry's own feedback type but never shows it or mails about it. It holds
 /// the message, the optional reply address and [context], nothing else (no
-/// device, no breadcrumbs). Its own fingerprint keeps two messages with the
-/// same first line apart.
+/// device, no breadcrumbs). The title names only the screen, because GlitchTip
+/// mails it. Its own fingerprint makes every message an issue of its own.
 String feedbackEnvelope({
   required Dsn dsn,
   required String message,
@@ -148,7 +148,7 @@ String feedbackEnvelope({
       'level': 'info',
       'release': context.release,
       'environment': environment,
-      'message': {'formatted': 'Feedback: ${_firstLine(message)}'},
+      'message': {'formatted': 'Feedback (${context.screen})'},
       'fingerprint': ['feedback', eventId],
       'tags': {
         'soort': 'feedback',
@@ -160,15 +160,6 @@ String feedbackEnvelope({
       if (email != null && email.isNotEmpty) 'user': {'email': email},
     }),
   ].join('\n');
-}
-
-/// The first line of [message], short enough for a title.
-String _firstLine(String message) {
-  final line = message.trim().split(RegExp(r'[\r\n]')).first.trim();
-  final runes = line.runes;
-  return runes.length <= 100
-      ? line
-      : '${String.fromCharCodes(runes.take(99))}…';
 }
 
 /// Sends one feedback message to the OpenMeeting project on GlitchTip. Throws
