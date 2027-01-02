@@ -250,12 +250,13 @@ daarmee speel je de griffie die een stemming opent en sluit.
 | Concept | alleen de griffie | vergaderingen die nog niet gepubliceerd zijn | geel |
 | Fractie | alleen de fractie | opmerkingen bij stukken | groen, slotje |
 
-### Fouten en feedback naar Sentry
+### Fouten en feedback naar GlitchTip
 
-Feedback en onverwerkte fouten gaan naar het Sentry-project
-`ontola-eu/openmeeting` (opslag in de EU, `lib/reporting.dart`). Bij een fout: foutmelding,
-stacktrace, release, toestel en OS; geen URL's, tikken, logregels,
-schermafbeeldingen of gebruiker. Alleen builds met
+Feedback en onverwerkte fouten gaan naar het project `openmeeting` op onze
+eigen GlitchTip-server, `monitor.ontola.io` (Hetzner, Duitsland;
+`lib/reporting.dart`). GlitchTip spreekt het protocol van Sentry, dus de app
+gebruikt de Sentry-SDK. Bij een fout: foutmelding, stacktrace, release,
+toestel en OS; geen URL's, tikken, logregels, schermafbeeldingen of gebruiker. Alleen builds met
 `--dart-define=SENTRY_DSN=...` rapporteren; de TestFlight- en Play-workflows
 zetten die, met `SENTRY_ENVIRONMENT` `testflight` of `play-internal`. Een
 debugbuild is altijd `development`.

@@ -30,7 +30,7 @@ dependencies:
     path: ../atomic-server/packages/atomic_embed
   path_provider: ^2.1.5
   url_launcher: ^6.3.0
-  # Errors to Sentry (ontola-eu/openmeeting) when SENTRY_DSN is set; see lib/reporting.dart.
+  # Errors to our own GlitchTip (Sentry protocol) when SENTRY_DSN is set; see lib/reporting.dart.
   # 9.x: the last line with CocoaPods, which the iOS build still uses (file_picker).
   sentry_flutter: ^9.30.1
   package_info_plus: ^9.0.1

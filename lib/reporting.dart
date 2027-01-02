@@ -6,9 +6,10 @@ import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 
-/// Where errors and feedback go: the Sentry project `ontola-eu/openmeeting`,
-/// given at build time with `--dart-define=SENTRY_DSN=...`. Without it the
-/// app reports nothing (local builds, tests).
+/// Where errors and feedback go: the project `openmeeting` on our own GlitchTip
+/// server (`monitor.ontola.io`), which speaks the Sentry protocol. Given at
+/// build time with `--dart-define=SENTRY_DSN=...`; without it the app reports
+/// nothing (local builds, tests).
 const sentryDsn = String.fromEnvironment('SENTRY_DSN');
 
 /// `production`, `testflight`, `play-internal` or `development`
@@ -117,9 +118,12 @@ Dsn? parseDsn(String dsn) {
   return (key: key, host: host, project: segments.last, dsn: dsn.trim());
 }
 
-/// The envelope for one feedback message: envelope header, item header and
-/// the feedback event. It holds the message, the optional reply address and
-/// [context], nothing else (no device, no user, no breadcrumbs).
+/// The envelope for one feedback message: envelope header, item header and the
+/// event. It is an ordinary message, tagged `soort: feedback`: GlitchTip stores
+/// Sentry's own feedback type but never shows it or mails about it. It holds
+/// the message, the optional reply address and [context], nothing else (no
+/// device, no breadcrumbs). The title names only the screen, because GlitchTip
+/// mails it. Its own fingerprint makes every message an issue of its own.
 String feedbackEnvelope({
   required Dsn dsn,
   required String message,
@@ -136,7 +140,7 @@ String feedbackEnvelope({
       'sent_at': utc.toIso8601String(),
       'dsn': dsn.dsn,
     }),
-    jsonEncode({'type': 'feedback'}),
+    jsonEncode({'type': 'event'}),
     jsonEncode({
       'event_id': eventId,
       'timestamp': utc.millisecondsSinceEpoch / 1000,
@@ -144,20 +148,22 @@ String feedbackEnvelope({
       'level': 'info',
       'release': context.release,
       'environment': environment,
-      'tags': {'screen': context.screen, 'os': context.platform},
-      'contexts': {
-        'feedback': {
-          'message': message,
-          if (email != null && email.isNotEmpty) 'contact_email': email,
-          'source': context.screen,
-        },
+      'message': {'formatted': 'Feedback (${context.screen})'},
+      'fingerprint': ['feedback', eventId],
+      'tags': {
+        'soort': 'feedback',
+        'screen': context.screen,
+        'version': context.version,
+        'platform': context.platform,
       },
+      'extra': {'feedback': message},
+      if (email != null && email.isNotEmpty) 'user': {'email': email},
     }),
   ].join('\n');
 }
 
-/// Sends one feedback message to the OpenMeeting Sentry project. Throws when
-/// reporting is off or Sentry refuses it.
+/// Sends one feedback message to the OpenMeeting project on GlitchTip. Throws
+/// when reporting is off or the server refuses it.
 Future<void> sendFeedback({
   required String message,
   String? email,
@@ -186,7 +192,7 @@ Future<void> sendFeedback({
       ),
     );
     if (res.statusCode < 200 || res.statusCode >= 300) {
-      throw StateError('Sentry antwoordde ${res.statusCode}');
+      throw StateError('GlitchTip antwoordde ${res.statusCode}');
     }
   } finally {
     if (client == null) c.close();
